@@ -1,0 +1,25 @@
+{
+  "name": "silver-pilgrims-platform",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Cloud campaign management platform for Adventures of the Silver Pilgrims (The Lord of the Rings Roleplaying 5E by Free League)",
+  "scripts": {
+    "dev": "pnpm --filter @silver-pilgrims/web dev",
+    "build": "pnpm -r build",
+    "build:web": "pnpm --filter @silver-pilgrims/web build",
+    "typecheck": "pnpm -r typecheck",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:db": "supabase test db",
+    "test:integration": "node --test tests/integration/*.test.mjs",
+    "supabase:start": "supabase start",
+    "supabase:stop": "supabase stop",
+    "supabase:reset": "supabase db reset",
+    "verify:no-service-role": "node scripts/check-bundle-secrets.mjs"
+  },
+  "devDependencies": {
+    "supabase": "^2.20.0",
+    "typescript": "^5.7.3",
+    "vitest": "^2.1.8"
+  }
+}
