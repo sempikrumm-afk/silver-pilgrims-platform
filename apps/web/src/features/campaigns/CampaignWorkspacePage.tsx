@@ -32,6 +32,7 @@ export function CampaignWorkspacePage({ slug, userId, onBack }: CampaignWorkspac
   const [heroFeatures, setHeroFeatures] = useState<string[]>([]);
   const [heroBio, setHeroBio] = useState("");
   const [heroPortraitFile, setHeroPortraitFile] = useState<File | null>(null);
+  const portraitInputRef = useRef<HTMLInputElement | null>(null);
 
   // LM controls
   const [inviteInput, setInviteInput] = useState("");
@@ -170,15 +171,20 @@ export function CampaignWorkspacePage({ slug, userId, onBack }: CampaignWorkspac
       .channel(`db:${campaignId}`)
       .on("postgres_changes", { event: "*", schema: "public", table: "characters", filter: `campaign_id=eq.${campaignId}` }, () => {
         qc.invalidateQueries({ queryKey: ["characters", campaignId] });
+        qc.invalidateQueries({ queryKey: ["assets", campaignId] });
       })
       .on("postgres_changes", { event: "*", schema: "public", table: "map_tokens", filter: `campaign_id=eq.${campaignId}` }, () => {
         qc.invalidateQueries({ queryKey: ["map-tokens", campaignId] });
+        qc.invalidateQueries({ queryKey: ["assets", campaignId] });
       })
       .on("postgres_changes", { event: "*", schema: "public", table: "maps", filter: `campaign_id=eq.${campaignId}` }, () => {
         qc.invalidateQueries({ queryKey: ["maps", campaignId] });
+        qc.invalidateQueries({ queryKey: ["assets", campaignId] });
       })
       .on("postgres_changes", { event: "UPDATE", schema: "public", table: "campaigns", filter: `id=eq.${campaignId}` }, () => {
         qc.invalidateQueries({ queryKey: ["campaign", slug] });
+        qc.invalidateQueries({ queryKey: ["maps", campaignId] });
+        qc.invalidateQueries({ queryKey: ["assets", campaignId] });
       })
       .subscribe();
 
@@ -199,6 +205,9 @@ export function CampaignWorkspacePage({ slug, userId, onBack }: CampaignWorkspac
           next.delete(payload.tokenId);
           return next;
         });
+      })
+      .on("broadcast", { event: "tokens:changed" }, () => {
+        qc.invalidateQueries({ queryKey: ["map-tokens", campaignId] });
       })
       .subscribe();
     publicChannelRef.current = publicBc;
@@ -247,6 +256,7 @@ export function CampaignWorkspacePage({ slug, userId, onBack }: CampaignWorkspac
       setHeroBio("");
       setHeroFeatures([]);
       setHeroPortraitFile(null);
+      if (portraitInputRef.current) portraitInputRef.current.value = "";
       await qc.invalidateQueries({ queryKey: ["characters", campaignId] });
       await qc.invalidateQueries({ queryKey: ["assets", campaignId] });
       setStatus({ kind: "ok", text: "Hero saved to the cloud database." });
@@ -331,7 +341,19 @@ export function CampaignWorkspacePage({ slug, userId, onBack }: CampaignWorkspac
   async function handlePlaceTokenAt(pos: NormalizedPoint) {
     if (!placingTarget || !campaignId || !activeMap || !isLm) return;
     try {
-      const payload =
+      const payload: {
+        campaign_id: string;
+        map_id: string;
+        entity_id: string | null;
+        token_type: "company" | "character";
+        label: string;
+        icon_asset_id: string | null;
+        norm_x: number;
+        norm_y: number;
+        layer: "world" | "party";
+        is_visible_to_players: boolean;
+        z_index: number;
+      } =
         placingTarget.kind === "company"
           ? {
               campaign_id: campaignId,
@@ -397,13 +419,28 @@ export function CampaignWorkspacePage({ slug, userId, onBack }: CampaignWorkspac
       .update({ is_visible_to_players: !token.is_visible_to_players, updated_by: userId })
       .eq("id", token.id);
     if (error) setStatus({ kind: "error", text: error.message });
-    else qc.invalidateQueries({ queryKey: ["map-tokens", campaignId, token.map_id] });
+    else {
+      // Zero-data invalidation signal: Postgres RLS suppresses UPDATE events when a row becomes hidden.
+      publicChannelRef.current?.send({
+        type: "broadcast",
+        event: "tokens:changed",
+        payload: { sentAt: Date.now() },
+      });
+      qc.invalidateQueries({ queryKey: ["map-tokens", campaignId, token.map_id] });
+    }
   }
 
   async function deleteToken(token: MapTokenRow) {
     const { error } = await supabase.from("map_tokens").delete().eq("id", token.id);
     if (error) setStatus({ kind: "error", text: error.message });
-    else qc.invalidateQueries({ queryKey: ["map-tokens", campaignId, token.map_id] });
+    else {
+      publicChannelRef.current?.send({
+        type: "broadcast",
+        event: "tokens:changed",
+        payload: { sentAt: Date.now() },
+      });
+      qc.invalidateQueries({ queryKey: ["map-tokens", campaignId, token.map_id] });
+    }
   }
 
   async function handleSetInviteCode() {
@@ -535,7 +572,7 @@ export function CampaignWorkspacePage({ slug, userId, onBack }: CampaignWorkspac
               {isLm && selectedNoteCharId && (
                 <section className="card stack">
                   <h3>Private Loremaster Notes</h3>
-                  <p className="muted">Stored in `character_private_notes`. Blocked from players and Table Displays by RLS.</p>
+                  <p className="muted">Stored in <code>character_private_notes</code>. Blocked from players and Table Displays by RLS.</p>
                   <textarea value={noteDraft} onChange={(e) => setNoteDraft(e.target.value)} />
                   <div className="row">
                     <button type="button" className="primary small" onClick={savePrivateNotes}>Save Note</button>
@@ -590,6 +627,7 @@ export function CampaignWorkspacePage({ slug, userId, onBack }: CampaignWorkspac
                 <div>
                   <label htmlFor="hero-portrait">Portrait (PNG/JPEG/WebP, max 2 MB)</label>
                   <input
+                    ref={portraitInputRef}
                     id="hero-portrait"
                     type="file"
                     accept="image/png,image/jpeg,image/webp"

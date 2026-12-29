@@ -94,9 +94,16 @@ export function TableDisplayPage({ slug, mode, onPaired, onExit }: TableDisplayP
       .channel(`tv-db:${campaignId}`)
       .on("postgres_changes", { event: "*", schema: "public", table: "map_tokens", filter: `campaign_id=eq.${campaignId}` }, () => {
         qc.invalidateQueries({ queryKey: ["table-tokens", campaignId] });
+        qc.invalidateQueries({ queryKey: ["table-assets", campaignId] });
+      })
+      .on("postgres_changes", { event: "*", schema: "public", table: "maps", filter: `campaign_id=eq.${campaignId}` }, () => {
+        qc.invalidateQueries({ queryKey: ["table-maps", campaignId] });
+        qc.invalidateQueries({ queryKey: ["table-assets", campaignId] });
       })
       .on("postgres_changes", { event: "UPDATE", schema: "public", table: "campaigns", filter: `id=eq.${campaignId}` }, () => {
         qc.invalidateQueries({ queryKey: ["table-campaign", slug] });
+        qc.invalidateQueries({ queryKey: ["table-maps", campaignId] });
+        qc.invalidateQueries({ queryKey: ["table-assets", campaignId] });
       })
       .subscribe();
 
@@ -118,6 +125,10 @@ export function TableDisplayPage({ slug, mode, onPaired, onExit }: TableDisplayP
           return next;
         });
       })
+      .on("broadcast", { event: "tokens:changed" }, () => {
+        qc.invalidateQueries({ queryKey: ["table-tokens", campaignId] });
+        qc.invalidateQueries({ queryKey: ["table-assets", campaignId] });
+      })
       .subscribe();
 
     let controlCh: ReturnType<typeof supabase.channel> | null = null;
@@ -127,6 +138,7 @@ export function TableDisplayPage({ slug, mode, onPaired, onExit }: TableDisplayP
         .on("broadcast", { event: "display:revoked" }, async () => {
           // Cooperative immediate disconnect on revocation control signal (AC-16)
           setRevoked(true);
+          setPairingCode("");
           sessionStorage.removeItem("sp_display_device_id");
           setDeviceId(null);
           qc.clear();

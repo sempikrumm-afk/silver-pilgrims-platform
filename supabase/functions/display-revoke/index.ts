@@ -45,24 +45,32 @@ Deno.serve(async (req) => {
       return jsonResponse({ error: "Only a Loremaster can revoke Table Displays." }, 403);
     }
 
-    // 1. Broadcast cooperative immediate disconnect on tv:<deviceId> using caller/admin context.
+    // 1. Broadcast cooperative immediate disconnect on private tv:<deviceId> via HTTP Broadcast API.
+    // Reliable and fast inside oneshot Edge Runtime (verified live against local Supabase).
+    let broadcastSent = false;
     try {
-      const channel = admin.channel(`tv:${device.id}`, { config: { private: true } });
-      await new Promise<void>((resolve) => {
-        const timeout = setTimeout(resolve, 600);
-        channel.subscribe(async (status) => {
-          if (status === "SUBSCRIBED") {
-            await channel.send({
-              type: "broadcast",
+      const bcastResp = await fetch(`${supabaseUrl}/realtime/v1/api/broadcast`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          apikey: serviceRoleKey,
+          Authorization: `Bearer ${serviceRoleKey}`,
+        },
+        body: JSON.stringify({
+          messages: [
+            {
+              topic: `tv:${device.id}`,
               event: "display:revoked",
               payload: { deviceId: device.id, revokedAt: new Date().toISOString() },
-            });
-            clearTimeout(timeout);
-            resolve();
-          }
-        });
+              private: true,
+            },
+          ],
+        }),
       });
-      await admin.removeChannel(channel);
+      broadcastSent = bcastResp.ok;
+      if (!bcastResp.ok) {
+        console.warn("Revocation broadcast HTTP warning:", bcastResp.status, await bcastResp.text().catch(() => ""));
+      }
     } catch (bcastErr) {
       console.warn("Revocation broadcast warning:", bcastErr);
     }
@@ -93,6 +101,7 @@ Deno.serve(async (req) => {
     return jsonResponse({
       deviceId: device.id,
       revoked: true,
+      broadcastSent,
       refreshTokensInvalidated,
       note: "Cooperative displays disconnect immediately; cached Realtime sockets expire within the short JWT TTL (5 min).",
     });

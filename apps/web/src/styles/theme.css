@@ -197,6 +197,8 @@ label { display: block; font-size: 0.82rem; color: var(--muted); margin-bottom: 
 
 .leaflet-container { background: #101612; font-family: Georgia, serif; }
 .leaflet-control-attribution { display: none !important; }
+.table-shell .leaflet-top.leaflet-left { top: 88px; left: 14px; }
+.hero-row button.small { white-space: nowrap; }
 
 @media (max-width: 860px) {
   .workspace-layout { grid-template-columns: 1fr; grid-template-rows: auto 55vh; height: auto; overflow: visible; }

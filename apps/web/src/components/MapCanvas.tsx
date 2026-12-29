@@ -38,6 +38,8 @@ export function MapCanvas({
   const sizeRef = useRef<{ width: number; height: number } | null>(null);
   const callbacksRef = useRef({ onMapClickNormalized, onTokenDragPreview, onTokenMoveCommit, placingMode });
   callbacksRef.current = { onMapClickNormalized, onTokenDragPreview, onTokenMoveCommit, placingMode };
+  const dataRef = useRef({ tokens, assetUrls, canEdit });
+  dataRef.current = { tokens, assetUrls, canEdit };
 
   useEffect(() => {
     if (!containerRef.current || mapRef.current) return;
@@ -110,11 +112,12 @@ export function MapCanvas({
     const size = sizeRef.current;
     const tokenLayer = tokenLayerRef.current;
     if (!size || !tokenLayer) return;
+    const { tokens: curTokens, assetUrls: curAssetUrls, canEdit: curCanEdit } = dataRef.current;
     tokenLayer.clearLayers();
 
-    for (const token of tokens) {
+    for (const token of curTokens) {
       const latlng = normalizedToLeaflet({ normX: token.norm_x, normY: token.norm_y }, size);
-      const portraitUrl = token.icon_asset_id ? assetUrls.get(token.icon_asset_id) : undefined;
+      const portraitUrl = token.icon_asset_id ? curAssetUrls.get(token.icon_asset_id) : undefined;
       const isCompany = token.token_type === "company";
       const safeLabel = escapeText(token.label);
       const initial = escapeText(token.label.trim().charAt(0).toUpperCase() || "?");
@@ -140,11 +143,11 @@ export function MapCanvas({
 
       const marker = L.marker(latlng, {
         icon,
-        draggable: canEdit,
+        draggable: curCanEdit,
         zIndexOffset: token.z_index + (isCompany ? 200 : 100),
       });
 
-      if (canEdit) {
+      if (curCanEdit) {
         let lastPreview = 0;
         marker.on("drag", (e: L.LeafletEvent) => {
           const now = Date.now();

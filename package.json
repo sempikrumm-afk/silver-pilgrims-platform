@@ -18,6 +18,7 @@
     "verify:no-service-role": "node scripts/check-bundle-secrets.mjs"
   },
   "devDependencies": {
+    "@supabase/supabase-js": "^2.121.0",
     "supabase": "^2.20.0",
     "typescript": "^5.7.3",
     "vitest": "^2.1.8"
