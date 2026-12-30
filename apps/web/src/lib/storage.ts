@@ -100,21 +100,32 @@ export async function uploadMapAsset(params: {
   return { asset: data as AssetRow, width: dims.width, height: dims.height };
 }
 
+export async function deleteAssetBestEffort(asset: Pick<AssetRow, "id" | "storage_path">): Promise<void> {
+  await supabase.from("assets").delete().eq("id", asset.id);
+  await supabase.storage.from("campaign-assets").remove([asset.storage_path]);
+}
+
 export async function getSignedAssetUrls(
   assets: readonly Pick<AssetRow, "id" | "storage_path">[],
+  ttlSeconds = 60 * 15,
 ): Promise<Map<string, string>> {
   const result = new Map<string, string>();
   if (!assets.length) return result;
   const paths = assets.map((a) => a.storage_path);
   const { data, error } = await supabase.storage
     .from("campaign-assets")
-    .createSignedUrls(paths, 60 * 15);
-  if (error || !data) return result;
+    .createSignedUrls(paths, ttlSeconds);
+  if (error || !data) {
+    console.error("Failed to sign campaign asset URLs:", error?.message ?? "No data returned.");
+    throw new Error(error?.message || "Could not load signed URLs for campaign images.");
+  }
   for (let i = 0; i < assets.length; i++) {
     const asset = assets[i];
     const signed = data[i];
     if (asset && signed?.signedUrl) {
       result.set(asset.id, signed.signedUrl);
+    } else if (signed?.error) {
+      console.warn("Asset signed URL error:", asset?.storage_path, signed.error);
     }
   }
   return result;

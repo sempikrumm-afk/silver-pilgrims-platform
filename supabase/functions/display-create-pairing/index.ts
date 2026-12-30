@@ -47,6 +47,7 @@ Deno.serve(async (req) => {
         name: deviceName,
         pairing_code_hash: pairingCodeHash,
         pairing_expires_at: pairingExpiresAt,
+        device_kind: "paired_legacy",
         created_by: authData.user.id,
       })
       .select("id, campaign_id, name, pairing_expires_at")

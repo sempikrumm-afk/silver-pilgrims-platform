@@ -1,22 +1,25 @@
 import { useState, type FormEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { sanitizeSlug } from "@silver-pilgrims/domain";
+import { inviteCodeSchema, sanitizeSlug } from "@silver-pilgrims/domain";
 import { supabase } from "../../lib/supabase";
+import { extractEdgeFunctionError } from "../../lib/errors";
 import type { MembershipRow } from "../../lib/types";
 
 interface CampaignHubPageProps {
   userEmail: string;
+  initialInviteCode?: string;
   onOpenCampaign: (slug: string) => void;
-  onNavigatePair: () => void;
   onSignOut: () => void;
 }
 
-export function CampaignHubPage({ userEmail, onOpenCampaign, onNavigatePair, onSignOut }: CampaignHubPageProps) {
+export function CampaignHubPage({ userEmail, initialInviteCode, onOpenCampaign, onSignOut }: CampaignHubPageProps) {
   const qc = useQueryClient();
   const [newName, setNewName] = useState("");
   const [newDesc, setNewDesc] = useState("");
-  const [inviteCode, setInviteCode] = useState("");
-  const [status, setStatus] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
+  const [inviteCode, setInviteCode] = useState(initialInviteCode ?? "");
+  const [status, setStatus] = useState<{ kind: "ok" | "error"; text: string } | null>(
+    initialInviteCode ? { kind: "ok", text: `Invite code ${initialInviteCode} pre-filled. Click Join Campaign to enter.` } : null,
+  );
   const [busy, setBusy] = useState(false);
 
   const { data: memberships = [], isLoading } = useQuery({
@@ -24,7 +27,9 @@ export function CampaignHubPage({ userEmail, onOpenCampaign, onNavigatePair, onS
     queryFn: async () => {
       const { data, error } = await supabase
         .from("campaign_members")
-        .select("id, campaign_id, user_id, role, campaigns(id, slug, name, lotr_rules_version, description, invite_enabled, active_map_id, public_table_state, created_by, created_at)");
+        .select(
+          "id, campaign_id, user_id, role, campaigns(id, slug, name, lotr_rules_version, description, invite_enabled, invite_updated_at, table_display_enabled, table_display_token_version, active_map_id, public_table_state, created_by, created_at)",
+        );
       if (error) throw error;
       return (data ?? []) as unknown as MembershipRow[];
     },
@@ -58,14 +63,22 @@ export function CampaignHubPage({ userEmail, onOpenCampaign, onNavigatePair, onS
     setBusy(true);
     setStatus(null);
     try {
+      const parsed = inviteCodeSchema.safeParse(inviteCode);
+      if (!parsed.success) {
+        throw new Error(parsed.error.issues[0]?.message ?? "Enter a valid invite code (min 6 characters).");
+      }
       const { data, error } = await supabase.functions.invoke("campaign-join-invite", {
-        body: { code: inviteCode.trim() },
+        body: { code: parsed.data },
       });
-      if (error) throw new Error(error.message);
-      if (data?.error) throw new Error(data.error);
+      if (error || data?.error) {
+        throw new Error(await extractEdgeFunctionError(error, data, "Could not join campaign."));
+      }
       setInviteCode("");
       await qc.invalidateQueries({ queryKey: ["memberships"] });
       setStatus({ kind: "ok", text: `Joined "${data.name}" as ${data.role}.` });
+      if (initialInviteCode) {
+        window.history.replaceState({}, "", "/");
+      }
     } catch (err) {
       setStatus({ kind: "error", text: err instanceof Error ? err.message : "Could not join campaign." });
     } finally {
@@ -82,7 +95,6 @@ export function CampaignHubPage({ userEmail, onOpenCampaign, onNavigatePair, onS
         </div>
         <div className="row">
           <span className="muted">{userEmail}</span>
-          <button type="button" onClick={onNavigatePair}>Pair TV</button>
           <button type="button" onClick={onSignOut}>Sign Out</button>
         </div>
       </header>
@@ -134,10 +146,16 @@ export function CampaignHubPage({ userEmail, onOpenCampaign, onNavigatePair, onS
 
           <form onSubmit={handleJoinCampaign} className="card stack">
             <h2>Join via Invite Code</h2>
-            <p className="muted">Enter the invite code supplied by your Loremaster to join as a Player.</p>
+            <p className="muted">Enter the invite code supplied by your Loremaster (or open a <code>/join?code=…</code> link).</p>
             <div>
               <label htmlFor="camp-invite">Invite code</label>
-              <input id="camp-invite" value={inviteCode} onChange={(e) => setInviteCode(e.target.value)} placeholder="e.g. GONDOR42" required />
+              <input
+                id="camp-invite"
+                value={inviteCode}
+                onChange={(e) => setInviteCode(e.target.value.toUpperCase())}
+                placeholder="e.g. SP-ABCD-2345"
+                required
+              />
             </div>
             <button type="submit" className="primary" disabled={busy}>Join Campaign</button>
           </form>

@@ -1,8 +1,16 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import type { NormalizedPoint } from "@silver-pilgrims/domain";
+import { inviteCodeSchema, type NormalizedPoint } from "@silver-pilgrims/domain";
 import { supabase } from "../../lib/supabase";
-import { getSignedAssetUrls, uploadMapAsset, uploadPortraitAsset } from "../../lib/storage";
+import { deleteAssetBestEffort, getSignedAssetUrls, uploadMapAsset, uploadPortraitAsset } from "../../lib/storage";
+import { extractEdgeFunctionError, generateReadableInviteCode } from "../../lib/errors";
+import { preparePortraitFile, type PreparedPortrait } from "../../lib/portrait";
+import {
+  exportCampaignBackupZip,
+  restoreBackupIntoNewCampaign,
+  verifyBackupZip,
+  type BackupVerificationResult,
+} from "../../lib/backup";
 import type {
   AssetRow,
   CampaignRow,
@@ -23,36 +31,58 @@ interface CampaignWorkspacePageProps {
 export function CampaignWorkspacePage({ slug, userId, onBack }: CampaignWorkspacePageProps) {
   const qc = useQueryClient();
   const [status, setStatus] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
-  const [activeTab, setActiveTab] = useState<"company" | "map" | "displays">("company");
+  const [activeTab, setActiveTab] = useState<"company" | "map" | "displays" | "backups">("company");
 
-  // Character form state (minimal Phase 1 LOTR 5E hero)
+  // Character creation form state (minimal Phase 1/Stage 1 hero — full 7-step LOTR 5E creator arrives Stage 5)
   const [heroName, setHeroName] = useState("");
   const [heroCulture, setHeroCulture] = useState("");
   const [heroCalling, setHeroCalling] = useState("");
   const [heroFeatures, setHeroFeatures] = useState<string[]>([]);
   const [heroBio, setHeroBio] = useState("");
-  const [heroPortraitFile, setHeroPortraitFile] = useState<File | null>(null);
+  const [preparedPortrait, setPreparedPortrait] = useState<PreparedPortrait | null>(null);
+  const [portraitBusy, setPortraitBusy] = useState(false);
+  const [portraitStatus, setPortraitStatus] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
   const portraitInputRef = useRef<HTMLInputElement | null>(null);
+  const replaceInputRef = useRef<HTMLInputElement | null>(null);
+  const [replacingCharId, setReplacingCharId] = useState<string | null>(null);
 
   // LM controls
   const [inviteInput, setInviteInput] = useState("");
+  const [lastSavedInvite, setLastSavedInvite] = useState<string | null>(null);
+  const [inviteStatus, setInviteStatus] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
   const [selectedNoteCharId, setSelectedNoteCharId] = useState<string | null>(null);
   const [noteDraft, setNoteDraft] = useState("");
   const [placingTarget, setPlacingTarget] = useState<{ kind: "company" } | { kind: "character"; character: CharacterRow } | null>(null);
-  const [deviceName, setDeviceName] = useState("Table TV");
-  const [latestPairingCode, setLatestPairingCode] = useState<{ code: string; name: string; expiresAt: string } | null>(null);
+  const [latestTvUrl, setLatestTvUrl] = useState<string | null>(null);
+  const [tvStatus, setTvStatus] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
+
+  // Backup / Restore state
+  const [backupProgress, setBackupProgress] = useState<string | null>(null);
+  const [backupStatus, setBackupStatus] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
+  const [verifiedRestore, setVerifiedRestore] = useState<BackupVerificationResult | null>(null);
+  const [restoreName, setRestoreName] = useState("");
 
   // Ephemeral drag previews (non-authoritative)
   const [previewPositions, setPreviewPositions] = useState<Map<string, NormalizedPoint>>(new Map());
-  const publicChannelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
+  const membersChannelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
+  const tvChannelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
   const lmChannelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
+
+  // Clean up object URLs on unmount/change
+  useEffect(() => {
+    return () => {
+      if (preparedPortrait?.previewUrl) URL.revokeObjectURL(preparedPortrait.previewUrl);
+    };
+  }, [preparedPortrait]);
 
   const { data: campaign, isLoading: campLoading } = useQuery({
     queryKey: ["campaign", slug],
     queryFn: async () => {
       const { data, error } = await supabase
         .from("campaigns")
-        .select("id, slug, name, lotr_rules_version, description, invite_enabled, active_map_id, public_table_state, created_by, created_at")
+        .select(
+          "id, slug, name, lotr_rules_version, description, invite_enabled, invite_updated_at, table_display_enabled, table_display_token_version, table_display_rotated_at, active_map_id, public_table_state, created_by, created_at",
+        )
         .eq("slug", slug)
         .single();
       if (error) throw error;
@@ -61,6 +91,8 @@ export function CampaignWorkspacePage({ slug, userId, onBack }: CampaignWorkspac
   });
 
   const campaignId = campaign?.id;
+  const tvVersion = campaign?.table_display_token_version ?? 1;
+  const tvEnabled = Boolean(campaign?.table_display_enabled);
 
   const { data: myRole } = useQuery({
     queryKey: ["membership-role", campaignId, userId],
@@ -94,7 +126,9 @@ export function CampaignWorkspacePage({ slug, userId, onBack }: CampaignWorkspac
     queryFn: async () => {
       const { data, error } = await supabase
         .from("characters_with_conditions")
-        .select("id, campaign_id, owner_user_id, name, heroic_culture_label, calling_label, distinctive_features, portrait_asset_id, bio_public, level, wisdom_score, inspiration, exhaustion_level, shadow_temporary, shadow_scars, total_shadow, fellowship_points, is_miserable, is_anguished, status, is_company_member")
+        .select(
+          "id, campaign_id, owner_user_id, name, heroic_culture_label, calling_label, distinctive_features, portrait_asset_id, bio_public, level, wisdom_score, inspiration, exhaustion_level, shadow_temporary, shadow_scars, total_shadow, fellowship_points, is_miserable, is_anguished, status, is_company_member",
+        )
         .eq("campaign_id", campaignId!)
         .order("created_at");
       if (error) throw error;
@@ -142,7 +176,7 @@ export function CampaignWorkspacePage({ slug, userId, onBack }: CampaignWorkspac
     },
   });
 
-  const { data: assetUrls = new Map<string, string>() } = useQuery({
+  const { data: assetUrls = new Map<string, string>(), error: assetSignError } = useQuery({
     queryKey: ["asset-urls", campaignId, assets.map((a) => a.id).join(",")],
     enabled: assets.length > 0,
     staleTime: 10 * 60 * 1000,
@@ -155,7 +189,7 @@ export function CampaignWorkspacePage({ slug, userId, onBack }: CampaignWorkspac
     queryFn: async () => {
       const { data, error } = await supabase
         .from("display_devices")
-        .select("id, campaign_id, name, paired_at, expires_at, revoked_at, last_seen_at, created_at")
+        .select("id, campaign_id, name, paired_at, expires_at, revoked_at, last_seen_at, device_kind, token_version, created_at")
         .eq("campaign_id", campaignId!)
         .order("created_at", { ascending: false });
       if (error) throw error;
@@ -163,7 +197,10 @@ export function CampaignWorkspacePage({ slug, userId, onBack }: CampaignWorkspac
     },
   });
 
-  // Authoritative Realtime Postgres Changes + separated private Broadcast channels
+  // Authoritative Realtime Postgres Changes + separated private Broadcast channels:
+  //   - campaign:<cid>        -> permanent members (LM & Players), unaffected by TV link rotation
+  //   - table:<cid>:v<ver>    -> active TV displays at exact current token_version (dead on rotate)
+  //   - lm:<cid>              -> Loremaster-only (hidden token drag previews)
   useEffect(() => {
     if (!campaignId) return;
 
@@ -188,8 +225,8 @@ export function CampaignWorkspacePage({ slug, userId, onBack }: CampaignWorkspac
       })
       .subscribe();
 
-    const publicBc = supabase.channel(`table:${campaignId}`, { config: { private: true } });
-    publicBc
+    const membersBc = supabase.channel(`campaign:${campaignId}`, { config: { private: true } });
+    membersBc
       .on("broadcast", { event: "token:preview" }, ({ payload }) => {
         if (!payload?.tokenId) return;
         setPreviewPositions((prev) => {
@@ -210,7 +247,16 @@ export function CampaignWorkspacePage({ slug, userId, onBack }: CampaignWorkspac
         qc.invalidateQueries({ queryKey: ["map-tokens", campaignId] });
       })
       .subscribe();
-    publicChannelRef.current = publicBc;
+    membersChannelRef.current = membersBc;
+
+    let tvBc: ReturnType<typeof supabase.channel> | null = null;
+    if (isLm && tvEnabled) {
+      tvBc = supabase.channel(`table:${campaignId}:v${tvVersion}`, { config: { private: true } });
+      tvBc.subscribe();
+      tvChannelRef.current = tvBc;
+    } else {
+      tvChannelRef.current = null;
+    }
 
     let lmBc: ReturnType<typeof supabase.channel> | null = null;
     if (isLm) {
@@ -221,26 +267,60 @@ export function CampaignWorkspacePage({ slug, userId, onBack }: CampaignWorkspac
 
     return () => {
       supabase.removeChannel(dbChannel);
-      supabase.removeChannel(publicBc);
+      supabase.removeChannel(membersBc);
+      if (tvBc) supabase.removeChannel(tvBc);
       if (lmBc) supabase.removeChannel(lmBc);
-      publicChannelRef.current = null;
+      membersChannelRef.current = null;
+      tvChannelRef.current = null;
       lmChannelRef.current = null;
     };
-  }, [campaignId, slug, isLm, qc]);
+  }, [campaignId, slug, isLm, tvEnabled, tvVersion, qc]);
+
+  function broadcastPublicEvent(event: string, payload: Record<string, unknown>) {
+    membersChannelRef.current?.send({ type: "broadcast", event, payload });
+    // Only send to the CURRENT active TV version topic (old revoked versions stay completely silent!).
+    tvChannelRef.current?.send({ type: "broadcast", event, payload });
+  }
 
   const cultures = options.filter((o) => o.option_type === "heroic_culture");
   const callings = options.filter((o) => o.option_type === "calling");
   const features = options.filter((o) => o.option_type === "distinctive_feature");
 
+  async function handleSelectNewPortrait(file: File | null) {
+    setPortraitStatus(null);
+    if (preparedPortrait?.previewUrl) URL.revokeObjectURL(preparedPortrait.previewUrl);
+    if (!file) {
+      setPreparedPortrait(null);
+      return;
+    }
+    setPortraitBusy(true);
+    try {
+      const prepared = await preparePortraitFile(file);
+      setPreparedPortrait(prepared);
+      const sizeKb = Math.round(prepared.outputBytes / 1024);
+      setPortraitStatus({
+        kind: "ok",
+        text: prepared.wasCompressed
+          ? `Ready: resized to ${prepared.width}×${prepared.height} (${sizeKb} KB).`
+          : `Ready: ${prepared.width}×${prepared.height} (${sizeKb} KB).`,
+      });
+    } catch (err) {
+      setPreparedPortrait(null);
+      if (portraitInputRef.current) portraitInputRef.current.value = "";
+      setPortraitStatus({ kind: "error", text: err instanceof Error ? err.message : "Could not read portrait image." });
+    } finally {
+      setPortraitBusy(false);
+    }
+  }
+
   async function handleCreateHero(e: FormEvent) {
     e.preventDefault();
     if (!campaignId) return;
     setStatus(null);
+    let uploadedAsset: AssetRow | null = null;
     try {
-      let portraitAssetId: string | null = null;
-      if (heroPortraitFile) {
-        const asset = await uploadPortraitAsset({ campaignId, userId, file: heroPortraitFile });
-        portraitAssetId = asset.id;
+      if (preparedPortrait) {
+        uploadedAsset = await uploadPortraitAsset({ campaignId, userId, file: preparedPortrait.file });
       }
       const { error } = await supabase.rpc("create_character", {
         p_campaign_id: campaignId,
@@ -249,20 +329,68 @@ export function CampaignWorkspacePage({ slug, userId, onBack }: CampaignWorkspac
         p_calling_label: heroCalling,
         p_distinctive_features: heroFeatures,
         p_bio_public: heroBio.trim(),
-        p_portrait_asset_id: portraitAssetId,
+        p_portrait_asset_id: uploadedAsset?.id ?? null,
       });
       if (error) throw error;
       setHeroName("");
       setHeroBio("");
       setHeroFeatures([]);
-      setHeroPortraitFile(null);
+      if (preparedPortrait?.previewUrl) URL.revokeObjectURL(preparedPortrait.previewUrl);
+      setPreparedPortrait(null);
+      setPortraitStatus(null);
       if (portraitInputRef.current) portraitInputRef.current.value = "";
       await qc.invalidateQueries({ queryKey: ["characters", campaignId] });
       await qc.invalidateQueries({ queryKey: ["assets", campaignId] });
       setStatus({ kind: "ok", text: "Hero saved to the cloud database." });
     } catch (err) {
+      // Compensating cleanup so failed RPC calls never leave orphaned Storage files/rows.
+      if (uploadedAsset) await deleteAssetBestEffort(uploadedAsset).catch(() => {});
       setStatus({ kind: "error", text: err instanceof Error ? err.message : "Could not save hero." });
     }
+  }
+
+  async function handleReplacePortraitSelected(file: File | null) {
+    const targetId = replacingCharId;
+    setReplacingCharId(null);
+    if (replaceInputRef.current) replaceInputRef.current.value = "";
+    if (!file || !targetId || !campaignId) return;
+
+    setStatus(null);
+    let uploaded: AssetRow | null = null;
+    try {
+      const prepared = await preparePortraitFile(file);
+      URL.revokeObjectURL(prepared.previewUrl);
+      uploaded = await uploadPortraitAsset({ campaignId, userId, file: prepared.file });
+      const { error } = await supabase.rpc("set_character_portrait", {
+        p_character_id: targetId,
+        p_portrait_asset_id: uploaded.id,
+      });
+      if (error) throw error;
+      await qc.invalidateQueries({ queryKey: ["characters", campaignId] });
+      await qc.invalidateQueries({ queryKey: ["assets", campaignId] });
+      await qc.invalidateQueries({ queryKey: ["map-tokens", campaignId] });
+      broadcastPublicEvent("tokens:changed", { sentAt: Date.now() });
+      setStatus({ kind: "ok", text: "Character portrait updated (roster & map token synced)." });
+    } catch (err) {
+      if (uploaded) await deleteAssetBestEffort(uploaded).catch(() => {});
+      setStatus({ kind: "error", text: err instanceof Error ? err.message : "Could not update portrait." });
+    }
+  }
+
+  async function handleRemovePortrait(char: CharacterRow) {
+    setStatus(null);
+    const { error } = await supabase.rpc("set_character_portrait", {
+      p_character_id: char.id,
+      p_portrait_asset_id: null,
+    });
+    if (error) {
+      setStatus({ kind: "error", text: error.message });
+      return;
+    }
+    await qc.invalidateQueries({ queryKey: ["characters", campaignId] });
+    await qc.invalidateQueries({ queryKey: ["map-tokens", campaignId] });
+    broadcastPublicEvent("tokens:changed", { sentAt: Date.now() });
+    setStatus({ kind: "ok", text: `Removed portrait for ${char.name}.` });
   }
 
   async function handleSpendInspiration(char: CharacterRow) {
@@ -385,6 +513,7 @@ export function CampaignWorkspacePage({ slug, userId, onBack }: CampaignWorkspac
       const { error } = await supabase.from("map_tokens").insert(payload);
       if (error) throw error;
       setPlacingTarget(null);
+      broadcastPublicEvent("tokens:changed", { sentAt: Date.now() });
       await qc.invalidateQueries({ queryKey: ["map-tokens", campaignId, activeMap.id] });
       setStatus({ kind: "ok", text: `Placed "${payload.label}" at normalized (${pos.normX.toFixed(3)}, ${pos.normY.toFixed(3)}).` });
     } catch (err) {
@@ -393,18 +522,15 @@ export function CampaignWorkspacePage({ slug, userId, onBack }: CampaignWorkspac
   }
 
   function handleDragPreview(token: MapTokenRow, pos: NormalizedPoint) {
-    // Hidden tokens preview ONLY on Loremaster-only private channel (AC-11)!
-    const targetChannel = token.is_visible_to_players ? publicChannelRef.current : lmChannelRef.current;
-    targetChannel?.send({
-      type: "broadcast",
-      event: "token:preview",
-      payload: { tokenId: token.id, mapId: token.map_id, normX: pos.normX, normY: pos.normY, sentAt: Date.now() },
-    });
+    const payload = { tokenId: token.id, mapId: token.map_id, normX: pos.normX, normY: pos.normY, sentAt: Date.now() };
+    if (token.is_visible_to_players) broadcastPublicEvent("token:preview", payload);
+    else lmChannelRef.current?.send({ type: "broadcast", event: "token:preview", payload });
   }
 
   async function handleMoveCommit(token: MapTokenRow, pos: NormalizedPoint) {
-    const targetChannel = token.is_visible_to_players ? publicChannelRef.current : lmChannelRef.current;
-    targetChannel?.send({ type: "broadcast", event: "token:preview_end", payload: { tokenId: token.id } });
+    const endPayload = { tokenId: token.id };
+    if (token.is_visible_to_players) broadcastPublicEvent("token:preview_end", endPayload);
+    else lmChannelRef.current?.send({ type: "broadcast", event: "token:preview_end", payload: endPayload });
     const { error } = await supabase
       .from("map_tokens")
       .update({ norm_x: pos.normX, norm_y: pos.normY, updated_by: userId })
@@ -420,12 +546,8 @@ export function CampaignWorkspacePage({ slug, userId, onBack }: CampaignWorkspac
       .eq("id", token.id);
     if (error) setStatus({ kind: "error", text: error.message });
     else {
-      // Zero-data invalidation signal: Postgres RLS suppresses UPDATE events when a row becomes hidden.
-      publicChannelRef.current?.send({
-        type: "broadcast",
-        event: "tokens:changed",
-        payload: { sentAt: Date.now() },
-      });
+      // Zero-data invalidation ping: Postgres RLS suppresses UPDATE events when a row becomes hidden.
+      broadcastPublicEvent("tokens:changed", { sentAt: Date.now() });
       qc.invalidateQueries({ queryKey: ["map-tokens", campaignId, token.map_id] });
     }
   }
@@ -434,59 +556,184 @@ export function CampaignWorkspacePage({ slug, userId, onBack }: CampaignWorkspac
     const { error } = await supabase.from("map_tokens").delete().eq("id", token.id);
     if (error) setStatus({ kind: "error", text: error.message });
     else {
-      publicChannelRef.current?.send({
-        type: "broadcast",
-        event: "tokens:changed",
-        payload: { sentAt: Date.now() },
-      });
+      broadcastPublicEvent("tokens:changed", { sentAt: Date.now() });
       qc.invalidateQueries({ queryKey: ["map-tokens", campaignId, token.map_id] });
     }
   }
 
-  async function handleSetInviteCode() {
+  // Fixed Invite Code workflow (never silently disables invites on short input!)
+  async function handleSaveInviteCode(rawOverride?: string) {
     if (!campaignId) return;
+    setInviteStatus(null);
+    const parsed = inviteCodeSchema.safeParse(rawOverride ?? inviteInput);
+    if (!parsed.success) {
+      setInviteStatus({ kind: "error", text: parsed.error.issues[0]?.message ?? "Invite code must be at least 6 characters." });
+      return;
+    }
     const { error } = await supabase.rpc("set_campaign_invite_code", {
       p_campaign_id: campaignId,
-      p_code: inviteInput.trim(),
-      p_enabled: inviteInput.trim().length >= 6,
+      p_code: parsed.data,
+      p_enabled: true,
     });
-    if (error) setStatus({ kind: "error", text: error.message });
-    else {
-      await qc.invalidateQueries({ queryKey: ["campaign", slug] });
-      setStatus({ kind: "ok", text: `Invite code updated (${inviteInput.trim().toUpperCase()}).` });
+    if (error) {
+      setInviteStatus({ kind: "error", text: error.message });
+      return;
+    }
+    setInviteInput(parsed.data);
+    setLastSavedInvite(parsed.data);
+    await qc.invalidateQueries({ queryKey: ["campaign", slug] });
+    setInviteStatus({ kind: "ok", text: `Invites enabled with code ${parsed.data}.` });
+  }
+
+  async function handleDisableInvites() {
+    if (!campaignId) return;
+    setInviteStatus(null);
+    const { error } = await supabase.rpc("set_campaign_invite_code", {
+      p_campaign_id: campaignId,
+      p_code: "",
+      p_enabled: false,
+    });
+    if (error) {
+      setInviteStatus({ kind: "error", text: error.message });
+      return;
+    }
+    setLastSavedInvite(null);
+    setInviteInput("");
+    await qc.invalidateQueries({ queryKey: ["campaign", slug] });
+    setInviteStatus({ kind: "ok", text: "Campaign invites disabled." });
+  }
+
+  async function copyText(label: string, text: string, target: "invite" | "tv") {
+    try {
+      await navigator.clipboard.writeText(text);
+      const setter = target === "invite" ? setInviteStatus : setTvStatus;
+      setter({ kind: "ok", text: `${label} copied to clipboard.` });
+    } catch {
+      const setter = target === "invite" ? setInviteStatus : setTvStatus;
+      setter({ kind: "error", text: "Clipboard copy blocked by browser; select and copy the text manually." });
     }
   }
 
-  async function handleCreatePairing() {
+  async function handleRotateTvLink(disable = false) {
     if (!campaignId) return;
-    const { data, error } = await supabase.functions.invoke("display-create-pairing", {
-      body: { campaignId, name: deviceName },
+    setTvStatus(null);
+    const { data, error } = await supabase.functions.invoke("tv-rotate-link", {
+      body: { campaignId, disable },
     });
     if (error || data?.error) {
-      setStatus({ kind: "error", text: data?.error || error?.message || "Could not create pairing code." });
+      setTvStatus({ kind: "error", text: await extractEdgeFunctionError(error, data, "Could not update Table Display link.") });
       return;
     }
-    setLatestPairingCode({ code: data.pairingCode, name: data.name, expiresAt: data.pairingExpiresAt });
-    qc.invalidateQueries({ queryKey: ["display-devices", campaignId] });
+    const fullUrl = data.tvUrlPath ? `${window.location.origin}${data.tvUrlPath}` : null;
+    setLatestTvUrl(fullUrl);
+    await qc.invalidateQueries({ queryKey: ["campaign", slug] });
+    await qc.invalidateQueries({ queryKey: ["display-devices", campaignId] });
+    setTvStatus({
+      kind: "ok",
+      text: disable
+        ? `Table Display disabled (${data.revokedDevices ?? 0} session(s) revoked immediately).`
+        : `New TV link active (v${data.tokenVersion}). ${data.revokedDevices ?? 0} prior session(s) invalidated immediately.`,
+    });
   }
 
   async function handleRevokeDevice(deviceId: string) {
+    setTvStatus(null);
     const { data, error } = await supabase.functions.invoke("display-revoke", { body: { deviceId } });
     if (error || data?.error) {
-      setStatus({ kind: "error", text: data?.error || error?.message || "Could not revoke display." });
+      setTvStatus({ kind: "error", text: await extractEdgeFunctionError(error, data, "Could not revoke display.") });
       return;
     }
-    setStatus({ kind: "ok", text: "Display revoked. Cooperative TV disconnected immediately; cached socket access expires within 5 min." });
+    setTvStatus({ kind: "ok", text: "Display session revoked immediately." });
     qc.invalidateQueries({ queryKey: ["display-devices", campaignId] });
+  }
+
+  async function handleExportBackup() {
+    if (!campaignId) return;
+    setBackupStatus(null);
+    setBackupProgress("Preparing backup…");
+    try {
+      const { blob, filename, manifest } = await exportCampaignBackupZip(campaignId, setBackupProgress);
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      setBackupStatus({
+        kind: "ok",
+        text: `Exported ${filename} (${manifest.assets.length} asset(s), SHA-256 ${manifest.archive_digest_sha256.slice(0, 12)}…).`,
+      });
+    } catch (err) {
+      setBackupStatus({ kind: "error", text: err instanceof Error ? err.message : "Backup export failed." });
+    } finally {
+      setBackupProgress(null);
+    }
+  }
+
+  async function handleSelectRestoreFile(file: File | null) {
+    setBackupStatus(null);
+    setVerifiedRestore(null);
+    if (!file) return;
+    setBackupProgress("Verifying archive integrity & SHA-256 checksums…");
+    try {
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      const verified = await verifyBackupZip(bytes);
+      setVerifiedRestore(verified);
+      setRestoreName(`${verified.manifest.source_campaign.name} (Restored)`);
+      setBackupStatus({
+        kind: "ok",
+        text: `Verified ${verified.manifest.format}: ${verified.manifest.assets.length} binary asset(s) & all table digests match.`,
+      });
+    } catch (err) {
+      setBackupStatus({ kind: "error", text: err instanceof Error ? err.message : "Archive failed verification." });
+    } finally {
+      setBackupProgress(null);
+    }
+  }
+
+  async function handleConfirmRestore() {
+    if (!verifiedRestore) return;
+    setBackupStatus(null);
+    setBackupProgress("Restoring backup into a new campaign…");
+    try {
+      const result = await restoreBackupIntoNewCampaign({
+        verified: verifiedRestore,
+        userId,
+        nameOverride: restoreName,
+        onProgress: setBackupProgress,
+      });
+      setVerifiedRestore(null);
+      await qc.invalidateQueries({ queryKey: ["memberships"] });
+      setBackupStatus({
+        kind: "ok",
+        text: `Restored "${result.name}" (${result.restoredCharacters} hero(es), ${result.restoredAssets} asset(s)). Return to Campaigns to open it.`,
+      });
+    } catch (err) {
+      setBackupStatus({ kind: "error", text: err instanceof Error ? err.message : "Restore failed; partial uploads cleaned up." });
+    } finally {
+      setBackupProgress(null);
+    }
   }
 
   if (campLoading) return <div className="page-container muted">Loading campaign…</div>;
   if (!campaign) return <div className="page-container"><p className="muted">Campaign not found or access denied.</p><button onClick={onBack}>← Back to Hub</button></div>;
 
   const activeMapUrl = activeMap ? assetUrls.get(activeMap.image_asset_id) ?? null : null;
+  const activeShareInvite = lastSavedInvite ? `${window.location.origin}/join?code=${encodeURIComponent(lastSavedInvite)}` : null;
 
   return (
     <div>
+      {/* Hidden file input reused for replacing any existing hero's portrait */}
+      <input
+        ref={replaceInputRef}
+        type="file"
+        accept="image/png,image/jpeg,image/webp"
+        style={{ display: "none" }}
+        onChange={(e) => void handleReplacePortraitSelected(e.target.files?.[0] ?? null)}
+      />
+
       <header className="topbar">
         <div>
           <div className="eyebrow">
@@ -496,9 +743,6 @@ export function CampaignWorkspacePage({ slug, userId, onBack }: CampaignWorkspac
         </div>
         <div className="row">
           <span className="badge">{myRole ?? "member"}</span>
-          <a href={`/c/${campaign.slug}/table`} target="_blank" rel="noreferrer">
-            <button type="button">Table Display ↗</button>
-          </a>
           <button type="button" onClick={onBack}>← Campaigns</button>
         </div>
       </header>
@@ -506,6 +750,11 @@ export function CampaignWorkspacePage({ slug, userId, onBack }: CampaignWorkspac
       <div className="workspace-layout">
         <aside className="workspace-sidebar stack">
           {status && <div className={`status-banner ${status.kind}`}>{status.text}</div>}
+          {assetSignError && (
+            <div className="status-banner error">
+              Image loading error: {assetSignError instanceof Error ? assetSignError.message : "Could not sign asset URLs."}
+            </div>
+          )}
 
           <div className="row">
             <button type="button" className={activeTab === "company" ? "primary small" : "small"} onClick={() => setActiveTab("company")}>
@@ -518,6 +767,9 @@ export function CampaignWorkspacePage({ slug, userId, onBack }: CampaignWorkspac
                 </button>
                 <button type="button" className={activeTab === "displays" ? "primary small" : "small"} onClick={() => setActiveTab("displays")}>
                   TV & Invites
+                </button>
+                <button type="button" className={activeTab === "backups" ? "primary small" : "small"} onClick={() => setActiveTab("backups")}>
+                  Backups
                 </button>
               </>
             )}
@@ -552,9 +804,26 @@ export function CampaignWorkspacePage({ slug, userId, onBack }: CampaignWorkspac
                         </div>
                         <div className="stack" style={{ gap: 4 }}>
                           {(isMine || isLm) && (
-                            <button type="button" className="small" disabled={c.inspiration < 1} onClick={() => handleSpendInspiration(c)}>
-                              Spend Insp.
-                            </button>
+                            <>
+                              <button type="button" className="small" disabled={c.inspiration < 1} onClick={() => handleSpendInspiration(c)}>
+                                Spend Insp.
+                              </button>
+                              <button
+                                type="button"
+                                className="small"
+                                onClick={() => {
+                                  setReplacingCharId(c.id);
+                                  replaceInputRef.current?.click();
+                                }}
+                              >
+                                {c.portrait_asset_id ? "Replace Art" : "Upload Art"}
+                              </button>
+                              {c.portrait_asset_id && (
+                                <button type="button" className="small danger" onClick={() => handleRemovePortrait(c)}>
+                                  Remove Art
+                                </button>
+                              )}
+                            </>
                           )}
                           {isLm && (
                             <>
@@ -583,7 +852,7 @@ export function CampaignWorkspacePage({ slug, userId, onBack }: CampaignWorkspac
 
               <form onSubmit={handleCreateHero} className="card stack">
                 <h3>Create LOTR 5E Hero</h3>
-                <p className="muted">Minimal Phase 1 form using the approved option catalogue. Full 19-skill sheet arrives in Phase 2.</p>
+                <p className="muted">Stage 1 starter form. Full 7-step LOTR 5E creator &amp; 19-skill sheet arrive in Stage 5.</p>
                 <div>
                   <label htmlFor="hero-name">Hero name</label>
                   <input id="hero-name" value={heroName} onChange={(e) => setHeroName(e.target.value)} required />
@@ -624,21 +893,52 @@ export function CampaignWorkspacePage({ slug, userId, onBack }: CampaignWorkspac
                     })}
                   </div>
                 </div>
-                <div>
-                  <label htmlFor="hero-portrait">Portrait (PNG/JPEG/WebP, max 2 MB)</label>
+                <div className="stack" style={{ gap: 6 }}>
+                  <label htmlFor="hero-portrait">Character Portrait (PNG/JPEG/WebP, up to 10 MB — auto-resized to 512px)</label>
+                  <div className="row">
+                    {preparedPortrait ? (
+                      <img className="portrait-thumb" src={preparedPortrait.previewUrl} alt="Portrait preview" />
+                    ) : (
+                      <div className="portrait-thumb">?</div>
+                    )}
+                    <button
+                      type="button"
+                      className="small"
+                      disabled={portraitBusy}
+                      onClick={() => portraitInputRef.current?.click()}
+                    >
+                      {portraitBusy ? "Processing…" : preparedPortrait ? "Change Portrait" : "Choose Portrait Image"}
+                    </button>
+                    {preparedPortrait && (
+                      <button
+                        type="button"
+                        className="small danger"
+                        onClick={() => {
+                          URL.revokeObjectURL(preparedPortrait.previewUrl);
+                          setPreparedPortrait(null);
+                          setPortraitStatus(null);
+                          if (portraitInputRef.current) portraitInputRef.current.value = "";
+                        }}
+                      >
+                        Clear
+                      </button>
+                    )}
+                  </div>
                   <input
                     ref={portraitInputRef}
                     id="hero-portrait"
                     type="file"
                     accept="image/png,image/jpeg,image/webp"
-                    onChange={(e) => setHeroPortraitFile(e.target.files?.[0] ?? null)}
+                    style={{ display: "none" }}
+                    onChange={(e) => void handleSelectNewPortrait(e.target.files?.[0] ?? null)}
                   />
+                  {portraitStatus && <div className={`status-banner ${portraitStatus.kind}`}>{portraitStatus.text}</div>}
                 </div>
                 <div>
                   <label htmlFor="hero-bio">Public description (optional)</label>
                   <textarea id="hero-bio" value={heroBio} onChange={(e) => setHeroBio(e.target.value)} />
                 </div>
-                <button type="submit" className="primary">Save Hero</button>
+                <button type="submit" className="primary" disabled={portraitBusy}>Save Hero</button>
               </form>
             </div>
           )}
@@ -647,7 +947,7 @@ export function CampaignWorkspacePage({ slug, userId, onBack }: CampaignWorkspac
             <div className="stack">
               <section className="card stack">
                 <h3>Map Upload</h3>
-                <p className="muted">Upload a campaign map (e.g. a copy of <code>middle-earth.png</code>). Stored in Supabase Storage with normalized [0..1] token positioning.</p>
+                <p className="muted">Temporary Stage 1 map upload. Preloaded Middle-earth &amp; regional system maps arrive in Stage 2.</p>
                 <input type="file" accept="image/png,image/jpeg,image/webp" onChange={(e) => handleUploadMap(e.target.files?.[0])} />
               </section>
 
@@ -701,38 +1001,156 @@ export function CampaignWorkspacePage({ slug, userId, onBack }: CampaignWorkspac
           {isLm && activeTab === "displays" && (
             <div className="stack">
               <section className="card stack">
-                <h3>Campaign Invite Code</h3>
-                <p className="muted">Status: {campaign.invite_enabled ? "Enabled" : "Disabled"} (hashed with SHA-256 in Postgres).</p>
-                <input value={inviteInput} onChange={(e) => setInviteInput(e.target.value)} placeholder="New code (min 6 chars)" />
-                <button type="button" className="primary small" onClick={handleSetInviteCode}>Save Invite Code</button>
+                <div className="row" style={{ justifyContent: "space-between" }}>
+                  <h3 style={{ margin: 0 }}>Campaign Invite Code</h3>
+                  <span className={`badge ${campaign.invite_enabled ? "ok" : "hidden"}`}>
+                    {campaign.invite_enabled ? "Enabled" : "Disabled"}
+                  </span>
+                </div>
+                <p className="muted" style={{ margin: 0 }}>
+                  Codes are hashed with SHA-256 in Postgres.
+                  {campaign.invite_updated_at ? ` Last updated ${new Date(campaign.invite_updated_at).toLocaleString()}.` : ""}
+                </p>
+                {inviteStatus && <div className={`status-banner ${inviteStatus.kind}`}>{inviteStatus.text}</div>}
+                <input
+                  value={inviteInput}
+                  onChange={(e) => setInviteInput(e.target.value.toUpperCase())}
+                  placeholder="Min 6 chars (letters, numbers, hyphens)"
+                />
+                <div className="row">
+                  <button
+                    type="button"
+                    className="small"
+                    onClick={() => {
+                      const code = generateReadableInviteCode("SP");
+                      setInviteInput(code);
+                      void handleSaveInviteCode(code);
+                    }}
+                  >
+                    Generate &amp; Enable
+                  </button>
+                  <button type="button" className="primary small" onClick={() => void handleSaveInviteCode()}>
+                    Save Code
+                  </button>
+                  {campaign.invite_enabled && (
+                    <button type="button" className="small danger" onClick={() => void handleDisableInvites()}>
+                      Disable
+                    </button>
+                  )}
+                </div>
+                {lastSavedInvite && activeShareInvite && (
+                  <div className="stack" style={{ gap: 4 }}>
+                    <div className="status-banner ok">
+                      <div><strong>Active code:</strong> <code>{lastSavedInvite}</code></div>
+                      <div className="muted" style={{ wordBreak: "break-all" }}>Link: {activeShareInvite}</div>
+                    </div>
+                    <div className="row">
+                      <button type="button" className="small" onClick={() => void copyText("Invite code", lastSavedInvite, "invite")}>
+                        Copy Code
+                      </button>
+                      <button type="button" className="small" onClick={() => void copyText("Invite link", activeShareInvite, "invite")}>
+                        Copy Invite Link
+                      </button>
+                    </div>
+                  </div>
+                )}
               </section>
 
               <section className="card stack">
-                <h3>Pair Table Display (TV / Projector)</h3>
-                <p className="muted">Uses anonymous device sessions bound to this campaign with 5-minute JWT TTL and zero private payloads.</p>
-                <input value={deviceName} onChange={(e) => setDeviceName(e.target.value)} placeholder="Device name" />
-                <button type="button" className="primary small" onClick={handleCreatePairing}>Generate Pairing Code</button>
-                {latestPairingCode && (
-                  <div className="status-banner ok">
-                    <strong>{latestPairingCode.name}:</strong> code <code style={{ fontSize: "1.15rem" }}>{latestPairingCode.code}</code>{" "}
-                    (enter at <code>/pair</code>)
+                <div className="row" style={{ justifyContent: "space-between" }}>
+                  <h3 style={{ margin: 0 }}>Direct Table Display Link</h3>
+                  <span className={`badge ${tvEnabled ? "ok" : "hidden"}`}>
+                    {tvEnabled ? `Active · v${tvVersion}` : "Disabled"}
+                  </span>
+                </div>
+                <p className="muted" style={{ margin: 0 }}>
+                  Open straight on your TV — no login or pairing code required. Rotating increments the link version,
+                  immediately invalidates existing JWTs &amp; refresh tokens, and strands old Realtime sockets on a dead topic.
+                </p>
+                {tvStatus && <div className={`status-banner ${tvStatus.kind}`}>{tvStatus.text}</div>}
+                <div className="row">
+                  <button type="button" className="primary small" onClick={() => void handleRotateTvLink(false)}>
+                    {tvEnabled ? "Rotate TV Link" : "Enable & Generate TV Link"}
+                  </button>
+                  {tvEnabled && (
+                    <button type="button" className="small danger" onClick={() => void handleRotateTvLink(true)}>
+                      Disable TV Link
+                    </button>
+                  )}
+                </div>
+                {latestTvUrl && (
+                  <div className="stack" style={{ gap: 4 }}>
+                    <div className="status-banner ok" style={{ wordBreak: "break-all" }}>
+                      <strong>Bookmark on TV (shown once):</strong><br />
+                      <code>{latestTvUrl}</code>
+                    </div>
+                    <button type="button" className="small" onClick={() => void copyText("Direct TV URL", latestTvUrl, "tv")}>
+                      Copy TV Link
+                    </button>
                   </div>
                 )}
-                {devices.map((d) => (
-                  <div key={d.id} className="hero-row">
-                    <div>
-                      <strong>{d.name}</strong>
-                      <div className="muted">
-                        {d.revoked_at ? "Revoked" : d.paired_at ? "Paired" : "Awaiting code"}
+                {devices.filter((d) => !d.revoked_at).length > 0 && (
+                  <div className="stack" style={{ gap: 6 }}>
+                    <label>Active TV Sessions</label>
+                    {devices.filter((d) => !d.revoked_at).map((d) => (
+                      <div key={d.id} className="hero-row">
+                        <div>
+                          <strong>{d.name}</strong>
+                          <div className="muted">v{d.token_version ?? 1} · {d.device_kind ?? "capability_url"}</div>
+                        </div>
+                        <button type="button" className="small danger" onClick={() => void handleRevokeDevice(d.id)}>
+                          Revoke
+                        </button>
                       </div>
-                    </div>
-                    {!d.revoked_at && (
-                      <button type="button" className="small danger" onClick={() => handleRevokeDevice(d.id)}>
-                        Revoke
-                      </button>
-                    )}
+                    ))}
                   </div>
-                ))}
+                )}
+              </section>
+            </div>
+          )}
+
+          {isLm && activeTab === "backups" && (
+            <div className="stack">
+              <section className="card stack">
+                <h3>Export Full Campaign Backup</h3>
+                <p className="muted">
+                  Downloads a versioned <code>.spbackup.zip</code> containing all campaign records, private Loremaster notes,
+                  actual uploaded binary assets (portraits &amp; maps), and a SHA-256 integrity manifest.
+                  Invite codes and TV capability tokens are excluded for security.
+                </p>
+                <button type="button" className="primary small" disabled={Boolean(backupProgress)} onClick={() => void handleExportBackup()}>
+                  {backupProgress ? backupProgress : "Export Full Backup (.spbackup.zip)"}
+                </button>
+              </section>
+
+              <section className="card stack">
+                <h3>Verify &amp; Restore Backup</h3>
+                <p className="muted">
+                  Verifies every JSON file and binary asset SHA-256 checksum before restoring into a brand-new campaign
+                  (never overwrites existing data).
+                </p>
+                <input
+                  type="file"
+                  accept=".zip,application/zip"
+                  disabled={Boolean(backupProgress)}
+                  onChange={(e) => void handleSelectRestoreFile(e.target.files?.[0] ?? null)}
+                />
+                {backupStatus && <div className={`status-banner ${backupStatus.kind}`}>{backupStatus.text}</div>}
+                {verifiedRestore && (
+                  <div className="stack" style={{ gap: 6 }}>
+                    <div className="muted">
+                      Source: <strong>{verifiedRestore.manifest.source_campaign.name}</strong><br />
+                      Characters: {verifiedRestore.manifest.table_counts["data/characters.json"] ?? 0} · Maps: {verifiedRestore.manifest.table_counts["data/maps.json"] ?? 0} · Tokens: {verifiedRestore.manifest.table_counts["data/map_tokens.json"] ?? 0} · Assets: {verifiedRestore.manifest.assets.length}
+                    </div>
+                    <div>
+                      <label htmlFor="restore-name">New campaign name</label>
+                      <input id="restore-name" value={restoreName} onChange={(e) => setRestoreName(e.target.value)} />
+                    </div>
+                    <button type="button" className="primary small" disabled={Boolean(backupProgress)} onClick={() => void handleConfirmRestore()}>
+                      Restore into New Campaign
+                    </button>
+                  </div>
+                )}
               </section>
             </div>
           )}
@@ -752,10 +1170,12 @@ export function CampaignWorkspacePage({ slug, userId, onBack }: CampaignWorkspac
               onTokenMoveCommit={handleMoveCommit}
             />
           ) : (
-            <div className="page-container muted">
-              {isLm
-                ? "Upload a map image in Map & Tokens to place portrait tokens and the Company seal."
-                : "The Loremaster has not uploaded a campaign map yet."}
+            <div className="page-container" style={{ paddingTop: "16vh", textAlign: "center" }}>
+              <p className="muted">
+                {isLm
+                  ? "Upload a temporary map in Map & Tokens. Preloaded Middle-earth & regional system maps arrive in Stage 2."
+                  : "The Loremaster has not published a campaign map yet."}
+              </p>
             </div>
           )}
         </main>

@@ -61,8 +61,8 @@ values
   ('60000000-0000-0000-0000-000000000001', '20000000-0000-0000-0000-00000000000a', '40000000-0000-0000-0000-00000000000a', '50000000-0000-0000-0000-000000000001', 'character', 'Haleth', 0.4, 0.5, true),
   ('60000000-0000-0000-0000-000000000002', '20000000-0000-0000-0000-00000000000a', '40000000-0000-0000-0000-00000000000a', '50000000-0000-0000-0000-000000000002', 'character', 'Dori', 0.6, 0.5, false);
 
-insert into public.display_devices (id, campaign_id, name, auth_user_id, paired_at, expires_at, created_by)
-values ('70000000-0000-0000-0000-000000000001', '20000000-0000-0000-0000-00000000000a', 'Living Room TV', '10000000-0000-0000-0000-000000000005', now(), now() + interval '1 day', '10000000-0000-0000-0000-000000000001');
+insert into public.display_devices (id, campaign_id, name, auth_user_id, paired_at, expires_at, device_kind, created_by)
+values ('70000000-0000-0000-0000-000000000001', '20000000-0000-0000-0000-00000000000a', 'Living Room TV', '10000000-0000-0000-0000-000000000005', now(), now() + interval '1 day', 'paired_legacy', '10000000-0000-0000-0000-000000000001');
 
 -- 1–4. AC-13: Composite campaign-scoped FK & subtype consistency
 select throws_ok(

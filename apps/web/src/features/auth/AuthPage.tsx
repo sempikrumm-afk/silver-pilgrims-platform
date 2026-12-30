@@ -1,17 +1,33 @@
 import { useState, type FormEvent } from "react";
 import { supabase } from "../../lib/supabase";
 
-interface AuthPageProps {
-  onNavigatePair: () => void;
-}
-
-export function AuthPage({ onNavigatePair }: AuthPageProps) {
-  const [mode, setMode] = useState<"signin" | "signup">("signin");
+export function AuthPage() {
+  const [mode, setMode] = useState<"signin" | "signup" | "magic">("signin");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [displayName, setDisplayName] = useState("");
   const [status, setStatus] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
+
+  const redirectTo = typeof window !== "undefined" ? window.location.href : undefined;
+
+  async function handleGoogleSignIn() {
+    setBusy(true);
+    setStatus(null);
+    try {
+      const { error } = await supabase.auth.signInWithOAuth({
+        provider: "google",
+        options: { redirectTo },
+      });
+      if (error) throw error;
+    } catch (err) {
+      setStatus({
+        kind: "error",
+        text: err instanceof Error ? err.message : "Google sign-in is not configured in this environment yet.",
+      });
+      setBusy(false);
+    }
+  }
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
@@ -21,6 +37,13 @@ export function AuthPage({ onNavigatePair }: AuthPageProps) {
       if (mode === "signin") {
         const { error } = await supabase.auth.signInWithPassword({ email, password });
         if (error) throw error;
+      } else if (mode === "magic") {
+        const { error } = await supabase.auth.signInWithOtp({
+          email,
+          options: { emailRedirectTo: redirectTo },
+        });
+        if (error) throw error;
+        setStatus({ kind: "ok", text: "Magic sign-in link sent. Check your email inbox (or local Mailpit on port 54324)." });
       } else {
         const { error } = await supabase.auth.signUp({
           email,
@@ -46,15 +69,26 @@ export function AuthPage({ onNavigatePair }: AuthPageProps) {
             Adventures of the Silver Pilgrims
           </h1>
           <p className="muted" style={{ marginTop: "0.35rem" }}>
-            Sign in with your account to manage heroes, campaigns, and the live Atlas.
+            Sign in to access your campaigns, heroes, and the live Middle-earth Atlas.
           </p>
         </div>
 
+        <button type="button" onClick={handleGoogleSignIn} disabled={busy} style={{ width: "100%" }}>
+          Continue with Google
+        </button>
+
+        <div className="muted" style={{ textAlign: "center", fontSize: "0.78rem" }}>
+          — or use email —
+        </div>
+
         <div className="row">
-          <button type="button" className={mode === "signin" ? "primary" : ""} onClick={() => setMode("signin")}>
-            Sign In
+          <button type="button" className={mode === "signin" ? "primary small" : "small"} onClick={() => setMode("signin")}>
+            Password Sign In
           </button>
-          <button type="button" className={mode === "signup" ? "primary" : ""} onClick={() => setMode("signup")}>
+          <button type="button" className={mode === "magic" ? "primary small" : "small"} onClick={() => setMode("magic")}>
+            Magic Link
+          </button>
+          <button type="button" className={mode === "signup" ? "primary small" : "small"} onClick={() => setMode("signup")}>
             Create Account
           </button>
         </div>
@@ -70,27 +104,30 @@ export function AuthPage({ onNavigatePair }: AuthPageProps) {
             <label htmlFor="auth-email">Email</label>
             <input id="auth-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
           </div>
-          <div>
-            <label htmlFor="auth-password">Password</label>
-            <input
-              id="auth-password"
-              type="password"
-              minLength={6}
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              required
-            />
-          </div>
+          {mode !== "magic" && (
+            <div>
+              <label htmlFor="auth-password">Password</label>
+              <input
+                id="auth-password"
+                type="password"
+                minLength={6}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                required
+              />
+            </div>
+          )}
           <button type="submit" className="primary" disabled={busy}>
-            {busy ? "Please wait…" : mode === "signin" ? "Sign In" : "Register Account"}
+            {busy ? "Please wait…" : mode === "signin" ? "Sign In" : mode === "magic" ? "Send Magic Link" : "Register Account"}
           </button>
         </form>
 
         {status && <div className={`status-banner ${status.kind}`}>{status.text}</div>}
 
-        <div style={{ borderTop: "1px solid var(--border)", paddingTop: "0.8rem" }}>
-          <p className="muted" style={{ margin: "0 0 0.45rem" }}>Setting up a living-room television or projector?</p>
-          <button type="button" onClick={onNavigatePair}>Pair a Table Display ↗</button>
+        <div style={{ borderTop: "1px solid var(--border)", paddingTop: "0.75rem" }}>
+          <p className="muted" style={{ margin: 0 }}>
+            Opening a television display? Bookmark the direct <code>/tv#…</code> link from your Loremaster Console — no sign-in or pairing code required.
+          </p>
         </div>
       </div>
     </div>

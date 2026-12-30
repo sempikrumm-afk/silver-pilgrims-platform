@@ -1,45 +1,110 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { NormalizedPoint } from "@silver-pilgrims/domain";
 import { supabase } from "../../lib/supabase";
 import { getSignedAssetUrls } from "../../lib/storage";
+import { extractEdgeFunctionError } from "../../lib/errors";
 import type { AssetRow, CampaignRow, MapRow, MapTokenRow } from "../../lib/types";
 import { MapCanvas } from "../../components/MapCanvas";
 
 interface TableDisplayPageProps {
-  slug?: string;
-  mode: "pair" | "display";
-  onPaired?: (slug: string, deviceId: string) => void;
+  capabilityToken: string;
   onExit: () => void;
 }
 
-export function TableDisplayPage({ slug, mode, onPaired, onExit }: TableDisplayPageProps) {
+interface ActiveTvSession {
+  deviceId: string;
+  campaignId: string;
+  campaignSlug: string;
+  campaignName: string;
+  tokenVersion: number;
+}
+
+export function TableDisplayPage({ capabilityToken, onExit }: TableDisplayPageProps) {
   const qc = useQueryClient();
-  const [pairingCode, setPairingCode] = useState("");
-  const [deviceId, setDeviceId] = useState<string | null>(() => sessionStorage.getItem("sp_display_device_id"));
-  const [status, setStatus] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
-  const [revoked, setRevoked] = useState(false);
+  const [tvSession, setTvSession] = useState<ActiveTvSession | null>(null);
+  const [revokedReason, setRevokedReason] = useState<string | null>(
+    capabilityToken ? null : "Missing capability token. Open the /tv#… link provided by the Loremaster.",
+  );
+  const [connecting, setConnecting] = useState(Boolean(capabilityToken));
   const [previewPositions, setPreviewPositions] = useState<Map<string, NormalizedPoint>>(new Map());
 
-  const { data: campaign } = useQuery({
-    queryKey: ["table-campaign", slug],
-    enabled: mode === "display" && Boolean(slug) && !revoked,
+  // Open an ephemeral read-only anonymous session directly from the #fragment capability token.
+  // Zero login screen and zero pairing code.
+  useEffect(() => {
+    if (!capabilityToken) return;
+    let cancelled = false;
+
+    (async () => {
+      setConnecting(true);
+      setRevokedReason(null);
+      try {
+        const { data, error } = await supabase.functions.invoke("tv-open-session", {
+          body: { token: capabilityToken, deviceName: "Table Display (Direct URL)" },
+        });
+        if (error || data?.error || !data?.accessToken) {
+          throw new Error(await extractEdgeFunctionError(error, data, "This Table Display link is invalid or revoked."));
+        }
+        const { error: sessErr } = await supabase.auth.setSession({
+          access_token: data.accessToken,
+          refresh_token: data.refreshToken,
+        });
+        if (sessErr) throw sessErr;
+        if (cancelled) return;
+        setTvSession({
+          deviceId: data.deviceId,
+          campaignId: data.campaignId,
+          campaignSlug: data.campaignSlug,
+          campaignName: data.campaignName,
+          tokenVersion: data.tokenVersion,
+        });
+      } catch (err) {
+        if (!cancelled) {
+          setTvSession(null);
+          setRevokedReason(err instanceof Error ? err.message : "Could not connect Table Display.");
+        }
+      } finally {
+        if (!cancelled) setConnecting(false);
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [capabilityToken]);
+
+  const campaignId = tvSession?.campaignId;
+  const active = Boolean(tvSession && !revokedReason);
+
+  const { data: campaign, isSuccess: campaignLoaded } = useQuery({
+    queryKey: ["table-campaign", campaignId],
+    enabled: active,
     queryFn: async () => {
       const { data, error } = await supabase
         .from("campaigns")
-        .select("id, slug, name, lotr_rules_version, description, invite_enabled, active_map_id, public_table_state, created_by, created_at")
-        .eq("slug", slug!)
+        .select(
+          "id, slug, name, lotr_rules_version, description, invite_enabled, table_display_enabled, table_display_token_version, active_map_id, public_table_state, created_by, created_at",
+        )
+        .eq("id", campaignId!)
         .maybeSingle();
       if (error) throw error;
       return data as CampaignRow | null;
     },
   });
 
-  const campaignId = campaign?.id;
+  // Fail closed immediately if RLS hides the campaign row after rotation/revocation.
+  useEffect(() => {
+    if (active && campaignLoaded && campaign === null) {
+      setRevokedReason("This Table Display link was rotated or disabled by the Loremaster.");
+      setTvSession(null);
+      qc.clear();
+      void supabase.auth.signOut({ scope: "local" });
+    }
+  }, [active, campaignLoaded, campaign, qc]);
 
   const { data: maps = [] } = useQuery({
     queryKey: ["table-maps", campaignId],
-    enabled: Boolean(campaignId) && !revoked,
+    enabled: active && Boolean(campaign),
     queryFn: async () => {
       const { data, error } = await supabase.from("maps").select("*").eq("campaign_id", campaignId!);
       if (error) throw error;
@@ -51,7 +116,7 @@ export function TableDisplayPage({ slug, mode, onPaired, onExit }: TableDisplayP
 
   const { data: tokens = [] } = useQuery({
     queryKey: ["table-tokens", campaignId, activeMap?.id],
-    enabled: Boolean(campaignId && activeMap?.id) && !revoked,
+    enabled: active && Boolean(campaign && activeMap?.id),
     queryFn: async () => {
       const { data, error } = await supabase
         .from("map_tokens")
@@ -67,7 +132,7 @@ export function TableDisplayPage({ slug, mode, onPaired, onExit }: TableDisplayP
 
   const { data: assets = [] } = useQuery({
     queryKey: ["table-assets", campaignId],
-    enabled: Boolean(campaignId) && !revoked,
+    enabled: active && Boolean(campaign),
     queryFn: async () => {
       const { data, error } = await supabase
         .from("assets")
@@ -79,35 +144,50 @@ export function TableDisplayPage({ slug, mode, onPaired, onExit }: TableDisplayP
     },
   });
 
+  // Short 300s signed-URL TTL bounds post-revocation image access to <= 5 min.
   const { data: assetUrls = new Map<string, string>() } = useQuery({
     queryKey: ["table-asset-urls", campaignId, assets.map((a) => a.id).join(",")],
-    enabled: assets.length > 0 && !revoked,
-    staleTime: 10 * 60 * 1000,
-    queryFn: () => getSignedAssetUrls(assets),
+    enabled: active && assets.length > 0,
+    staleTime: 4 * 60 * 1000,
+    refetchInterval: 4 * 60 * 1000,
+    queryFn: () => getSignedAssetUrls(assets, 300),
   });
 
-  // Subscribe to authoritative Postgres Changes + public Broadcast previews + tv:<deviceId> revocation signal
+  // Versioned TV Realtime subscriptions:
+  //   - table:<campaignId>:v<tokenVersion>  -> stranded dead topic immediately on rotate!
+  //   - tv:<deviceId>                        -> instant cooperative display:revoked signal
+  //   - postgres_changes                     -> RLS re-checked on every event
   useEffect(() => {
-    if (!campaignId || revoked) return;
+    if (!tvSession || revokedReason) return;
+    const { campaignId: cid, deviceId, tokenVersion } = tvSession;
+
+    const handleDisconnect = async (msg: string) => {
+      setRevokedReason(msg);
+      setTvSession(null);
+      setPreviewPositions(new Map());
+      qc.clear();
+      await supabase.removeAllChannels();
+      await supabase.auth.signOut({ scope: "local" });
+    };
 
     const dbChannel = supabase
-      .channel(`tv-db:${campaignId}`)
-      .on("postgres_changes", { event: "*", schema: "public", table: "map_tokens", filter: `campaign_id=eq.${campaignId}` }, () => {
-        qc.invalidateQueries({ queryKey: ["table-tokens", campaignId] });
-        qc.invalidateQueries({ queryKey: ["table-assets", campaignId] });
+      .channel(`tv-db:${cid}:${deviceId}`)
+      .on("postgres_changes", { event: "*", schema: "public", table: "map_tokens", filter: `campaign_id=eq.${cid}` }, () => {
+        qc.invalidateQueries({ queryKey: ["table-tokens", cid] });
+        qc.invalidateQueries({ queryKey: ["table-assets", cid] });
       })
-      .on("postgres_changes", { event: "*", schema: "public", table: "maps", filter: `campaign_id=eq.${campaignId}` }, () => {
-        qc.invalidateQueries({ queryKey: ["table-maps", campaignId] });
-        qc.invalidateQueries({ queryKey: ["table-assets", campaignId] });
+      .on("postgres_changes", { event: "*", schema: "public", table: "maps", filter: `campaign_id=eq.${cid}` }, () => {
+        qc.invalidateQueries({ queryKey: ["table-maps", cid] });
+        qc.invalidateQueries({ queryKey: ["table-assets", cid] });
       })
-      .on("postgres_changes", { event: "UPDATE", schema: "public", table: "campaigns", filter: `id=eq.${campaignId}` }, () => {
-        qc.invalidateQueries({ queryKey: ["table-campaign", slug] });
-        qc.invalidateQueries({ queryKey: ["table-maps", campaignId] });
-        qc.invalidateQueries({ queryKey: ["table-assets", campaignId] });
+      .on("postgres_changes", { event: "UPDATE", schema: "public", table: "campaigns", filter: `id=eq.${cid}` }, () => {
+        qc.invalidateQueries({ queryKey: ["table-campaign", cid] });
+        qc.invalidateQueries({ queryKey: ["table-maps", cid] });
+        qc.invalidateQueries({ queryKey: ["table-assets", cid] });
       })
       .subscribe();
 
-    const tableBc = supabase.channel(`table:${campaignId}`, { config: { private: true } });
+    const tableBc = supabase.channel(`table:${cid}:v${tokenVersion}`, { config: { private: true } });
     tableBc
       .on("broadcast", { event: "token:preview" }, ({ payload }) => {
         if (!payload?.tokenId) return;
@@ -126,82 +206,47 @@ export function TableDisplayPage({ slug, mode, onPaired, onExit }: TableDisplayP
         });
       })
       .on("broadcast", { event: "tokens:changed" }, () => {
-        qc.invalidateQueries({ queryKey: ["table-tokens", campaignId] });
-        qc.invalidateQueries({ queryKey: ["table-assets", campaignId] });
+        qc.invalidateQueries({ queryKey: ["table-tokens", cid] });
+        qc.invalidateQueries({ queryKey: ["table-assets", cid] });
       })
       .subscribe();
 
-    let controlCh: ReturnType<typeof supabase.channel> | null = null;
-    if (deviceId) {
-      controlCh = supabase.channel(`tv:${deviceId}`, { config: { private: true } });
-      controlCh
-        .on("broadcast", { event: "display:revoked" }, async () => {
-          // Cooperative immediate disconnect on revocation control signal (AC-16)
-          setRevoked(true);
-          setPairingCode("");
-          sessionStorage.removeItem("sp_display_device_id");
-          setDeviceId(null);
-          qc.clear();
-          await supabase.auth.signOut();
-          setStatus({ kind: "error", text: "This Table Display was revoked by the Loremaster." });
-        })
-        .subscribe();
-    }
+    const controlCh = supabase.channel(`tv:${deviceId}`, { config: { private: true } });
+    controlCh
+      .on("broadcast", { event: "display:revoked" }, () => {
+        void handleDisconnect("This Table Display link was rotated or revoked by the Loremaster.");
+      })
+      .subscribe();
 
     return () => {
       supabase.removeChannel(dbChannel);
       supabase.removeChannel(tableBc);
-      if (controlCh) supabase.removeChannel(controlCh);
+      supabase.removeChannel(controlCh);
     };
-  }, [campaignId, slug, deviceId, revoked, qc]);
+  }, [tvSession, revokedReason, qc]);
 
-  async function handleClaimPairing(e: FormEvent) {
-    e.preventDefault();
-    setStatus(null);
-    try {
-      const { data: sessionData } = await supabase.auth.getSession();
-      if (!sessionData.session) {
-        const { error: anonErr } = await supabase.auth.signInAnonymously();
-        if (anonErr) throw anonErr;
-      } else if (!sessionData.session.user.is_anonymous) {
-        throw new Error("Sign out of your personal account on this browser before pairing as a TV display.");
-      }
-
-      const { data, error } = await supabase.functions.invoke("display-claim-pairing", {
-        body: { pairingCode: pairingCode.trim().toUpperCase() },
-      });
-      if (error || data?.error) throw new Error(data?.error || error?.message || "Pairing failed.");
-      sessionStorage.setItem("sp_display_device_id", data.deviceId);
-      setDeviceId(data.deviceId);
-      setRevoked(false);
-      onPaired?.(data.campaignSlug, data.deviceId);
-    } catch (err) {
-      setStatus({ kind: "error", text: err instanceof Error ? err.message : "Could not pair device." });
-    }
+  if (connecting) {
+    return (
+      <div className="page-container" style={{ paddingTop: "20vh", textAlign: "center" }}>
+        <div className="eyebrow">Table Display</div>
+        <h2 style={{ color: "var(--gold-bright)", fontWeight: "normal" }}>Connecting to campaign…</h2>
+      </div>
+    );
   }
 
-  if (mode === "pair" || revoked) {
+  if (revokedReason || !tvSession) {
     return (
-      <div className="page-container" style={{ maxWidth: 460, marginTop: "8vh" }}>
+      <div className="page-container" style={{ maxWidth: 480, marginTop: "10vh" }}>
         <div className="card stack">
-          <div className="eyebrow">Table Display Pairing</div>
-          <h2>Connect a Television or Projector</h2>
+          <div className="eyebrow">Table Display</div>
+          <h2>Display Disconnected</h2>
+          <div className="status-banner error">
+            {revokedReason || "This Table Display link is no longer active."}
+          </div>
           <p className="muted">
-            Enter the 8-character pairing code from the Loremaster Console. No personal password is stored on this device.
+            Ask your Loremaster for the current direct <code>/tv#…</code> link.
           </p>
-          {status && <div className={`status-banner ${status.kind}`}>{status.text}</div>}
-          <form onSubmit={handleClaimPairing} className="stack">
-            <input
-              value={pairingCode}
-              onChange={(e) => setPairingCode(e.target.value.toUpperCase())}
-              placeholder="XXXXXXXX"
-              maxLength={12}
-              style={{ letterSpacing: "0.2em", textAlign: "center", fontSize: "1.2rem" }}
-              required
-            />
-            <button type="submit" className="primary">Pair Display</button>
-          </form>
-          <button type="button" onClick={onExit}>← Back</button>
+          <button type="button" onClick={onExit}>← Back to Sign In</button>
         </div>
       </div>
     );
@@ -214,7 +259,7 @@ export function TableDisplayPage({ slug, mode, onPaired, onExit }: TableDisplayP
       <div className="table-topbar">
         <div>
           <div className="eyebrow">Adventures of the Silver Pilgrims · Table Display</div>
-          <div style={{ fontSize: "1.2rem" }}>{activeMap?.title || campaign?.name || "Awaiting Campaign…"}</div>
+          <div style={{ fontSize: "1.2rem" }}>{activeMap?.title || campaign?.name || tvSession.campaignName}</div>
         </div>
         <div className="badge ok">{tokens.length} visible token{tokens.length === 1 ? "" : "s"}</div>
       </div>

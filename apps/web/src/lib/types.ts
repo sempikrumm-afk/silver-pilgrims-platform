@@ -7,6 +7,10 @@ export interface CampaignRow {
   lotr_rules_version: string;
   description: string;
   invite_enabled: boolean;
+  invite_updated_at?: string | null;
+  table_display_enabled?: boolean;
+  table_display_token_version?: number;
+  table_display_rotated_at?: string | null;
   active_map_id: string | null;
   public_table_state: PublicTableState;
   created_by: string;
@@ -102,5 +106,7 @@ export interface DisplayDeviceRow {
   expires_at: string | null;
   revoked_at: string | null;
   last_seen_at: string | null;
+  device_kind?: "capability_url" | "paired_legacy";
+  token_version?: number;
   created_at: string;
 }

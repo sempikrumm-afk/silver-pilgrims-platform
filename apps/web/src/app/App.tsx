@@ -7,33 +7,47 @@ import { CampaignWorkspacePage } from "../features/campaigns/CampaignWorkspacePa
 import { TableDisplayPage } from "../features/table-display/TableDisplayPage";
 
 type Route =
-  | { kind: "home" }
-  | { kind: "pair" }
+  | { kind: "home"; inviteCode?: string }
+  | { kind: "tv"; token: string }
   | { kind: "campaign"; slug: string }
-  | { kind: "table"; slug: string };
+  | { kind: "legacy-table"; slug: string };
 
-function parseRoute(pathname: string): Route {
-  if (pathname === "/pair") return { kind: "pair" };
+function parseRoute(pathname: string, search: string, hash: string): Route {
+  if (pathname === "/tv" || pathname === "/tv/") {
+    return { kind: "tv", token: hash.startsWith("#") ? hash.slice(1).trim() : "" };
+  }
   const tableMatch = /^\/c\/([^/]+)\/table\/?$/.exec(pathname);
-  if (tableMatch) return { kind: "table", slug: decodeURIComponent(tableMatch[1]!) };
+  if (tableMatch) {
+    const hashTok = hash.startsWith("#") ? hash.slice(1).trim() : "";
+    if (hashTok.length >= 32) return { kind: "tv", token: hashTok };
+    return { kind: "legacy-table", slug: decodeURIComponent(tableMatch[1]!) };
+  }
+  if (pathname === "/join" || pathname === "/join/") {
+    const params = new URLSearchParams(search);
+    return { kind: "home", inviteCode: (params.get("code") ?? "").trim().toUpperCase() };
+  }
   const campMatch = /^\/c\/([^/]+)\/?$/.exec(pathname);
   if (campMatch) return { kind: "campaign", slug: decodeURIComponent(campMatch[1]!) };
   return { kind: "home" };
 }
 
 export function App() {
-  const [route, setRoute] = useState<Route>(() => parseRoute(window.location.pathname));
+  const [route, setRoute] = useState<Route>(() =>
+    parseRoute(window.location.pathname, window.location.search, window.location.hash),
+  );
   const [session, setSession] = useState<Session | null>(null);
   const [ready, setReady] = useState(false);
 
   function navigate(path: string) {
     window.history.pushState({}, "", path);
-    setRoute(parseRoute(path));
+    setRoute(parseRoute(window.location.pathname, window.location.search, window.location.hash));
   }
 
   useEffect(() => {
-    const onPop = () => setRoute(parseRoute(window.location.pathname));
-    window.addEventListener("popstate", onPop);
+    const onLocChange = () =>
+      setRoute(parseRoute(window.location.pathname, window.location.search, window.location.hash));
+    window.addEventListener("popstate", onLocChange);
+    window.addEventListener("hashchange", onLocChange);
     supabase.auth.getSession().then(({ data }) => {
       setSession(data.session);
       setReady(true);
@@ -42,29 +56,37 @@ export function App() {
       setSession(nextSession);
     });
     return () => {
-      window.removeEventListener("popstate", onPop);
+      window.removeEventListener("popstate", onLocChange);
+      window.removeEventListener("hashchange", onLocChange);
       sub.subscription.unsubscribe();
     };
   }, []);
 
   if (!ready) return <div className="page-container muted">Loading…</div>;
 
-  if (route.kind === "pair") {
+  // Direct zero-pairing Table Display URL (/tv#<capability-token>)
+  if (route.kind === "tv") {
+    return <TableDisplayPage capabilityToken={route.token} onExit={() => navigate("/")} />;
+  }
+
+  if (route.kind === "legacy-table") {
     return (
-      <TableDisplayPage
-        mode="pair"
-        onPaired={(slug) => navigate(`/c/${encodeURIComponent(slug)}/table`)}
-        onExit={() => navigate("/")}
-      />
+      <div className="page-container" style={{ maxWidth: 520, marginTop: "8vh" }}>
+        <div className="card stack">
+          <div className="eyebrow">Table Display</div>
+          <h2>Direct TV Link Required</h2>
+          <p className="muted">
+            Table Displays now open directly via the secret <code>/tv#…</code> link from the Loremaster Console
+            (no pairing code required).
+          </p>
+          <button type="button" onClick={() => navigate("/")}>← Back to Campaigns</button>
+        </div>
+      </div>
     );
   }
 
-  if (route.kind === "table") {
-    return <TableDisplayPage mode="display" slug={route.slug} onExit={() => navigate("/")} />;
-  }
-
   if (!session || session.user.is_anonymous) {
-    return <AuthPage onNavigatePair={() => navigate("/pair")} />;
+    return <AuthPage />;
   }
 
   if (route.kind === "campaign") {
@@ -80,8 +102,8 @@ export function App() {
   return (
     <CampaignHubPage
       userEmail={session.user.email ?? "Signed-in user"}
+      initialInviteCode={route.inviteCode}
       onOpenCampaign={(slug) => navigate(`/c/${encodeURIComponent(slug)}`)}
-      onNavigatePair={() => navigate("/pair")}
       onSignOut={() => supabase.auth.signOut()}
     />
   );
