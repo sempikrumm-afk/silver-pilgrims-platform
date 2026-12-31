@@ -233,7 +233,6 @@
       const slot = document.createElement("div");
       slot.className = "char-card empty-slot";
 slot.innerHTML = '<div class="muted">Empty Slot ' + (myChars.length + 1) + ' of 6</div><a class="btn primary" href="create.html">+ Create Character</a>';      myGrid.appendChild(slot);
-      slot.querySelector("#slotCreateBtn").addEventListener("click", createHero);
     }
 
     if (isLm) {
