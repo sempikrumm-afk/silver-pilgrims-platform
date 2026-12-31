@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Character Creation · LOTR 5E — Adventures of the Silver Pilgrims</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Lora:ital,wght@0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
+<style>
+  :root{
+    color-scheme:dark;
+    --bg:#0d130f;--surface:#141d17;--card:#19231c;--card-inner:#101712;
+    --ink:#f0e6d2;--muted:#b2a78e;--accent:#c9a86a;--line:rgba(201,168,106,.45);
+    --btn:#222e25;--btn-hover:#314235;--accent-btn:#52452b;--good:#739f79;--danger:#c4664e;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;min-height:100vh;background:radial-gradient(circle at top,#1a261d 0%,var(--bg) 70%);color:var(--ink);font-family:"Inter",system-ui,sans-serif;font-variant-numeric:tabular-nums}
+  h1,h2,h3,.serif{font-family:"Lora",Georgia,serif}
+  button,input,select,textarea{font-family:inherit;color:var(--ink)}
+  button,.nav-btn{cursor:pointer;border:1px solid var(--line);background:var(--btn);color:var(--ink);padding:8px 13px;border-radius:5px;font-size:12px;font-weight:500;text-decoration:none;display:inline-flex;align-items:center;gap:6px}
+  button:hover,.nav-btn:hover{background:var(--btn-hover);border-color:var(--accent)}
+  button.primary{background:var(--accent-btn);border-color:var(--accent);font-weight:600}
+  button:disabled{opacity:.45;cursor:not-allowed}
+  input,select,textarea{background:var(--card-inner);border:1px solid var(--line);border-radius:5px;padding:7px 9px;font-size:13px;width:100%}
+
+  .topbar{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 20px;background:var(--surface);border-bottom:1px solid var(--line)}
+  .brand{display:flex;align-items:center;gap:10px}
+  .seal{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;border:1.5px solid var(--accent);background:var(--card-inner);color:var(--accent);font:600 13px "Lora",serif}
+  .badge{padding:3px 9px;border:1px solid var(--line);border-radius:999px;font-size:10px;letter-spacing:1px;text-transform:uppercase;color:var(--accent);font-weight:600}
+
+  .wrap{max-width:1120px;margin:0 auto;padding:18px 18px 48px}
+  .steps{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:16px}
+  .step-btn{flex-direction:column;padding:9px 8px;text-align:center;background:var(--card)}
+  .step-btn[aria-current="step"]{border-color:var(--accent);background:var(--accent-btn)}
+  .step-btn small{color:var(--muted);font-size:10px}
+
+  .panel{background:var(--card);border:1.5px solid var(--line);border-radius:10px;padding:18px 20px}
+  .panel h2{margin:0 0 6px;font-size:23px;font-weight:600}
+  .muted{color:var(--muted);font-size:12.5px;line-height:1.5}
+
+  .choice-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:12px;margin-top:14px}
+  .choice-card{padding:14px;border:1px solid var(--line);border-radius:8px;background:var(--card-inner);cursor:pointer;text-align:left;display:flex;flex-direction:column;gap:6px;transition:border-color .12s,background .12s}
+  .choice-card:hover{border-color:var(--accent)}
+  .choice-card[aria-pressed="true"]{border:2px solid var(--accent);background:rgba(201,168,106,.12)}
+  .choice-card strong{font-family:"Lora",serif;font-size:17px;color:var(--ink)}
+  .tags{display:flex;gap:6px;flex-wrap:wrap;margin-top:4px}
+  .tag{padding:2px 8px;border:1px solid var(--line);border-radius:999px;font-size:10px;letter-spacing:.7px;text-transform:uppercase;color:var(--accent)}
+
+  .form-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px;margin-top:12px}
+  .form-grid label{display:block;font-size:12px;color:var(--muted)}
+  .form-grid input,.form-grid select,.form-grid textarea{margin-top:4px}
+
+  .ab-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:10px;margin-top:12px}
+  .ab-box{padding:12px;border:1px solid var(--line);border-radius:8px;background:var(--card-inner);text-align:center}
+  .ab-total{font-size:24px;font-weight:700;color:var(--accent);margin:6px 0 2px}
+
+  .check-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:8px;margin-top:10px}
+  .check-pill{display:flex;align-items:center;gap:8px;padding:7px 10px;border:1px solid var(--line);border-radius:6px;background:var(--card-inner);font-size:12.5px}
+  .check-pill input{width:16px;height:16px;accent-color:var(--accent);margin:0}
+  .check-pill.locked{border-color:var(--good);opacity:.9}
+
+  .nav-footer{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:18px;padding-top:14px;border-top:1px solid var(--line)}
+  .status{margin-top:12px;padding:9px 12px;border-left:2px solid var(--danger);background:rgba(196,102,78,.14);color:#f3c4b6;font-size:12.5px}
+  [hidden]{display:none !important}
+  @media (max-width:720px){.steps{grid-template-columns:repeat(2,1fr)}}
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <div class="seal">SP</div>
+    <div>
+      <strong class="serif" style="font-size:16px">Character Creation · LOTR 5E</strong>
+      <span class="badge">Free League Ruleset</span>
+    </div>
+  </div>
+  <div style="display:flex;gap:8px">
+    <a class="nav-btn" href="hub.html">← My Characters</a>
+    <a class="nav-btn" href="table.html">World Atlas</a>
+  </div>
+</header>
+
+<main class="wrap">
+  <nav class="steps" id="stepTabs"></nav>
+  <section class="panel" id="wizardPanel">
+    <h2 id="stepTitle">Loading…</h2>
+    <p class="muted" id="stepIntro"></p>
+    <div id="stepBody"></div>
+    <div class="status" id="stepError" hidden></div>
+    <div class="nav-footer">
+      <button type="button" id="prevBtn">← Back</button>
+      <span class="muted" id="stepProgress"></span>
+      <button type="button" id="nextBtn" class="primary">Continue →</button>
+    </div>
+  </section>
+</main>
+
+<script src="js/sp-config.js"></script>
+<script src="js/sp-backend.js"></script>
+<script src="js/lotrr-data.js"></script>
+<script src="js/sp-create.js"></script>
+</body>
+</html>
