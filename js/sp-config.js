@@ -1,6 +1,4 @@
 window.SP_CONFIG = {
-  // Paste your Supabase Project URL and anon public key here when ready.
-  // Leave blank to run in Local Preview Mode using browser storage.
-  supabaseUrl: "",
-  supabaseAnonKey: ""
+  supabaseUrl: "https://wjfhubicppvakgbmavzo.supabase.co",
+  supabaseAnonKey: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6IndqZmh1YmljcHB2YWtnYm1hdnpvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTg2ODkyODcsImV4cCI6MjExNDI2NTI4N30.x4HCPBO4c9e8FscsdNBpGE2in1xvbXbjaJ_vXBRfK78"
 };
