@@ -64,8 +64,10 @@
 </header>
 
 <main>
-  <!-- SIGNED-OUT VIEW -->
-  <section id="authSection">
+  <div id="loadingBanner" class="card">Checking your fellowship session…</div>
+
+  <!-- SIGNED-OUT VIEW (starts hidden to prevent flicker on refresh) -->
+  <section id="authSection" hidden>
     <div class="hero-box">
       <div class="sub">Player &amp; Lorekeeper Access</div>
       <h2>Welcome, Traveller</h2>
@@ -181,12 +183,13 @@
           '<option value="durin-forge"' + (char.theme === "durin-forge" ? " selected" : "") + '>Durin’s Forge (Slate &amp; Bronze)</option>' +
         '</select>' +
       '</label>' +
-      (isOwnerOrLm
-        ? '<div class="row-actions" style="margin-top:4px">' +
-            '<button type="button" data-toggle-active="' + esc(char.id) + '">' + (char.is_active_company ? "Remove from Company" : "Join Active Company") + '</button>' +
-            '<button type="button" class="danger" data-delete-char="' + esc(char.id) + '">Remove</button>' +
-          '</div>'
-        : '');
+      '<div class="row-actions" style="margin-top:4px">' +
+        '<a class="btn primary" href="sheet.html?id=' + encodeURIComponent(char.id) + '">Open Character Sheet</a>' +
+        (isOwnerOrLm
+          ? '<button type="button" data-toggle-active="' + esc(char.id) + '">' + (char.is_active_company ? "Leave Company" : "Join Active Company") + '</button>' +
+            '<button type="button" class="danger" data-delete-char="' + esc(char.id) + '">Remove</button>'
+          : '') +
+      '</div>';
     return card;
   }
 
@@ -198,6 +201,7 @@
       : "Supabase keys are not yet in js/sp-config.js. You can test both sides right now with Local Preview Mode.";
 
     const session = await SPStore.getSession();
+    document.getElementById("loadingBanner").hidden = true;
     document.getElementById("authSection").hidden = Boolean(session);
     document.getElementById("dashboardSection").hidden = !session;
     document.getElementById("userBadge").hidden = !session;
@@ -265,7 +269,7 @@
         document.getElementById("authPassword").value,
         document.getElementById("authDisplayName").value.trim()
       );
-      showAuthStatus("Account created! If email confirmation is enabled in Supabase, check your inbox, then sign in.", false);
+      showAuthStatus("Account created! Click Sign In (or refresh) to enter.", false);
     } catch (err) { showAuthStatus(err.message, true); }
   });
   document.getElementById("demoPlayerButton").addEventListener("click", async function () {
@@ -314,7 +318,11 @@
   });
 
   SPStore.subscribe(function () { refresh().catch(console.warn); });
-  refresh().catch(function (err) { showAuthStatus(err.message, true); });
+  refresh().catch(function (err) {
+    document.getElementById("loadingBanner").hidden = true;
+    document.getElementById("authSection").hidden = false;
+    showAuthStatus(err.message, true);
+  });
 })();
 </script>
 </body>
