@@ -40,6 +40,7 @@
         .then(function () {
           const c = cfg();
           client = window.supabase.createClient(c.supabaseUrl.trim(), c.supabaseAnonKey.trim());
+          client.auth.onAuthStateChange(function () { notify("auth", null); });
           return { mode: "cloud", client: client };
         });
     }
@@ -167,7 +168,17 @@
       role: (profile && profile.role) || "player"
     };
   }
-
+async function signInWithGoogle() {
+    const env = await ensureInit();
+    if (env.mode === "local") {
+      throw new Error("Google Sign-In requires Supabase to be configured in js/sp-config.js.");
+    }
+    const { error } = await env.client.auth.signInWithOAuth({
+      provider: "google",
+      options: { redirectTo: window.location.origin + window.location.pathname }
+    });
+    if (error) throw error;
+  }
   async function signIn(email, password) {
     const env = await ensureInit();
     if (env.mode === "local") {
@@ -351,6 +362,7 @@
     getSession: getSession,
     signIn: signIn,
     signUp: signUp,
+    signInWithGoogle: signInWithGoogle,
     demoSignIn: demoSignIn,
     signOut: signOut,
     createStarterCharacter: createStarterCharacter,
