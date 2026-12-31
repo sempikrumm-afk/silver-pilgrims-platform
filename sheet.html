@@ -1,0 +1,983 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Character Sheet — Adventures of the Silver Pilgrims</title>
+<style>
+  /* THEME TOKENS */
+  :root, body[data-theme="ranger-dark"]{
+    color-scheme:dark;
+    --bg:#111713;--bg-grad:radial-gradient(circle at top,#202b23 0%,#0f1410 70%);
+    --surface:#172019;--card:#1c261f;--card-inner:#131a15;
+    --ink:#efe5cf;--muted:#b7ac93;--gold:#c9a86a;--line:rgba(201,168,106,.45);
+    --btn:#27342a;--btn-hover:#37483b;--accent-bg:#4d432b;--good:#749c78;--danger:#b65d43;
+    --shadow-green:#74b37d;
+  }
+  body[data-theme="shire-parchment"]{
+    color-scheme:light;
+    --bg:#f4efe4;--bg-grad:linear-gradient(180deg,#e9e2d0 0%,#f7f4ec 320px);
+    --surface:#ffffff;--card:#fcfaf5;--card-inner:#f3eee2;
+    --ink:#24211b;--muted:#686051;--gold:#b68d3e;--line:rgba(182,141,62,.55);
+    --btn:#efe8d8;--btn-hover:#e5dac2;--accent-bg:#e7d5a8;--good:#3f7548;--danger:#a94432;
+    --shadow-green:#2b8a3e;
+  }
+  body[data-theme="rivendell-silver"]{
+    color-scheme:light;
+    --bg:#eef2f3;--bg-grad:linear-gradient(180deg,#dce5e8 0%,#f4f7f8 300px);
+    --surface:#ffffff;--card:#f8fbfc;--card-inner:#ebf1f3;
+    --ink:#1b262c;--muted:#586a73;--gold:#6b8b9c;--line:rgba(107,139,156,.5);
+    --btn:#e3ecef;--btn-hover:#d1dfe4;--accent-bg:#cde0e8;--good:#3c7a6e;--danger:#a84942;
+    --shadow-green:#2f856d;
+  }
+  body[data-theme="durin-forge"]{
+    color-scheme:dark;
+    --bg:#161618;--bg-grad:radial-gradient(circle at top,#2b2522 0%,#121214 70%);
+    --surface:#1e1e21;--card:#252427;--card-inner:#181719;
+    --ink:#f0e8de;--muted:#afa79c;--gold:#cf8a4e;--line:rgba(207,138,78,.48);
+    --btn:#2f2b29;--btn-hover:#423b37;--accent-bg:#5a3c25;--good:#739a78;--danger:#c25943;
+    --shadow-green:#74b37d;
+  }
+
+  *{box-sizing:border-box}
+  body{margin:0;min-height:100vh;background:var(--bg-grad);background-color:var(--bg);color:var(--ink);font-family:Georgia,serif}
+  button,input,select,textarea{font-family:inherit;color:var(--ink)}
+  button,.nav-btn{cursor:pointer;border:1px solid var(--line);background:var(--btn);color:var(--ink);padding:7px 11px;border-radius:4px;font-size:12px;text-decoration:none;display:inline-flex;align-items:center;gap:6px}
+  button:hover,.nav-btn:hover{background:var(--btn-hover)}
+  button.primary{background:var(--accent-bg);border-color:var(--gold)}
+  button.danger{border-color:rgba(182,93,67,.65);color:var(--danger)}
+  button:disabled{opacity:.45;cursor:not-allowed}
+  input,select,textarea{background:var(--card-inner);border:1px solid var(--line);border-radius:4px;padding:6px 8px;font-size:13px}
+
+  .topbar{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 18px;background:var(--surface);border-bottom:1px solid var(--line)}
+  .brand{display:flex;align-items:center;gap:10px}
+  .seal{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;border:1.5px solid var(--gold);background:var(--card-inner);color:var(--gold);font-size:13px}
+  .topbar-right{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .badge{padding:4px 9px;border:1px solid var(--line);border-radius:999px;font-size:10px;letter-spacing:1px;text-transform:uppercase;color:var(--gold)}
+
+  .wrap{max-width:1360px;margin:0 auto;padding:16px}
+  .hero-header{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;padding:16px;background:var(--card);border:1px solid var(--line);border-radius:8px;margin-bottom:14px}
+  .hero-id{display:flex;align-items:center;gap:14px}
+  .portrait{width:64px;height:64px;border-radius:8px;border:2px solid var(--gold);background:var(--card-inner);display:grid;place-items:center;font-size:26px;color:var(--gold);overflow:hidden;flex:0 0 64px}
+  .portrait img{width:100%;height:100%;object-fit:cover}
+  .hero-name{margin:0;font-size:clamp(22px,2.8vw,30px);font-weight:normal}
+  .hero-meta{color:var(--muted);font-size:13px;margin-top:3px}
+  .hero-controls{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+
+  /* ABILITIES + VITALS STRIP */
+  .top-grid{display:grid;grid-template-columns:repeat(6,minmax(95px,1fr));gap:10px;margin-bottom:12px}
+  .stat-card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px 8px;text-align:center;position:relative}
+  .stat-label{font-size:10px;letter-spacing:1.5px;text-transform:uppercase;color:var(--muted)}
+  .stat-mod{margin:6px auto;width:64px;padding:6px 0;border:1px solid var(--line);border-radius:6px;background:var(--card-inner);font-size:24px;font-weight:bold;cursor:pointer}
+  .stat-mod:hover{border-color:var(--gold)}
+  .stat-score{display:inline-block;padding:2px 10px;border:1px solid var(--line);border-radius:999px;background:var(--card-inner);font-size:12px}
+
+  .vitals-grid{display:grid;grid-template-columns:130px 130px 130px 110px 110px minmax(260px,1.4fr) minmax(240px,1.2fr);gap:10px;margin-bottom:14px}
+  .vital-box{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px 12px;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center}
+  .vital-big{font-size:24px;font-weight:bold;margin:4px 0}
+  .hp-box{flex-direction:row;justify-content:space-between;align-items:center;gap:12px;text-align:left}
+  .hp-controls{display:grid;gap:4px;width:90px}
+  .hp-controls input{text-align:center;padding:4px}
+  .hp-numbers{display:flex;gap:14px;align-items:center}
+  .hp-numbers div{text-align:center}
+  .cond-box{align-items:stretch;text-align:left;gap:6px}
+  .mini-stepper{display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:12px}
+  .mini-stepper button{padding:2px 8px;font-size:12px}
+
+  /* 3-COLUMN SHEET BODY */
+  .sheet-body{display:grid;grid-template-columns:280px 300px 1fr;gap:14px;align-items:start}
+  .panel{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:14px;margin-bottom:14px}
+  .panel-title{margin:10px 0 0;padding-top:8px;border-top:1px solid var(--line);text-align:center;font-size:10px;letter-spacing:1.8px;text-transform:uppercase;color:var(--gold)}
+
+  .save-grid{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+  .save-pill{display:flex;align-items:center;justify-content:space-between;padding:6px 8px;border:1px solid var(--line);border-radius:999px;background:var(--card-inner);font-size:12px;cursor:pointer}
+  .save-pill:hover{border-color:var(--gold)}
+  .dot{display:inline-block;width:9px;height:9px;border-radius:50%;border:1.5px solid var(--gold);margin-right:5px}
+  .dot.prof{background:var(--gold)}
+  .dot.exp{background:var(--gold);box-shadow:0 0 0 2px var(--card-inner),0 0 0 3.5px var(--gold)}
+  .shadow-adv-list{margin-top:9px;display:grid;gap:4px;font-size:12px;color:var(--muted)}
+  .adv-badge{display:inline-grid;place-items:center;width:18px;height:18px;border-radius:3px;background:var(--shadow-green);color:#fff;font:bold 11px Arial,sans-serif;margin-right:6px}
+
+  .sense-row{display:flex;justify-content:space-between;align-items:center;padding:6px 10px;margin:5px 0;border:1px solid var(--line);border-radius:6px;background:var(--card-inner);font-size:12px}
+  .sense-row strong{font-size:16px}
+
+  .skill-row{display:grid;grid-template-columns:22px 38px 1fr auto;align-items:center;gap:6px;padding:5px 4px;border-bottom:1px solid rgba(180,160,110,.15);font-size:13px}
+  .skill-row:last-of-type{border-bottom:0}
+  .skill-mod{font-size:10px;color:var(--muted);letter-spacing:.7px}
+  .skill-btn{padding:3px 9px;min-width:42px;justify-content:center;font-weight:bold}
+
+  .tabs{display:flex;gap:8px;flex-wrap:wrap;border-bottom:1px solid var(--line);padding-bottom:8px;margin-bottom:12px}
+  .tabs button{background:transparent;border-color:transparent;color:var(--muted);font-size:12px;letter-spacing:1.2px;text-transform:uppercase}
+  .tabs button[aria-pressed="true"]{color:var(--ink);border-bottom:2px solid var(--gold);border-radius:0}
+  .tab-panel[hidden]{display:none !important}
+
+  .action-table{width:100%;border-collapse:collapse;font-size:13px}
+  .action-table th{text-align:left;font-size:10px;letter-spacing:1.4px;text-transform:uppercase;color:var(--gold);padding:6px 4px;border-bottom:1px solid var(--line)}
+  .action-table td{padding:8px 4px;border-bottom:1px solid rgba(180,160,110,.16);vertical-align:middle}
+  .inv-item{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px;border:1px solid var(--line);border-radius:6px;background:var(--card-inner);margin:6px 0}
+  .inv-item small{display:block;color:var(--muted);font-size:11px;margin-top:2px}
+  .inv-actions{display:flex;gap:5px;align-items:center;flex-wrap:wrap}
+
+  .roll-toast{position:fixed;right:18px;bottom:18px;z-index:2000;width:min(360px,calc(100% - 36px));padding:13px 15px;background:var(--surface);border:1.5px solid var(--gold);border-radius:8px;box-shadow:0 10px 35px rgba(0,0,0,.45)}
+  .roll-toast[hidden]{display:none}
+  .roll-big{font-size:28px;font-weight:bold;color:var(--gold)}
+
+  .manage-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+  .manage-grid label{display:block;font-size:11px;color:var(--muted)}
+  .manage-grid input,.manage-grid select,.manage-grid textarea{width:100%;margin-top:3px}
+  .muted{color:var(--muted);font-size:12px}
+  [hidden]{display:none !important}
+
+  @media (max-width:1100px){
+    .vitals-grid{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+    .sheet-body{grid-template-columns:1fr}
+    .top-grid{grid-template-columns:repeat(3,1fr)}
+  }
+</style>
+</head>
+<body data-theme="ranger-dark">
+<header class="topbar">
+  <div class="brand">
+    <div class="seal">SP</div>
+    <div>
+      <strong style="font-size:15px">Player Character Sheet</strong>
+      <span class="badge" id="accessBadge">Loading…</span>
+    </div>
+  </div>
+  <div class="topbar-right">
+    <label style="font-size:12px;display:flex;align-items:center;gap:6px">Roll:
+      <select id="rollModeSelect">
+        <option value="normal">Normal</option>
+        <option value="adv">Advantage</option>
+        <option value="dis">Disadvantage</option>
+      </select>
+    </label>
+    <a class="nav-btn" href="hub.html">← My Characters</a>
+    <a class="nav-btn" href="table.html">Table Display</a>
+  </div>
+</header>
+
+<main class="wrap" id="loadingBox">
+  <div class="panel">Loading character sheet…</div>
+</main>
+
+<main class="wrap" id="sheetMain" hidden>
+  <section class="hero-header">
+    <div class="hero-id">
+      <div class="portrait" id="heroPortrait">M</div>
+      <div>
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+          <h1 class="hero-name" id="heroName">Character</h1>
+          <button id="manageToggleBtn" type="button">Manage</button>
+          <span class="badge" id="activeCompanyBadge" hidden>Active Company</span>
+        </div>
+        <div class="hero-meta" id="heroSubtitle"></div>
+      </div>
+    </div>
+    <div class="hero-controls">
+      <button id="shortRestBtn" type="button">Short Rest</button>
+      <button id="longRestBtn" type="button">Long Rest</button>
+      <label style="display:flex;align-items:center;gap:6px;font-size:12px">Theme:
+        <select id="themeSelect">
+          <option value="ranger-dark">Rangers of the North</option>
+          <option value="shire-parchment">Shire Parchment (D&amp;D Beyond)</option>
+          <option value="rivendell-silver">Rivendell Haven</option>
+          <option value="durin-forge">Durin’s Forge</option>
+        </select>
+      </label>
+      <span class="muted" id="saveStatus">Saved</span>
+    </div>
+  </section>
+
+  <!-- MANAGE DRAWER (EDIT CORE STATS, DUTIES, PORTRAIT) -->
+  <section class="panel" id="managePanel" hidden>
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+      <strong style="color:var(--gold)">Manage Character Details &amp; Stats</strong>
+      <button id="closeManageBtn" type="button">Done Editing</button>
+    </div>
+    <div class="manage-grid" id="manageFormGrid"></div>
+    <div class="panel-title">Save &amp; Skill Proficiencies (Click in sheet or toggle below)</div>
+    <p class="muted" style="margin:8px 0 0">Tip: While Manage is open, click any circle next to a Saving Throw or Skill below to cycle None → Proficient → Expertise.</p>
+  </section>
+
+  <!-- ABILITY SCORES -->
+  <section class="top-grid" id="abilityCards"></section>
+
+  <!-- VITALS STRIP -->
+  <section class="vitals-grid">
+    <div class="vital-box"><span class="stat-label">Proficiency</span><div class="vital-big" id="profBonusVal">+2</div><span class="stat-label">Bonus</span></div>
+    <div class="vital-box"><span class="stat-label">Walking</span><div class="vital-big" id="speedVal">25 ft.</div><span class="stat-label">Speed</span></div>
+    <div class="vital-box"><span class="stat-label">Heroic</span><button id="inspirationBtn" type="button" style="margin:6px 0;font-size:16px">✦</button><span class="stat-label" id="inspirationText">None</span></div>
+    <div class="vital-box"><span class="stat-label">Initiative</span><button class="stat-mod" id="initiativeBtn" type="button" style="width:70px;margin:4px 0">+0</button></div>
+    <div class="vital-box"><span class="stat-label">Armor Class</span><div class="vital-big" id="acVal">10</div><span class="muted" id="acNote" style="font-size:10px"></span></div>
+
+    <div class="vital-box hp-box">
+      <div class="hp-controls">
+        <button id="healBtn" type="button" style="border-color:var(--good);color:var(--good)">HEAL</button>
+        <input id="hpDeltaInput" type="number" min="1" value="1" aria-label="HP amount">
+        <button id="dmgBtn" type="button" class="danger">DMG</button>
+      </div>
+      <div class="hp-numbers">
+        <div><span class="stat-label">Current</span><div class="vital-big" id="curHpVal">9</div></div>
+        <div style="font-size:20px;color:var(--muted)">/</div>
+        <div><span class="stat-label">Max</span><div class="vital-big" id="maxHpVal">9</div></div>
+        <div><span class="stat-label">Temp</span><div class="vital-big" id="tempHpVal">0</div></div>
+      </div>
+    </div>
+
+    <div class="vital-box cond-box">
+      <div class="mini-stepper">
+        <span>Exhaustion: <strong id="exhaustionVal">0 / 6</strong></span>
+        <div><button id="exhDownBtn" type="button">−</button> <button id="exhUpBtn" type="button">+</button></div>
+      </div>
+      <div class="mini-stepper">
+        <span>Shadow: <strong id="shadowVal">0</strong></span>
+        <div><button id="shadDownBtn" type="button">−</button> <button id="shadUpBtn" type="button">+</button></div>
+      </div>
+      <div class="muted" id="exhaustionEffectText" style="font-size:11px">No exhaustion penalties.</div>
+    </div>
+  </section>
+
+  <!-- 3 COLUMNS -->
+  <section class="sheet-body">
+    <!-- LEFT COLUMN -->
+    <div>
+      <div class="panel">
+        <div class="save-grid" id="savesGrid"></div>
+        <div class="shadow-adv-list" id="shadowAdvList"></div>
+        <div class="panel-title">Saving Throws</div>
+      </div>
+
+      <div class="panel">
+        <div id="sensesList"></div>
+        <div class="panel-title">Senses</div>
+      </div>
+
+      <div class="panel">
+        <div id="profSummary" style="font-size:12px;line-height:1.6"></div>
+        <div class="panel-title">Proficiencies &amp; Training</div>
+      </div>
+    </div>
+
+    <!-- MIDDLE COLUMN: SKILLS -->
+    <div class="panel">
+      <div id="skillsList"></div>
+      <div class="panel-title">Skills</div>
+    </div>
+
+    <!-- RIGHT COLUMN: ACTIONS / INVENTORY / FEATURES / NOTES -->
+    <div class="panel">
+      <div class="tabs">
+        <button type="button" data-tab="actions" aria-pressed="true">Actions</button>
+        <button type="button" data-tab="inventory" aria-pressed="false">Inventory (<span id="invCount">0</span>)</button>
+        <button type="button" data-tab="features" aria-pressed="false">Features &amp; Traits</button>
+        <button type="button" data-tab="notes" aria-pressed="false">Background &amp; Journey</button>
+      </div>
+
+      <div class="tab-panel" id="tab-actions">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;flex-wrap:wrap;gap:8px">
+          <span class="muted">Equipped weapons appear here automatically.</span>
+          <label style="display:flex;align-items:center;gap:6px;font-size:12px"><input type="checkbox" id="sneakToggle"> Apply Sneak Attack (+<span id="sneakDiceLabel">1d6</span>)</label>
+        </div>
+        <table class="action-table">
+          <thead><tr><th>Attack</th><th>Range</th><th>Hit</th><th>Damage</th><th>Notes</th></tr></thead>
+          <tbody id="actionsBody"></tbody>
+        </table>
+      </div>
+
+      <div class="tab-panel" id="tab-inventory" hidden>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px">
+          <div>Total Load: <strong id="totalLoadVal">0</strong> · Standard: <strong id="livingVal">Common</strong></div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap">
+            <select id="quickGearSelect">
+              <option value="">Quick-add LotRR gear…</option>
+              <option value="Short Bow|Weapon|1|2|1d6|dex|80/320|Simple, Two-Handed">Short Bow (1d6)</option>
+              <option value="Short Sword|Weapon|1|2|1d6|dex|5 ft.|Finesse, Light">Short Sword (1d6)</option>
+              <option value="Longsword|Weapon|1|3|1d8|str|5 ft.|Versatile (1d10)">Longsword (1d8)</option>
+              <option value="Great Spear|Weapon|1|4|1d10|str|10 ft.|Heavy, Reach, Two-Handed">Great Spear (1d10)</option>
+              <option value="Dagger|Weapon|1|1|1d4|dex|20/60|Finesse, Light, Thrown">Dagger (1d4)</option>
+              <option value="Leather Corslet|Armor|1|5|11|100|">Leather Corslet (AC 11 + DEX)</option>
+              <option value="Mail Shirt|Armor|1|12|14|2|">Mail Shirt (AC 14 + DEX max 2)</option>
+              <option value="Great Shield|Shield|1|6|2||">Shield (+2 AC)</option>
+              <option value="Arrows (Quiver)|Consumable|20|1||">Arrows (20)</option>
+              <option value="Healing Herbs (Athelas)|Consumable|2|0.5||">Healing Herbs / Athelas</option>
+              <option value="Travelling Rations (Days)|Consumable|7|4||">Travelling Rations (7 days)</option>
+            </select>
+            <button id="quickAddGearBtn" type="button" class="primary">+ Add</button>
+          </div>
+        </div>
+        <div id="inventoryList"></div>
+        <details style="margin-top:12px">
+          <summary style="cursor:pointer;color:var(--gold);font-size:12px">+ Add Custom Item</summary>
+          <div class="manage-grid" style="margin-top:8px">
+            <label>Item Name<input id="customItemName" placeholder="e.g. Elven Cloak"></label>
+            <label>Category<select id="customItemCat"><option>Gear</option><option>Weapon</option><option>Armor</option><option>Shield</option><option>Consumable</option></select></label>
+            <label>Quantity<input id="customItemQty" type="number" min="1" value="1"></label>
+            <label>Load (lb)<input id="customItemLoad" type="number" min="0" step="0.5" value="1"></label>
+            <label>Damage / AC Base<input id="customItemStat" placeholder="e.g. 1d8 or 12"></label>
+            <label>Properties / Notes<input id="customItemProps" placeholder="e.g. Finesse, Light"></label>
+          </div>
+          <button id="addCustomItemBtn" type="button" class="primary" style="margin-top:8px">Add Custom Item</button>
+        </details>
+      </div>
+
+      <div class="tab-panel" id="tab-features" hidden>
+        <div id="featuresList"></div>
+        <div style="margin-top:10px;display:grid;gap:6px">
+          <input id="newFeatTitle" placeholder="Feature title (e.g. Nimbleness — LotRR pg. 38)">
+          <textarea id="newFeatDesc" rows="2" placeholder="Description & mechanical notes…"></textarea>
+          <button id="addFeatBtn" type="button" style="width:fit-content">+ Add Feature / Trait</button>
+        </div>
+      </div>
+
+      <div class="tab-panel" id="tab-notes" hidden>
+        <div class="manage-grid">
+          <label>Shadow Path<input id="shadowPathInput"></label>
+          <label>Mount Name<input id="mountNameInput"></label>
+          <label>Mount CON Modifier<input id="mountConInput" type="number"></label>
+          <label>Days Mounted (Current Journey)<input id="daysMountedInput" type="number" min="0"></label>
+        </div>
+        <div class="panel-title" style="margin-top:14px">Journey Duty Bonuses (Synced to Journey Mode)</div>
+        <div class="manage-grid" style="margin-top:8px">
+          <label>Guide (Travel / Tools)<input id="dutyGuideInput" type="number"></label>
+          <label>Scout (Explore)<input id="dutyScoutInput" type="number"></label>
+          <label>Look-out (Perception)<input id="dutyLookoutInput" type="number"></label>
+          <label>Hunter (Hunting)<input id="dutyHunterInput" type="number"></label>
+        </div>
+        <label style="display:block;margin-top:12px;font-size:12px;color:var(--muted)">Character Notes &amp; History
+          <textarea id="charNotesInput" rows="5" style="width:100%;margin-top:4px"></textarea>
+        </label>
+      </div>
+    </div>
+  </section>
+</main>
+
+<div class="roll-toast" id="rollToast" hidden>
+  <div style="display:flex;justify-content:space-between;align-items:center">
+    <strong id="rollTitle" style="color:var(--gold)">Roll</strong>
+    <button id="closeToastBtn" type="button" style="padding:2px 7px">✕</button>
+  </div>
+  <div class="roll-big" id="rollTotal">—</div>
+  <div class="muted" id="rollBreakdown"></div>
+</div>
+
+<script src="js/sp-config.js"></script>
+<script src="js/sp-backend.js"></script>
+<script>
+(function () {
+  "use strict";
+
+  const ABILITIES = [
+    ["str", "Strength"], ["dex", "Dexterity"], ["con", "Constitution"],
+    ["int", "Intelligence"], ["wis", "Wisdom"], ["cha", "Charisma"]
+  ];
+  const SKILLS = [
+    ["acrobatics", "DEX", "Acrobatics"], ["animalHandling", "WIS", "Animal Handling"],
+    ["athletics", "STR", "Athletics"], ["deception", "CHA", "Deception"],
+    ["explore", "WIS", "Explore"], ["hunting", "WIS", "Hunting"],
+    ["insight", "WIS", "Insight"], ["intimidation", "CHA", "Intimidation"],
+    ["investigation", "INT", "Investigation"], ["medicine", "INT", "Medicine"],
+    ["nature", "INT", "Nature"], ["oldLore", "INT", "Old Lore"],
+    ["perception", "WIS", "Perception"], ["performance", "CHA", "Performance"],
+    ["persuasion", "CHA", "Persuasion"], ["riddle", "INT", "Riddle"],
+    ["sleightOfHand", "DEX", "Sleight of Hand"], ["stealth", "DEX", "Stealth"],
+    ["travel", "WIS", "Travel"]
+  ];
+  const EXHAUSTION_NOTES = [
+    "No exhaustion penalties.",
+    "Lvl 1: Disadvantage on ability checks.",
+    "Lvl 2: Disadvantage on checks; Speed halved.",
+    "Lvl 3: Disadvantage on checks, attacks, saves; Speed halved.",
+    "Lvl 4: HP maximum halved; Speed halved; Disadvantage.",
+    "Lvl 5: Speed reduced to 0; HP max halved; Disadvantage.",
+    "Lvl 6: Death."
+  ];
+
+  let currentChar = null;
+  let session = null;
+  let canEdit = false;
+  let manageOpen = false;
+  let saveTimer = null;
+
+  function esc(v) {
+    return String(v == null ? "" : v).replace(/[&<>"']/g, function (c) {
+      return { "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c];
+    });
+  }
+  function modOf(score) { return Math.floor((Number(score || 10) - 10) / 2); }
+  function fmtMod(n) { return (n >= 0 ? "+" : "") + n; }
+  function profBonus() {
+    const lvl = Math.max(1, Number(currentChar.level || 1));
+    return Math.ceil(lvl / 4) + 1;
+  }
+
+  function ensureSheetDefaults(char) {
+    const starter = SPStore.createStarterCharacter();
+    char.sheet = Object.assign({}, starter.sheet, char.sheet || {});
+    char.sheet.abilities = Object.assign({}, starter.sheet.abilities, char.sheet.abilities || {});
+    char.sheet.savingThrows = Object.assign({}, starter.sheet.savingThrows, char.sheet.savingThrows || {});
+    char.sheet.skills = Object.assign({}, starter.sheet.skills, char.sheet.skills || {});
+    char.sheet.expertise = Array.isArray(char.sheet.expertise) ? char.sheet.expertise : [];
+    char.sheet.shadowAdvantages = Array.isArray(char.sheet.shadowAdvantages) ? char.sheet.shadowAdvantages : ["int", "wis", "cha"];
+    char.sheet.inventory = Array.isArray(char.sheet.inventory) ? char.sheet.inventory : [];
+    char.sheet.features = Array.isArray(char.sheet.features) ? char.sheet.features : [
+      { title: "Shadow Path: " + (char.sheet.shadowPath || "Dragon-Sickness"), desc: "LotRR Core Rules — Shadow weakness & Calling trait." },
+      { title: "Sneak Attack", desc: "Once per turn, deal extra damage on finesse or ranged attacks when you have advantage or an ally within 5 ft." }
+    ];
+    char.sheet.mount = Object.assign({ name: "", conMod: 0, daysMounted: 0 }, char.sheet.mount || {});
+    char.sheet.dutyBonuses = Object.assign({ guide: 0, scout: 0, lookout: 0, hunter: 0 }, char.sheet.dutyBonuses || {});
+    return char;
+  }
+
+  function computeAc() {
+    const s = currentChar.sheet;
+    if (s.acOverride != null && s.acOverride !== "" && Number.isFinite(Number(s.acOverride))) {
+      return { ac: Number(s.acOverride), note: "Manual override" };
+    }
+    const dex = modOf(s.abilities.dex);
+    const armors = s.inventory.filter(function (i) { return i.equipped && i.category === "Armor"; });
+    const shields = s.inventory.filter(function (i) { return i.equipped && i.category === "Shield"; });
+    const shieldBonus = shields.reduce(function (sum, sh) { return sum + (Number(sh.acBase || sh.acBonus || 2) || 2); }, 0);
+    if (!armors.length) {
+      return { ac: 10 + dex + shieldBonus, note: "Unarmored" + (shieldBonus ? " + Shield" : "") };
+    }
+    const armor = armors[0];
+    const base = Number(armor.acBase || 11);
+    const maxDex = armor.maxDex == null || armor.maxDex === "" ? 99 : Number(armor.maxDex);
+    return { ac: base + Math.min(dex, maxDex) + shieldBonus, note: armor.name + (shieldBonus ? " + Shield" : "") };
+  }
+
+  function queueSave() {
+    if (!canEdit) return;
+    document.getElementById("saveStatus").textContent = "Saving…";
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(async function () {
+      try {
+        currentChar.sheet.ac = computeAc().ac;
+        await SPStore.saveCharacter(currentChar);
+        document.getElementById("saveStatus").textContent = "Saved";
+      } catch (err) {
+        document.getElementById("saveStatus").textContent = "Save failed: " + err.message;
+      }
+    }, 350);
+  }
+
+  function rollD20(label, bonus, forceMode) {
+    const mode = forceMode || document.getElementById("rollModeSelect").value;
+    const r1 = Math.floor(Math.random() * 20) + 1;
+    const r2 = Math.floor(Math.random() * 20) + 1;
+    let kept = r1;
+    if (mode === "adv") kept = Math.max(r1, r2);
+    if (mode === "dis") kept = Math.min(r1, r2);
+    const total = kept + Number(bonus || 0);
+    const detail = (mode === "normal" ? "d20 (" + r1 + ")" : (mode === "adv" ? "Advantage (" + r1 + ", " + r2 + " → " + kept + ")" : "Disadvantage (" + r1 + ", " + r2 + " → " + kept + ")")) + " " + fmtMod(Number(bonus || 0));
+    showRollResult(label, total, detail);
+  }
+
+  function rollDamage(label, diceStr, flatBonus, extraSneak) {
+    const m = String(diceStr || "1d6").trim().match(/^(\d+)d(\d+)$/i);
+    const count = m ? Math.min(20, Number(m[1])) : 1;
+    const sides = m ? Math.min(100, Number(m[2])) : 6;
+    const rolls = [];
+    for (let i = 0; i < count; i++) rolls.push(Math.floor(Math.random() * sides) + 1);
+    let sneakSum = 0;
+    let sneakRolls = [];
+    if (extraSneak) {
+      const sd = Math.ceil(Math.max(1, Number(currentChar.level || 1)) / 2);
+      for (let i = 0; i < sd; i++) {
+        const sr = Math.floor(Math.random() * 6) + 1;
+        sneakRolls.push(sr);
+        sneakSum += sr;
+      }
+    }
+    const sum = rolls.reduce(function (a, b) { return a + b; }, 0) + Number(flatBonus || 0) + sneakSum;
+    const detail = count + "d" + sides + " [" + rolls.join("+") + "] " + fmtMod(Number(flatBonus || 0)) + (extraSneak ? " + Sneak [" + sneakRolls.join("+") + "]" : "");
+    showRollResult(label + " Damage", sum, detail);
+  }
+
+  function showRollResult(title, total, breakdown) {
+    document.getElementById("rollTitle").textContent = currentChar.name + " · " + title;
+    document.getElementById("rollTotal").textContent = String(total);
+    document.getElementById("rollBreakdown").textContent = breakdown;
+    document.getElementById("rollToast").hidden = false;
+    SPStore.postTableEvent("roll", { character: currentChar.name, title: title, total: total, breakdown: breakdown }).catch(function () {});
+  }
+
+  function renderAll() {
+    ensureSheetDefaults(currentChar);
+    const s = currentChar.sheet;
+    document.body.setAttribute("data-theme", currentChar.theme || "ranger-dark");
+    document.getElementById("themeSelect").value = currentChar.theme || "ranger-dark";
+    document.getElementById("themeSelect").disabled = !canEdit;
+    document.getElementById("accessBadge").textContent = canEdit ? "Owner / LM Editable" : "View Only";
+    document.getElementById("activeCompanyBadge").hidden = !currentChar.is_active_company;
+
+    const pBox = document.getElementById("heroPortrait");
+    if (currentChar.portrait_url && /^https?:\/\//i.test(currentChar.portrait_url)) {
+      pBox.innerHTML = '<img src="' + esc(currentChar.portrait_url) + '" alt="' + esc(currentChar.name) + '">';
+    } else {
+      pBox.textContent = (currentChar.name || "?").trim().charAt(0).toUpperCase();
+    }
+    document.getElementById("heroName").textContent = currentChar.name;
+    document.getElementById("heroSubtitle").textContent = [
+      currentChar.culture, currentChar.subculture, currentChar.background, currentChar.calling, "Level " + Number(currentChar.level || 1)
+    ].filter(Boolean).join(" · ");
+
+    const pb = profBonus();
+    document.getElementById("profBonusVal").textContent = fmtMod(pb);
+    const exh = Math.max(0, Math.min(6, Number(s.exhaustion || 0)));
+    const rawSpeed = Number(s.speed || 30);
+    const effSpeed = exh >= 5 ? 0 : exh >= 2 ? Math.floor(rawSpeed / 2) : rawSpeed;
+    document.getElementById("speedVal").textContent = effSpeed + " ft.";
+    document.getElementById("inspirationBtn").textContent = s.inspiration ? "✦" : "✧";
+    document.getElementById("inspirationText").textContent = s.inspiration ? "Inspired" : "None";
+    document.getElementById("initiativeBtn").textContent = fmtMod(modOf(s.abilities.dex));
+
+    const ac = computeAc();
+    document.getElementById("acVal").textContent = String(ac.ac);
+    document.getElementById("acNote").textContent = ac.note;
+
+    const rawMax = Number(s.maxHp || 10);
+    const effMax = exh >= 4 ? Math.max(1, Math.floor(rawMax / 2)) : rawMax;
+    document.getElementById("curHpVal").textContent = String(Number(s.currentHp ?? effMax));
+    document.getElementById("maxHpVal").textContent = String(effMax);
+    document.getElementById("tempHpVal").textContent = String(Number(s.tempHp || 0));
+    document.getElementById("exhaustionVal").textContent = exh + " / 6";
+    document.getElementById("shadowVal").textContent = String(Number(s.shadow || 0));
+    document.getElementById("exhaustionEffectText").textContent = EXHAUSTION_NOTES[exh] || EXHAUSTION_NOTES[0];
+
+    // Abilities
+    const abBox = document.getElementById("abilityCards");
+    abBox.replaceChildren();
+    ABILITIES.forEach(function (pair) {
+      const key = pair[0], label = pair[1], score = Number(s.abilities[key] || 10), m = modOf(score);
+      const card = document.createElement("div");
+      card.className = "stat-card";
+      card.innerHTML = '<div class="stat-label">' + label + '</div>' +
+        '<button type="button" class="stat-mod" data-roll-ability="' + key + '">' + fmtMod(m) + '</button>' +
+        '<div><span class="stat-score">' + score + '</span></div>';
+      abBox.appendChild(card);
+    });
+
+    // Saves
+    const savesBox = document.getElementById("savesGrid");
+    savesBox.replaceChildren();
+    ABILITIES.forEach(function (pair) {
+      const key = pair[0], prof = Boolean(s.savingThrows[key]), bonus = modOf(s.abilities[key]) + (prof ? pb : 0);
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "save-pill";
+      btn.dataset.saveKey = key;
+      btn.innerHTML = '<span><span class="dot' + (prof ? ' prof' : '') + '"></span>' + key.toUpperCase() + '</span><strong>' + fmtMod(bonus) + '</strong>';
+      savesBox.appendChild(btn);
+    });
+    const advBox = document.getElementById("shadowAdvList");
+    advBox.replaceChildren();
+    (s.shadowAdvantages || []).forEach(function (k) {
+      const div = document.createElement("div");
+      div.innerHTML = '<span class="adv-badge">A</span> on ' + esc(k.toUpperCase()) + ' against Shadow';
+      advBox.appendChild(div);
+    });
+
+    // Skills & Senses
+    const skillsBox = document.getElementById("skillsList");
+    skillsBox.replaceChildren();
+    const skillTotals = {};
+    SKILLS.forEach(function (sk) {
+      const key = sk[0], ab = sk[1].toLowerCase(), label = sk[2];
+      const isExp = s.expertise.includes(key);
+      const isProf = Boolean(s.skills[key]) || isExp;
+      const bonus = modOf(s.abilities[ab]) + (isExp ? pb * 2 : isProf ? pb : 0);
+      skillTotals[key] = bonus;
+      const row = document.createElement("div");
+      row.className = "skill-row";
+      row.innerHTML = '<button type="button" data-toggle-skill="' + key + '" style="padding:2px;border:0;background:transparent" title="Click while Manage is open to cycle proficiency"><span class="dot' + (isExp ? ' exp' : isProf ? ' prof' : '') + '"></span></button>' +
+        '<span class="skill-mod">' + sk[1] + '</span>' +
+        '<span>' + label + '</span>' +
+        '<button type="button" class="skill-btn" data-roll-skill="' + key + '">' + fmtMod(bonus) + '</button>';
+      skillsBox.appendChild(row);
+    });
+
+    document.getElementById("sensesList").innerHTML =
+      '<div class="sense-row"><strong>' + (10 + skillTotals.perception) + '</strong><span>Passive Perception</span></div>' +
+      '<div class="sense-row"><strong>' + (10 + skillTotals.investigation) + '</strong><span>Passive Investigation</span></div>' +
+      '<div class="sense-row"><strong>' + (10 + skillTotals.insight) + '</strong><span>Passive Insight</span></div>';
+
+    const armorNames = s.inventory.filter(function (i) { return i.category === "Armor"; }).map(function (i) { return i.name; });
+    const weaponNames = s.inventory.filter(function (i) { return i.category === "Weapon"; }).map(function (i) { return i.name; });
+    document.getElementById("profSummary").innerHTML =
+      '<strong>Armor:</strong> ' + esc(s.armorProfs || armorNames.join(", ") || "Light Armor") +
+      '<br><strong>Weapons:</strong> ' + esc(s.weaponProfs || weaponNames.join(", ") || "Simple Weapons") +
+      '<br><strong>Tools / Languages:</strong> ' + esc(s.toolLangs || "Westron");
+
+    // Actions from equipped weapons
+    const sneakDice = Math.ceil(Math.max(1, Number(currentChar.level || 1)) / 2) + "d6";
+    document.getElementById("sneakDiceLabel").textContent = sneakDice;
+    const body = document.getElementById("actionsBody");
+    body.replaceChildren();
+    const weapons = s.inventory.filter(function (i) { return i.equipped && i.category === "Weapon"; });
+    weapons.forEach(function (w) {
+      const finesse = /finesse/i.test(w.properties || "");
+      const strM = modOf(s.abilities.str), dexM = modOf(s.abilities.dex);
+      const abMod = w.ability === "dex" || (finesse && dexM > strM) ? dexM : strM;
+      const hit = abMod + pb;
+      const tr = document.createElement("tr");
+      tr.innerHTML = '<td><strong>' + esc(w.name) + '</strong></td>' +
+        '<td>' + esc(w.range || "5 ft.") + '</td>' +
+        '<td><button type="button" data-atk-name="' + esc(w.name) + '" data-atk-hit="' + hit + '">' + fmtMod(hit) + '</button></td>' +
+        '<td><button type="button" data-dmg-name="' + esc(w.name) + '" data-dmg-dice="' + esc(w.damage || "1d6") + '" data-dmg-mod="' + abMod + '">' + esc((w.damage || "1d6") + fmtMod(abMod)) + '</button></td>' +
+        '<td class="muted">' + esc(w.properties || "") + '</td>';
+      body.appendChild(tr);
+    });
+    const unarmedTr = document.createElement("tr");
+    const uHit = modOf(s.abilities.str) + pb;
+    const uDmg = Math.max(1, 1 + modOf(s.abilities.str));
+    unarmedTr.innerHTML = '<td>Unarmed Strike</td><td>5 ft.</td>' +
+      '<td><button type="button" data-atk-name="Unarmed Strike" data-atk-hit="' + uHit + '">' + fmtMod(uHit) + '</button></td>' +
+      '<td><button type="button" data-dmg-name="Unarmed Strike" data-dmg-dice="1d1" data-dmg-mod="' + (uDmg - 1) + '">' + uDmg + '</button></td>' +
+      '<td class="muted">Bludgeoning / Grapple / Shove</td>';
+    body.appendChild(unarmedTr);
+
+    // Inventory
+    document.getElementById("invCount").textContent = String(s.inventory.length);
+    document.getElementById("livingVal").textContent = currentChar.standard_of_living || "Common";
+    let totalLoad = 0;
+    const invBox = document.getElementById("inventoryList");
+    invBox.replaceChildren();
+    s.inventory.forEach(function (item) {
+      totalLoad += Number(item.load || 0) * Number(item.qty || 1);
+      const row = document.createElement("div");
+      row.className = "inv-item";
+      const canEquip = ["Weapon", "Armor", "Shield"].includes(item.category);
+      row.innerHTML =
+        '<div><strong>' + esc(item.name) + '</strong> ×' + Number(item.qty || 1) +
+          '<small>' + esc(item.category) + ' · Load ' + Number(item.load || 0) +
+          (item.damage ? ' · ' + esc(item.damage) : '') +
+          (item.acBase ? ' · AC ' + Number(item.acBase) : '') +
+          (item.properties ? ' · ' + esc(item.properties) : '') + '</small></div>' +
+        '<div class="inv-actions">' +
+          '<button type="button" data-qty-id="' + esc(item.id) + '" data-delta="-1" ' + (!canEdit ? 'disabled' : '') + '>−1</button>' +
+          '<button type="button" data-qty-id="' + esc(item.id) + '" data-delta="1" ' + (!canEdit ? 'disabled' : '') + '>+1</button>' +
+          (canEquip ? '<button type="button" class="' + (item.equipped ? 'primary' : '') + '" data-equip-id="' + esc(item.id) + '" ' + (!canEdit ? 'disabled' : '') + '>' + (item.equipped ? 'Equipped' : 'Equip') + '</button>' : '') +
+          '<button type="button" class="danger" data-del-item="' + esc(item.id) + '" ' + (!canEdit ? 'disabled' : '') + '>✕</button>' +
+        '</div>';
+      invBox.appendChild(row);
+    });
+    document.getElementById("totalLoadVal").textContent = String(Math.round(totalLoad * 10) / 10) + " lb";
+
+    // Features
+    const fBox = document.getElementById("featuresList");
+    fBox.replaceChildren();
+    s.features.forEach(function (f, idx) {
+      const box = document.createElement("div");
+      box.className = "inv-item";
+      box.innerHTML = '<div><strong>' + esc(f.title) + '</strong><small>' + esc(f.desc) + '</small></div>' +
+        (canEdit ? '<button type="button" class="danger" data-del-feat="' + idx + '">✕</button>' : '');
+      fBox.appendChild(box);
+    });
+
+    // Journey & Notes tab
+    document.getElementById("shadowPathInput").value = s.shadowPath || "";
+    document.getElementById("mountNameInput").value = s.mount.name || "";
+    document.getElementById("mountConInput").value = Number(s.mount.conMod || 0);
+    document.getElementById("daysMountedInput").value = Number(s.mount.daysMounted || 0);
+    document.getElementById("dutyGuideInput").value = Number(s.dutyBonuses.guide || 0);
+    document.getElementById("dutyScoutInput").value = Number(s.dutyBonuses.scout || 0);
+    document.getElementById("dutyLookoutInput").value = Number(s.dutyBonuses.lookout || 0);
+    document.getElementById("dutyHunterInput").value = Number(s.dutyBonuses.hunter || 0);
+    document.getElementById("charNotesInput").value = s.notes || "";
+
+    document.getElementById("manageToggleBtn").hidden = !canEdit;
+    renderManageForm();
+  }
+
+  function renderManageForm() {
+    const grid = document.getElementById("manageFormGrid");
+    if (!manageOpen || !canEdit) { grid.replaceChildren(); return; }
+    const s = currentChar.sheet;
+    grid.innerHTML =
+      '<label>Name<input data-m="name" value="' + esc(currentChar.name) + '"></label>' +
+      '<label>Culture<input data-m="culture" value="' + esc(currentChar.culture) + '"></label>' +
+      '<label>Subculture<input data-m="subculture" value="' + esc(currentChar.subculture) + '"></label>' +
+      '<label>Background<input data-m="background" value="' + esc(currentChar.background) + '"></label>' +
+      '<label>Calling<input data-m="calling" value="' + esc(currentChar.calling) + '"></label>' +
+      '<label>Level<input data-m="level" type="number" min="1" max="20" value="' + Number(currentChar.level || 1) + '"></label>' +
+      '<label>Standard of Living<select data-m="standard_of_living">' +
+        ["Frugal","Common","Prosperous","Rich"].map(function (v) { return '<option' + (currentChar.standard_of_living === v ? ' selected' : '') + '>' + v + '</option>'; }).join("") +
+      '</select></label>' +
+      '<label>Portrait URL<input data-m="portrait_url" value="' + esc(currentChar.portrait_url || "") + '" placeholder="https://…"></label>' +
+      '<label>Max HP<input data-s="maxHp" type="number" min="1" value="' + Number(s.maxHp || 9) + '"></label>' +
+      '<label>Walking Speed (ft)<input data-s="speed" type="number" min="5" step="5" value="' + Number(s.speed || 25) + '"></label>' +
+      '<label>Manual AC Override (optional)<input data-s="acOverride" type="number" value="' + esc(s.acOverride == null ? "" : s.acOverride) + '" placeholder="Auto"></label>' +
+      ABILITIES.map(function (p) {
+        return '<label>' + p[1] + ' Score<input data-ab="' + p[0] + '" type="number" min="1" max="30" value="' + Number(s.abilities[p[0]] || 10) + '"></label>';
+      }).join("");
+  }
+
+  document.getElementById("manageToggleBtn").addEventListener("click", function () {
+    manageOpen = !manageOpen;
+    document.getElementById("managePanel").hidden = !manageOpen;
+    renderManageForm();
+  });
+  document.getElementById("closeManageBtn").addEventListener("click", function () {
+    manageOpen = false;
+    document.getElementById("managePanel").hidden = true;
+  });
+  document.getElementById("manageFormGrid").addEventListener("change", function (e) {
+    if (!canEdit) return;
+    if (e.target.dataset.m) currentChar[e.target.dataset.m] = e.target.dataset.m === "level" ? Number(e.target.value) : e.target.value;
+    if (e.target.dataset.s) currentChar.sheet[e.target.dataset.s] = e.target.value === "" ? null : Number(e.target.value);
+    if (e.target.dataset.ab) currentChar.sheet.abilities[e.target.dataset.ab] = Number(e.target.value || 10);
+    queueSave(); renderAll();
+  });
+
+  document.getElementById("themeSelect").addEventListener("change", function () {
+    currentChar.theme = this.value;
+    queueSave(); renderAll();
+  });
+  document.getElementById("inspirationBtn").addEventListener("click", function () {
+    if (!canEdit) return;
+    currentChar.sheet.inspiration = !currentChar.sheet.inspiration;
+    queueSave(); renderAll();
+  });
+  document.getElementById("initiativeBtn").addEventListener("click", function () {
+    rollD20("Initiative", modOf(currentChar.sheet.abilities.dex));
+  });
+  document.getElementById("healBtn").addEventListener("click", function () {
+    if (!canEdit) return;
+    const d = Math.max(1, Number(document.getElementById("hpDeltaInput").value || 1));
+    const maxHp = Number(currentChar.sheet.maxHp || 9);
+    currentChar.sheet.currentHp = Math.min(maxHp, Number(currentChar.sheet.currentHp || 0) + d);
+    queueSave(); renderAll();
+  });
+  document.getElementById("dmgBtn").addEventListener("click", function () {
+    if (!canEdit) return;
+    const d = Math.max(1, Number(document.getElementById("hpDeltaInput").value || 1));
+    currentChar.sheet.currentHp = Math.max(0, Number(currentChar.sheet.currentHp || 0) - d);
+    queueSave(); renderAll();
+  });
+  document.getElementById("exhUpBtn").addEventListener("click", function () {
+    if (!canEdit) return;
+    currentChar.sheet.exhaustion = Math.min(6, Number(currentChar.sheet.exhaustion || 0) + 1);
+    queueSave(); renderAll();
+  });
+  document.getElementById("exhDownBtn").addEventListener("click", function () {
+    if (!canEdit) return;
+    currentChar.sheet.exhaustion = Math.max(0, Number(currentChar.sheet.exhaustion || 0) - 1);
+    queueSave(); renderAll();
+  });
+  document.getElementById("shadUpBtn").addEventListener("click", function () {
+    if (!canEdit) return;
+    currentChar.sheet.shadow = Number(currentChar.sheet.shadow || 0) + 1;
+    queueSave(); renderAll();
+  });
+  document.getElementById("shadDownBtn").addEventListener("click", function () {
+    if (!canEdit) return;
+    currentChar.sheet.shadow = Math.max(0, Number(currentChar.sheet.shadow || 0) - 1);
+    queueSave(); renderAll();
+  });
+
+  document.getElementById("shortRestBtn").addEventListener("click", function () {
+    if (!canEdit) return;
+    const heal = Number(window.prompt("Short Rest: enter Hit Points regained (from Hit Dice spent), or 0:", "0"));
+    if (Number.isFinite(heal) && heal > 0) {
+      currentChar.sheet.currentHp = Math.min(Number(currentChar.sheet.maxHp || 9), Number(currentChar.sheet.currentHp || 0) + heal);
+      queueSave(); renderAll();
+    }
+  });
+  document.getElementById("longRestBtn").addEventListener("click", function () {
+    if (!canEdit) return;
+    if (!window.confirm("Take a Long Rest? Restores full Hit Points and removes 1 Exhaustion level.")) return;
+    currentChar.sheet.exhaustion = Math.max(0, Number(currentChar.sheet.exhaustion || 0) - 1);
+    currentChar.sheet.currentHp = Number(currentChar.sheet.maxHp || 9);
+    queueSave(); renderAll();
+  });
+
+  // Tabs
+  document.querySelector(".tabs").addEventListener("click", function (e) {
+    const btn = e.target.closest("[data-tab]");
+    if (!btn) return;
+    document.querySelectorAll(".tabs button").forEach(function (b) { b.setAttribute("aria-pressed", String(b === btn)); });
+    document.querySelectorAll(".tab-panel").forEach(function (p) { p.hidden = p.id !== "tab-" + btn.dataset.tab; });
+  });
+
+  // Delegated sheet clicks
+  document.getElementById("sheetMain").addEventListener("click", function (e) {
+    const abBtn = e.target.closest("[data-roll-ability]");
+    if (abBtn) { rollD20(abBtn.dataset.rollAbility.toUpperCase() + " Check", modOf(currentChar.sheet.abilities[abBtn.dataset.rollAbility])); return; }
+
+    const saveBtn = e.target.closest("[data-save-key]");
+    if (saveBtn) {
+      const k = saveBtn.dataset.saveKey;
+      if (manageOpen && canEdit) {
+        currentChar.sheet.savingThrows[k] = !currentChar.sheet.savingThrows[k];
+        queueSave(); renderAll();
+      } else {
+        rollD20(k.toUpperCase() + " Saving Throw", modOf(currentChar.sheet.abilities[k]) + (currentChar.sheet.savingThrows[k] ? profBonus() : 0));
+      }
+      return;
+    }
+
+    const togSkill = e.target.closest("[data-toggle-skill]");
+    if (togSkill && manageOpen && canEdit) {
+      const k = togSkill.dataset.toggleSkill;
+      const isExp = currentChar.sheet.expertise.includes(k);
+      const isProf = Boolean(currentChar.sheet.skills[k]);
+      if (!isProf && !isExp) { currentChar.sheet.skills[k] = true; }
+      else if (isProf && !isExp) { currentChar.sheet.expertise.push(k); }
+      else { currentChar.sheet.skills[k] = false; currentChar.sheet.expertise = currentChar.sheet.expertise.filter(function (x) { return x !== k; }); }
+      queueSave(); renderAll(); return;
+    }
+
+    const skBtn = e.target.closest("[data-roll-skill]");
+    if (skBtn) {
+      const k = skBtn.dataset.rollSkill;
+      const meta = SKILLS.find(function (x) { return x[0] === k; });
+      const pb = profBonus();
+      const b = modOf(currentChar.sheet.abilities[meta[1].toLowerCase()]) + (currentChar.sheet.expertise.includes(k) ? pb * 2 : currentChar.sheet.skills[k] ? pb : 0);
+      rollD20(meta[2], b); return;
+    }
+
+    const atkBtn = e.target.closest("[data-atk-hit]");
+    if (atkBtn) { rollD20(atkBtn.dataset.atkName + " Attack", Number(atkBtn.dataset.atkHit)); return; }
+
+    const dmgBtn = e.target.closest("[data-dmg-dice]");
+    if (dmgBtn) {
+      rollDamage(dmgBtn.dataset.dmgName, dmgBtn.dataset.dmgDice, Number(dmgBtn.dataset.dmgMod), document.getElementById("sneakToggle").checked);
+      return;
+    }
+
+    const qtyBtn = e.target.closest("[data-qty-id]");
+    if (qtyBtn && canEdit) {
+      const item = currentChar.sheet.inventory.find(function (i) { return i.id === qtyBtn.dataset.qtyId; });
+      if (item) { item.qty = Math.max(0, Number(item.qty || 1) + Number(qtyBtn.dataset.delta)); queueSave(); renderAll(); }
+      return;
+    }
+
+    const eqBtn = e.target.closest("[data-equip-id]");
+    if (eqBtn && canEdit) {
+      const item = currentChar.sheet.inventory.find(function (i) { return i.id === eqBtn.dataset.equipId; });
+      if (item) {
+        if (!item.equipped && item.category === "Armor") {
+          currentChar.sheet.inventory.forEach(function (i) { if (i.category === "Armor") i.equipped = false; });
+        }
+        item.equipped = !item.equipped;
+        queueSave(); renderAll();
+      }
+      return;
+    }
+
+    const delItem = e.target.closest("[data-del-item]");
+    if (delItem && canEdit) {
+      currentChar.sheet.inventory = currentChar.sheet.inventory.filter(function (i) { return i.id !== delItem.dataset.delItem; });
+      queueSave(); renderAll(); return;
+    }
+
+    const delFeat = e.target.closest("[data-del-feat]");
+    if (delFeat && canEdit) {
+      currentChar.sheet.features.splice(Number(delFeat.dataset.delFeat), 1);
+      queueSave(); renderAll();
+    }
+  });
+
+  document.getElementById("quickAddGearBtn").addEventListener("click", function () {
+    if (!canEdit) return;
+    const raw = document.getElementById("quickGearSelect").value;
+    if (!raw) return;
+    const p = raw.split("|");
+    const item = { id: "itm-" + Date.now(), name: p[0], category: p[1], qty: Number(p[2] || 1), load: Number(p[3] || 0) };
+    if (p[1] === "Weapon") { item.damage = p[4]; item.ability = p[5]; item.range = p[6]; item.properties = p[7]; item.equipped = false; }
+    if (p[1] === "Armor") { item.acBase = Number(p[4]); item.maxDex = p[5] ? Number(p[5]) : null; item.equipped = false; }
+    if (p[1] === "Shield") { item.acBase = Number(p[4] || 2); item.equipped = false; }
+    currentChar.sheet.inventory.push(item);
+    document.getElementById("quickGearSelect").value = "";
+    queueSave(); renderAll();
+  });
+
+  document.getElementById("addCustomItemBtn").addEventListener("click", function () {
+    if (!canEdit) return;
+    const name = document.getElementById("customItemName").value.trim();
+    if (!name) return;
+    const cat = document.getElementById("customItemCat").value;
+    const stat = document.getElementById("customItemStat").value.trim();
+    const item = {
+      id: "itm-" + Date.now(), name: name, category: cat,
+      qty: Math.max(1, Number(document.getElementById("customItemQty").value || 1)),
+      load: Math.max(0, Number(document.getElementById("customItemLoad").value || 0)),
+      properties: document.getElementById("customItemProps").value.trim(),
+      equipped: false
+    };
+    if (cat === "Weapon") item.damage = stat || "1d6";
+    if (cat === "Armor" || cat === "Shield") item.acBase = Number(stat) || (cat === "Shield" ? 2 : 11);
+    currentChar.sheet.inventory.push(item);
+    document.getElementById("customItemName").value = "";
+    document.getElementById("customItemStat").value = "";
+    document.getElementById("customItemProps").value = "";
+    queueSave(); renderAll();
+  });
+
+  document.getElementById("addFeatBtn").addEventListener("click", function () {
+    if (!canEdit) return;
+    const t = document.getElementById("newFeatTitle").value.trim();
+    const d = document.getElementById("newFeatDesc").value.trim();
+    if (!t) return;
+    currentChar.sheet.features.push({ title: t, desc: d });
+    document.getElementById("newFeatTitle").value = "";
+    document.getElementById("newFeatDesc").value = "";
+    queueSave(); renderAll();
+  });
+
+  ["shadowPathInput","mountNameInput","mountConInput","daysMountedInput","dutyGuideInput","dutyScoutInput","dutyLookoutInput","dutyHunterInput","charNotesInput"].forEach(function (id) {
+    document.getElementById(id).addEventListener("change", function () {
+      if (!canEdit) return;
+      const s = currentChar.sheet;
+      s.shadowPath = document.getElementById("shadowPathInput").value.trim();
+      s.mount = {
+        name: document.getElementById("mountNameInput").value.trim(),
+        conMod: Number(document.getElementById("mountConInput").value || 0),
+        daysMounted: Number(document.getElementById("daysMountedInput").value || 0)
+      };
+      s.dutyBonuses = {
+        guide: Number(document.getElementById("dutyGuideInput").value || 0),
+        scout: Number(document.getElementById("dutyScoutInput").value || 0),
+        lookout: Number(document.getElementById("dutyLookoutInput").value || 0),
+        hunter: Number(document.getElementById("dutyHunterInput").value || 0)
+      };
+      s.notes = document.getElementById("charNotesInput").value;
+      queueSave();
+    });
+  });
+
+  document.getElementById("closeToastBtn").addEventListener("click", function () {
+    document.getElementById("rollToast").hidden = true;
+  });
+
+  async function boot() {
+    session = await SPStore.getSession();
+    if (!session) {
+      document.getElementById("loadingBox").innerHTML = '<div class="panel">Please <a class="nav-btn primary" href="hub.html">Sign In at Campaign Hub</a> first.</div>';
+      return;
+    }
+    const params = new URLSearchParams(window.location.search);
+    const wantedId = params.get("id");
+    const list = await SPStore.listCharacters();
+    currentChar = (wantedId && list.find(function (c) { return c.id === wantedId; })) ||
+      list.find(function (c) { return c.owner_id === session.userId; }) ||
+      list[0] || null;
+    if (!currentChar) {
+      document.getElementById("loadingBox").innerHTML = '<div class="panel">No character found yet. <a class="nav-btn primary" href="hub.html">Return to Campaign Hub</a> to create one.</div>';
+      return;
+    }
+    canEdit = currentChar.owner_id === session.userId || session.role === "lorekeeper";
+    document.getElementById("loadingBox").hidden = true;
+    document.getElementById("sheetMain").hidden = false;
+    renderAll();
+  }
+
+  boot().catch(function (err) {
+    document.getElementById("loadingBox").innerHTML = '<div class="panel">Could not load sheet: ' + esc(err.message) + '</div>';
+  });
+})();
+</script>
+</body>
+</html>
