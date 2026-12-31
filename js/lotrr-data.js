@@ -68,6 +68,8 @@
   const CULTURES = [
     {
       id:"bardings",name:"Bardings",summary:"Northmen of noble blood from rebuilt Dale and Esgaroth.",
+      quote:"He was a descendant in long line of Girion, Lord of Dale, whose wife and child had escaped down the Running River from the ruin long ago.",
+      lore:"The Bardings are Northmen of noble origins hailing from Wilderland, far off to the east. They rebuilt their city of Dale from its ashes after the slaying of Smaug and earned a new prosperity trading with Elves and Dwarves. Strong in body and fearless in spirit, they favour swords over axes and naturally favour the great bow after the example of King Bard.",
       asi:{str:1,cha:1},anyAsi:0,age:"18–40",size:"Medium",speed:30,living:"Prosperous",
       skills:["persuasion"],skillChoices:null,weaponProfs:"Great bow",startingVirtue:true,shadowAdv:[],languages:"Westron, Dalish",
       names:["Aldrif","Asfrid","Bera","Frida","Ingrith","Sigga","Thora","Arn","Erland","Hafgrim","Ingolf","Lifstan","Mord","Sigfast","Torwald"],
@@ -88,6 +90,8 @@
     },
     {
       id:"dwarves",name:"Dwarves of Durin’s Folk",summary:"Enduring artisans, delvers, and warriors of Erebor, Iron Hills, and Blue Mountains.",
+      quote:"Only on the Road would travellers be found, most often Dwarves, hurrying along on business of their own, and with no help and few words to spare for strangers.",
+      lore:"An ancient and proud folk, the Dwarves of Durin’s Folk have recovered much of their lost greatness beneath the Lonely Mountain, while many still cross Eriador along the East-West Road toward their halls in the Blue Mountains. Exceedingly strong and hard to break or corrupt, they wield axes, swords, and heavy two-handed mattocks.",
       asi:{con:2},anyAsi:0,age:"50–100",size:"Medium",speed:25,living:"Prosperous",
       skills:[],skillChoices:null,hpPerLevel:1,weaponProfs:"Battle axe, Great axe, Mattock",
       toolChoice:["Jeweller’s tools","Mason’s tools","Smith’s tools"],startingVirtue:false,shadowAdv:[],languages:"Westron, Khuzdul",
@@ -114,6 +118,8 @@
     },
     {
       id:"elves",name:"Elves of Lindon",summary:"Immortal mariners, lore-keepers, and singers of the Grey Havens.",
+      quote:"‘Yes, it is Elves,’ said Frodo. ‘One can meet them sometimes in the Woody End.’",
+      lore:"The Fair Folk of Eriador have dwelt in the Westlands since before the drowning of Beleriand. Ruled by Círdan the Shipwright along the Gulf of Lune, they are members of the Firstborn—immune to ageing and disease—who still walk the western shores and roads beyond the Tower Hills before sailing West. In battle they favour bows, spears, and keen blades.",
       asi:{wis:2},anyAsi:0,age:"100–500",size:"Medium",speed:30,living:"Frugal",
       skills:["perception"],skillChoices:{count:1,pool:["nature","oldLore","performance"]},
       toolChoice:["Carpenter’s tools","Water vehicles","Musical instrument of choice"],startingVirtue:false,shadowAdv:[],languages:"Westron, Sindarin",
@@ -122,7 +128,8 @@
         {title:"Elvish Dreams",desc:"4 hours of meditation grants the benefit of 8 hours of sleep."},
         {title:"Elven-skill",desc:"When not miserable, gain a magical success on a proficient ability check (Prof Bonus / Long Rest)."},
         {title:"Immortal Folk",desc:"Immune to ageing and disease."},
-        {title:"Keen Eyes of the Elves",desc:"Proficiency in Perception; dim light doesn’t impose disadvantage on sight Perception."}
+        {title:"Keen Eyes of the Elves",desc:"Proficiency in Perception; dim light doesn’t impose disadvantage on sight Perception."},
+        {title:"Elves of Lindon Heritage",desc:"+1 DEX, +1 INT, Elven-lore skill choice (Nature, Old Lore, or Performance), and Shipwrights & Singers tool."}
       ],
       subcultures:[{id:"lindon",name:"Elves of Lindon",asi:{dex:1,int:1},desc:"+1 DEX, +1 INT, Elven-lore skill choice, Shipwrights & Singers tool.",skills:[]}],
       backgrounds:[
@@ -136,6 +143,8 @@
     },
     {
       id:"hobbits",name:"Hobbits of the Shire",summary:"Quiet-footed folk whose stubborn resilience against the Shadow surprises even the Wise.",
+      quote:"…he wished to go and see the great mountains, and hear the pine-trees and the waterfalls, and explore the caves, and wear a sword instead of a walking-stick.",
+      lore:"Hobbits are a small and merry folk fond of peace, good tilled earth, and a quiet life. Yet since Mr Bilbo Baggins returned from Erebor, strange tales have stirred a few adventurous spirits to slip away down the Road. Surprisingly tough and hard to dismay, Hobbits carry short swords and hunting bows with uncanny precision.",
       asi:{dex:2},anyAsi:0,age:"25–60",size:"Small",speed:25,living:"Common",
       skills:["stealth"],skillChoices:null,weaponProfs:"Short sword, Bow",startingVirtue:false,shadowAdv:["int","wis","cha"],languages:"Westron",
       names:["Belladonna","Daisy","Eglantine","Marigold","Miri","Pearl","Primrose","Rosamunda","Bingo","Bungo","Folco","Meriadoc","Odo","Pippin","Robin","Tobold"],
@@ -146,9 +155,9 @@
         {title:"Unobtrusive",desc:"Move through the space of any creature larger than you."}
       ],
       subcultures:[
-        {id:"fallohide",name:"Fallohide",asi:{cha:1},desc:"+1 CHA; calligrapher’s supplies, cartographer’s tools, or musical instrument.",toolChoice:["Calligrapher’s supplies","Cartographer’s tools","Musical instrument"]},
-        {id:"harfoot",name:"Harfoot",asi:{wis:1},desc:"+1 WIS; herbalism kit, mason’s tools, or weaver’s tools.",toolChoice:["Herbalism kit","Mason’s tools","Weaver’s tools"]},
-        {id:"stoor",name:"Stoor",asi:{con:1},desc:"+1 CON; carpenter’s tools, water vehicles, or woodcarver’s tools.",toolChoice:["Carpenter’s tools","Water vehicles","Woodcarver’s tools"]}
+        {id:"fallohide",name:"Fallohide",asi:{cha:1},desc:"+1 CHA; bold and skilled in language and song (calligrapher’s, cartographer’s, or instrument).",toolChoice:["Calligrapher’s supplies","Cartographer’s tools","Musical instrument"]},
+        {id:"harfoot",name:"Harfoot",asi:{wis:1},desc:"+1 WIS; nimble hands and friendly with Dwarves (herbalism, mason’s, or weaver’s).",toolChoice:["Herbalism kit","Mason’s tools","Weaver’s tools"]},
+        {id:"stoor",name:"Stoor",asi:{con:1},desc:"+1 CON; heavier build, riverside dwellers (carpenter’s, water vehicles, or woodcarver’s).",toolChoice:["Carpenter’s tools","Water vehicles","Woodcarver’s tools"]}
       ],
       backgrounds:[
         {name:"Bucklander",skills:["hunting","perception"],tools:["Carpenter’s tools","Water vehicles"],features:"Rustic, Wary"},
@@ -161,6 +170,8 @@
     },
     {
       id:"bree",name:"Men of Bree",summary:"Plain-spoken crossroads dwellers who keep watch around Bree-hill.",
+      quote:"“…four miles along the Road you’ll come upon a village, Bree under Bree-hill, with doors looking westward.”",
+      lore:"Descendants of the first Men to dwell in Eriador, the Men of Bree live at an ancient crossroads where travellers from every quarter still pass through The Prancing Pony. Stocky, cheerful, and shrewd beneath a simple manner, Bree-folk favour practical simple weapons and know how to keep an eye on strange folk.",
       asi:{wis:1,cha:1},anyAsi:0,age:"18–40",size:"Medium",speed:30,living:"Common",
       skills:["insight"],skillChoices:null,weaponProfs:"Simple weapons",startingVirtue:true,shadowAdv:[],languages:"Westron",
       names:["Daisy","Fern","Flora","Lily","Myrtle","Poppy","Rose","Alfred","Bill","Bob","Carl","Giles","Nob","Oswald","Perry","Tom"],
@@ -181,6 +192,8 @@
     },
     {
       id:"rangers",name:"Rangers of the North",summary:"Watchful Dúnedain heirs of lost Arnor who patrol the Lone-lands.",
+      quote:"…in the wild lands beyond Bree there were mysterious wanderers. The Bree-folk called them Rangers, and knew nothing of their origin.",
+      lore:"The Rangers of the North are the last remnants in Eriador of the Dúnedain—noble Men of Westernesse whose kingdom of Arnor fell a thousand years ago. Tall, silent, and weathered in dark grey and green cloaks, they tirelessly patrol the Wild in secret to keep simple folk free from care and fear.",
       asi:{str:1,con:1,wis:1},anyAsi:1,age:"20–50",size:"Medium",speed:35,living:"Frugal",
       skills:[],skillChoices:{count:2,pool:["explore","hunting","oldLore","perception","stealth","travel"]},
       startingVirtue:false,shadowAdv:[],languages:"Westron, Sindarin",
