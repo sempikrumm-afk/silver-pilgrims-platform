@@ -155,12 +155,13 @@
     el.classList.toggle("warn", Boolean(isWarn));
     el.hidden = false;
   }
-
-  function renderCharacterCard(char, isOwnerOrLm) {
+    function renderCharacterCard(char, isOwnerOrLm) {
     const card = document.createElement("article");
     card.className = "char-card" + (char.is_active_company ? " active-company" : "");
     const initial = esc((char.name || "?").trim().charAt(0).toUpperCase());
     const sheet = char.sheet || {};
+    const isDraft = Boolean(sheet.isDraft);
+    const missing = Array.isArray(sheet.missingItems) ? sheet.missingItems : [];
     card.innerHTML =
       '<div class="char-top">' +
         '<div style="display:flex;gap:10px;align-items:center">' +
@@ -170,23 +171,22 @@
             esc(char.calling || "") + " · Level " + Number(char.level || 1) +
           '</div></div>' +
         '</div>' +
-        (char.is_active_company ? '<span class="badge">Active Company</span>' : '') +
+        '<div style="display:grid;gap:4px;justify-items:end">' +
+          (char.is_active_company ? '<span class="badge">Active Company</span>' : '') +
+          (isDraft ? '<span class="badge" style="border-color:var(--danger);color:#f0b8a8">Incomplete Draft</span>' : '') +
+        '</div>' +
       '</div>' +
       '<div class="muted">HP ' + Number(sheet.currentHp ?? 9) + '/' + Number(sheet.maxHp ?? 9) +
         ' · AC ' + Number(sheet.ac ?? 14) +
         ' · Exhaustion ' + Number(sheet.exhaustion ?? 0) + '/6' +
         ' · Shadow ' + Number(sheet.shadow ?? 0) +
       '</div>' +
-      '<label style="margin:0">Sheet Theme' +
-        '<select data-theme-id="' + esc(char.id) + '"' + (isOwnerOrLm ? '' : ' disabled') + '>' +
-          '<option value="ranger-dark"' + (char.theme === "ranger-dark" ? " selected" : "") + '>Rangers of the North (Dark Forest &amp; Gold)</option>' +
-          '<option value="shire-parchment"' + (char.theme === "shire-parchment" ? " selected" : "") + '>Shire Parchment (D&amp;D Beyond Light)</option>' +
-          '<option value="rivendell-silver"' + (char.theme === "rivendell-silver" ? " selected" : "") + '>Rivendell Haven (Ivory &amp; Silver)</option>' +
-          '<option value="durin-forge"' + (char.theme === "durin-forge" ? " selected" : "") + '>Durin’s Forge (Slate &amp; Bronze)</option>' +
-        '</select>' +
-      '</label>' +
+      (isDraft && missing.length ? '<div class="status warn" style="margin:0">Needs: ' + esc(missing.join(", ")) + '</div>' : '') +
       '<div class="row-actions" style="margin-top:4px">' +
-        '<a class="btn primary" href="sheet.html?id=' + encodeURIComponent(char.id) + '">Open Character Sheet</a>' +
+        (isDraft && isOwnerOrLm
+          ? '<a class="btn primary" href="create.html?id=' + encodeURIComponent(char.id) + '">Continue Building →</a>'
+          : '') +
+        '<a class="btn' + (isDraft ? '' : ' primary') + '" href="sheet.html?id=' + encodeURIComponent(char.id) + '">Open Sheet</a>' +
         (isOwnerOrLm
           ? '<button type="button" data-toggle-active="' + esc(char.id) + '">' + (char.is_active_company ? "Leave Company" : "Join Active Company") + '</button>' +
             '<button type="button" class="danger" data-delete-char="' + esc(char.id) + '">Remove</button>'
