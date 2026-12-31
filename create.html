@@ -6,27 +6,21 @@
 <title>Character Creation · LOTR 5E — Adventures of the Silver Pilgrims</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Lora:ital,wght@0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,600;1,500&family=Inter:wght@400;500;600;700&family=Lora:ital,wght@0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
 <style>
-  /* 12 TOLKIEN BACKGROUNDS + 14 OUTLINE COLORS FOR LIVE STEP 7 PREVIEW */
-  :root, body[data-bg="mirkwood-night"]{color-scheme:dark;--bg:#0d130f;--bg-grad:radial-gradient(circle at top,#18231b 0%,#0b100c 72%);--surface:#141d17;--card:#19231c;--card-inner:#101712;--ink:#f0e6d2;--muted:#b2a78e;--btn:#222e25;--btn-hover:#314235;}
-  body[data-bg="fangorn-moss"]{color-scheme:dark;--bg:#121b14;--bg-grad:radial-gradient(circle at top,#1f2f22 0%,#101812 72%);--surface:#18241b;--card:#1f2e23;--card-inner:#141e17;--ink:#f0e7d4;--muted:#b4ab94;--btn:#283a2c;--btn-hover:#364e3b;}
-  body[data-bg="shire-vellum"]{
-    color-scheme:light;--bg:#c9ba9a;--bg-grad:radial-gradient(circle at top,#dbd0b4 0%,#c4b491 74%);
-    --surface:#d2c4a4;--card:#dcd0b4;--card-inner:#e3d8be;--ink:#251f14;--muted:#5b503e;--btn:#cfc09e;--btn-hover:#c2b089;
-    --line:color-mix(in srgb,var(--accent) 58%,rgba(55,38,15,.45));
-    --accent-btn:color-mix(in srgb,var(--accent) 32%,#d2c09b);
-    --accent-ink:color-mix(in srgb,var(--accent) 42%,#24190a);
-  }
-  body[data-bg="bag-end-hearth"]{color-scheme:dark;--bg:#1b1510;--bg-grad:radial-gradient(circle at top,#2d2218 0%,#17120e 72%);--surface:#241c15;--card:#2d231a;--card-inner:#1d1610;--ink:#f2e7d5;--muted:#bfa98e;--btn:#3a2d21;--btn-hover:#4c3b2b;}
-  body[data-bg="rivendell-dusk"]{color-scheme:dark;--bg:#131b22;--bg-grad:radial-gradient(circle at top,#1e2e3b 0%,#0f161c 72%);--surface:#18232d;--card:#1f2d3a;--card-inner:#141e27;--ink:#eaf1f6;--muted:#a2b4c2;--btn:#273847;--btn-hover:#344b5e;}
-  body[data-bg="lothlorien-silverwood"]{color-scheme:dark;--bg:#131a1b;--bg-grad:radial-gradient(circle at top,#223133 0%,#101617 72%);--surface:#192425;--card:#202d2f;--card-inner:#141d1e;--ink:#ecf3f2;--muted:#a4b7b7;--btn:#28393b;--btn-hover:#364d4f;}
-  body[data-bg="moria-slate"]{color-scheme:dark;--bg:#121215;--bg-grad:radial-gradient(circle at top,#222126 0%,#101012 72%);--surface:#1a1a1e;--card:#212126;--card-inner:#151518;--ink:#ece6dd;--muted:#a9a39b;--btn:#2b2a30;--btn-hover:#3b3942;}
-  body[data-bg="pelargir-sea"]{color-scheme:dark;--bg:#0e151f;--bg-grad:radial-gradient(circle at top,#192738 0%,#0c111a 72%);--surface:#131d2b;--card:#192536;--card-inner:#101824;--ink:#e9eff7;--muted:#9aa9bd;--btn:#213044;--btn-hover:#2e425c;}
-  body[data-bg="edoras-meadow"]{color-scheme:dark;--bg:#181912;--bg-grad:radial-gradient(circle at top,#292b1d 0%,#14150f 72%);--surface:#202218;--card:#272a1d;--card-inner:#1a1c13;--ink:#f0ebd8;--muted:#b8b396;--btn:#333726;--btn-hover:#444a33;}
-  body[data-bg="citadel-marble"]{color-scheme:dark;--bg:#14171d;--bg-grad:radial-gradient(circle at top,#232934 0%,#111419 72%);--surface:#1b2029;--card:#222833;--card-inner:#161a22;--ink:#eef1f6;--muted:#a6afbd;--btn:#2c3442;--btn-hover:#3a4457;}
-  body[data-bg="erebor-basalt"]{color-scheme:dark;--bg:#171313;--bg-grad:radial-gradient(circle at top,#292020 0%,#130f0f 72%);--surface:#201919;--card:#282020;--card-inner:#191414;--ink:#f0e7e4;--muted:#b8a5a0;--btn:#362b2b;--btn-hover:#473838;}
-  body[data-bg="mount-doom"]{color-scheme:dark;--bg:#160f0e;--bg-grad:radial-gradient(circle at top,#2d1814 0%,#120b0a 72%);--surface:#201412;--card:#281917;--card-inner:#180f0e;--ink:#f3e4df;--muted:#bf9e95;--btn:#38221e;--btn-hover:#4d2f29;}
+  /* 12 REFINED TOLKIEN BACKGROUNDS (NO ABRASIVE TAN) */
+  :root, body[data-bg="mirkwood-night"]{color-scheme:dark;--bg:#0c120e;--bg-grad:radial-gradient(circle at top,#18241b 0%,#090e0b 74%);--surface:#131c16;--card:#18221b;--card-inner:#0f1611;--ink:#f1e7d3;--muted:#b9ae95;--btn:#202c23;--btn-hover:#2e3f32;--bevel:rgba(255,240,200,.06);}
+  body[data-bg="fangorn-moss"]{color-scheme:dark;--bg:#111a13;--bg-grad:radial-gradient(circle at top,#1e2e21 0%,#0e1610 74%);--surface:#17231a;--card:#1e2d22;--card-inner:#131d16;--ink:#f0e7d4;--muted:#bbb198;--btn:#27382b;--btn-hover:#344c39;--bevel:rgba(255,240,200,.06);}
+  body[data-bg="shire-hearth"]{color-scheme:dark;--bg:#191b14;--bg-grad:radial-gradient(circle at top,#282c1f 0%,#151711 74%);--surface:#20241a;--card:#272c20;--card-inner:#1b1f16;--ink:#f2ead7;--muted:#c2ba9f;--btn:#333929;--btn-hover:#434b36;--bevel:rgba(245,230,185,.07);}
+  body[data-bg="bag-end-hearth"]{color-scheme:dark;--bg:#1a140f;--bg-grad:radial-gradient(circle at top,#2e2218 0%,#15100c 74%);--surface:#231b14;--card:#2b2118;--card-inner:#1b140f;--ink:#f3e8d6;--muted:#c4ae92;--btn:#382b1f;--btn-hover:#4b3929;--bevel:rgba(255,230,185,.06);}
+  body[data-bg="rivendell-dusk"]{color-scheme:dark;--bg:#121a21;--bg-grad:radial-gradient(circle at top,#1e2e3b 0%,#0e151b 74%);--surface:#17222c;--card:#1e2c39;--card-inner:#131c25;--ink:#eaf1f6;--muted:#a8bac8;--btn:#263746;--btn-hover:#33495c;--bevel:rgba(210,235,255,.06);}
+  body[data-bg="lothlorien-silverwood"]{color-scheme:dark;--bg:#12191a;--bg-grad:radial-gradient(circle at top,#213032 0%,#0f1516 74%);--surface:#182324;--card:#1f2c2e;--card-inner:#131c1d;--ink:#ecf3f2;--muted:#a9bcbc;--btn:#27383a;--btn-hover:#354c4e;--bevel:rgba(220,245,240,.06);}
+  body[data-bg="moria-slate"]{color-scheme:dark;--bg:#111114;--bg-grad:radial-gradient(circle at top,#222126 0%,#0e0e10 74%);--surface:#19191d;--card:#202025;--card-inner:#141417;--ink:#ece6dd;--muted:#afa9a1;--btn:#2a292f;--btn-hover:#3a3841;--bevel:rgba(255,255,255,.05);}
+  body[data-bg="pelargir-sea"]{color-scheme:dark;--bg:#0d141e;--bg-grad:radial-gradient(circle at top,#192738 0%,#0b1019 74%);--surface:#121c2a;--card:#182435;--card-inner:#0f1723;--ink:#e9eff7;--muted:#a2b1c4;--btn:#202f43;--btn-hover:#2d415b;--bevel:rgba(210,230,255,.06);}
+  body[data-bg="edoras-meadow"]{color-scheme:dark;--bg:#171811;--bg-grad:radial-gradient(circle at top,#292b1d 0%,#13140e 74%);--surface:#1f2117;--card:#26291c;--card-inner:#191b12;--ink:#f0ebd8;--muted:#beb99c;--btn:#323625;--btn-hover:#434932;--bevel:rgba(255,245,200,.06);}
+  body[data-bg="citadel-marble"]{color-scheme:dark;--bg:#13161c;--bg-grad:radial-gradient(circle at top,#232934 0%,#101318 74%);--surface:#1a1f28;--card:#212732;--card-inner:#151921;--ink:#eef1f6;--muted:#adb6c4;--btn:#2b3341;--btn-hover:#394356;--bevel:rgba(230,240,255,.06);}
+  body[data-bg="erebor-basalt"]{color-scheme:dark;--bg:#161212;--bg-grad:radial-gradient(circle at top,#292020 0%,#120e0e 74%);--surface:#1f1818;--card:#271f1f;--card-inner:#181313;--ink:#f0e7e4;--muted:#bea9a4;--btn:#352a2a;--btn-hover:#463737;--bevel:rgba(255,220,205,.06);}
+  body[data-bg="mount-doom"]{color-scheme:dark;--bg:#150e0d;--bg-grad:radial-gradient(circle at top,#2d1814 0%,#110a09 74%);--surface:#1f1311;--card:#271816;--card-inner:#170e0d;--ink:#f3e4df;--muted:#c4a49b;--btn:#37211d;--btn-hover:#4c2e28;--bevel:rgba(255,200,175,.06);}
 
   body, body[data-outline="lorien-gold"]{--accent:#c9a86a;}
   body[data-outline="mithril-silver"]{--accent:#c2d0dc;}
@@ -43,69 +37,74 @@
   body[data-outline="ithilien-moss"]{--accent:#7fa660;}
   body[data-outline="starlight-ivory"]{--accent:#ded7c5;}
 
-  :root{--good:#739f79;--danger:#c4664e;--line:color-mix(in srgb,var(--accent) 48%,transparent);--accent-btn:color-mix(in srgb,var(--accent) 28%,var(--card));--accent-ink:var(--accent);}
+  :root{--good:#739f79;--danger:#c4664e;--line:color-mix(in srgb,var(--accent) 52%,transparent);--accent-btn:color-mix(in srgb,var(--accent) 28%,var(--card));--accent-ink:var(--accent);}
   *{box-sizing:border-box}
-  body{margin:0;min-height:100vh;background:var(--bg-grad);background-color:var(--bg);color:var(--ink);font-family:"Inter",system-ui,sans-serif;font-variant-numeric:tabular-nums}
+  body{margin:0;min-height:100vh;background:var(--bg-grad);background-color:var(--bg);color:var(--ink);font-family:"Inter",system-ui,sans-serif;font-variant-numeric:tabular-nums;font-size:15px;line-height:1.55}
   h1,h2,h3,.serif{font-family:"Lora",Georgia,serif}
   button,input,select,textarea{font-family:inherit;color:var(--ink)}
-  button,.nav-btn{cursor:pointer;border:1px solid var(--line);background:var(--btn);color:var(--ink);padding:8px 13px;border-radius:5px;font-size:12px;font-weight:500;text-decoration:none;display:inline-flex;align-items:center;gap:6px}
+  button,.nav-btn{cursor:pointer;border:1.5px solid var(--line);background:var(--btn);color:var(--ink);padding:9px 15px;border-radius:5px;font-size:13px;font-weight:500;text-decoration:none;display:inline-flex;align-items:center;gap:6px;box-shadow:inset 0 0 0 1px var(--bevel)}
   button:hover,.nav-btn:hover{background:var(--btn-hover);border-color:var(--accent)}
   button.primary{background:var(--accent-btn);border-color:var(--accent);font-weight:600}
   button:disabled{opacity:.45;cursor:not-allowed}
-  input,select,textarea{background:var(--card-inner);border:1px solid var(--line);border-radius:5px;padding:7px 9px;font-size:13px;width:100%}
+  input,select,textarea{background:var(--card-inner);border:1.5px solid var(--line);border-radius:5px;padding:9px 11px;font-size:14px;width:100%}
 
-  .topbar{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 20px;background:var(--surface);border-bottom:1px solid var(--line)}
+  .topbar{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 22px;background:var(--surface);border-bottom:1.5px solid var(--line)}
   .brand{display:flex;align-items:center;gap:10px}
-  .seal{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;border:1.5px solid var(--accent);background:var(--card-inner);color:var(--accent-ink);font:600 13px "Lora",serif}
-  .badge{padding:3px 9px;border:1px solid var(--line);border-radius:999px;font-size:10px;letter-spacing:1px;text-transform:uppercase;color:var(--accent-ink);font-weight:600}
+  .seal{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;border:1.5px solid var(--accent);background:var(--card-inner);color:var(--accent-ink);font:600 13px "Lora",serif}
+  .badge{padding:4px 10px;border:1px solid var(--line);border-radius:999px;font-size:10.5px;letter-spacing:1px;text-transform:uppercase;color:var(--accent-ink);font-weight:600;background:var(--card-inner)}
 
-  .wrap{max-width:1120px;margin:0 auto;padding:18px 18px 48px}
-  .steps{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:16px}
-  .step-btn{flex-direction:column;padding:9px 8px;text-align:center;background:var(--card)}
+  .wrap{max-width:1180px;margin:0 auto;padding:20px 18px 54px}
+  .steps{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:18px}
+  .step-btn{flex-direction:column;padding:10px 8px;text-align:center;background:var(--card)}
   .step-btn[aria-current="step"]{border-color:var(--accent);background:var(--accent-btn)}
-  .step-btn small{color:var(--muted);font-size:10px}
+  .step-btn small{color:var(--muted);font-size:11px}
 
-  .panel{background:var(--card);border:1.5px solid var(--line);border-radius:10px;padding:18px 20px}
-  .panel h2{margin:0 0 6px;font-size:23px;font-weight:600}
-  .muted{color:var(--muted);font-size:12.5px;line-height:1.5}
+  .panel{background:var(--card);border:1.5px solid var(--line);border-radius:8px;padding:22px 24px;box-shadow:inset 0 0 0 3px var(--bevel),0 8px 26px rgba(0,0,0,.32)}
+  .panel h2{margin:0 0 6px;font-size:26px;font-weight:600}
+  .muted{color:var(--muted);font-size:14.5px;line-height:1.6}
 
-  .lore-box{margin-top:14px;padding:14px 16px;border:1px solid var(--line);border-left:3px solid var(--accent);border-radius:6px;background:var(--card-inner)}
-  .lore-quote{font-family:"Lora",Georgia,serif;font-style:italic;color:var(--accent-ink);margin:0 0 8px;font-size:14.5px;line-height:1.5}
+  .lore-box{margin-top:16px;padding:16px 18px;border:1.5px solid var(--line);border-left:4px solid var(--accent);border-radius:6px;background:var(--card-inner);font-size:15px;line-height:1.65}
+  .lore-quote{font-family:"Cormorant Garamond",Georgia,serif;font-style:italic;color:var(--accent-ink);margin:0 0 8px;font-size:18px;line-height:1.45}
 
-  .choice-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:12px;margin-top:14px}
-  .choice-card{padding:14px;border:1px solid var(--line);border-radius:8px;background:var(--card-inner);cursor:pointer;text-align:left;display:flex;flex-direction:column;gap:6px;transition:border-color .12s,background .12s}
+  .choice-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(310px,1fr));gap:12px;margin-top:14px}
+  .choice-card{padding:15px 16px;border:1.5px solid var(--line);border-radius:8px;background:var(--card-inner);cursor:pointer;text-align:left;display:flex;gap:14px;align-items:flex-start;transition:border-color .12s,background .12s}
   .choice-card:hover{border-color:var(--accent)}
   .choice-card[aria-pressed="true"]{border:2px solid var(--accent);background:color-mix(in srgb,var(--accent) 13%,var(--card-inner))}
-  .choice-card strong{font-family:"Lora",serif;font-size:17px;color:var(--ink)}
+  .choice-emblem{width:52px;height:52px;flex:0 0 52px;border-radius:7px;border:1.5px solid var(--line);background:var(--card);display:grid;place-items:center;color:var(--accent-ink)}
+  .choice-body{display:flex;flex-direction:column;gap:5px;min-width:0;flex:1}
+  .choice-card strong{font-family:"Lora",serif;font-size:18px;color:var(--ink)}
   .tags{display:flex;gap:6px;flex-wrap:wrap;margin-top:4px}
-  .tag{padding:2px 8px;border:1px solid var(--line);border-radius:999px;font-size:10px;letter-spacing:.7px;text-transform:uppercase;color:var(--accent-ink)}
+  .tag{padding:3px 9px;border:1px solid var(--line);border-radius:999px;font-size:10.5px;letter-spacing:.7px;text-transform:uppercase;color:var(--accent-ink);background:var(--card)}
 
-  .form-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px;margin-top:12px}
-  .form-grid label{display:block;font-size:12px;color:var(--muted)}
-  .form-grid input,.form-grid select,.form-grid textarea{margin-top:4px}
+  .form-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:13px;margin-top:14px}
+  .form-grid label{display:block;font-size:13px;color:var(--muted)}
+  .form-grid input,.form-grid select,.form-grid textarea{margin-top:5px}
 
-  .ab-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:10px;margin-top:12px}
-  .ab-box{padding:12px;border:1px solid var(--line);border-radius:8px;background:var(--card-inner);text-align:center}
-  .ab-total{font-size:24px;font-weight:700;color:var(--accent-ink);margin:6px 0 2px}
+  /* D&D BEYOND STYLE ABILITY CALCULATION CARDS */
+  .ab-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(265px,1fr));gap:12px;margin-top:14px}
+  .ab-calc-card{border:1.5px solid var(--line);border-radius:8px;overflow:hidden;background:var(--card-inner)}
+  .ab-calc-head{padding:10px 12px;background:var(--surface);border-bottom:1.5px solid var(--line);display:flex;justify-content:space-between;align-items:center;font-weight:700;letter-spacing:1px;text-transform:uppercase;font-size:13px;color:var(--accent-ink)}
+  .ab-calc-row{display:flex;justify-content:space-between;align-items:center;padding:8px 12px;border-bottom:1px solid color-mix(in srgb,var(--accent) 20%,transparent);font-size:13.5px}
+  .ab-calc-row.highlight{background:color-mix(in srgb,var(--accent) 14%,var(--card-inner));font-weight:700}
 
-  .portrait-drop{display:flex;gap:16px;align-items:center;flex-wrap:wrap;padding:14px;border:1.5px dashed var(--line);border-radius:9px;background:var(--card-inner);margin-top:12px}
-  .portrait-preview{width:88px;height:88px;border-radius:12px;border:2px solid var(--accent);overflow:hidden;display:grid;place-items:center;background:var(--card);color:var(--accent-ink);font:600 28px "Lora",serif;flex:0 0 88px}
+  .portrait-drop{display:flex;gap:16px;align-items:center;flex-wrap:wrap;padding:15px;border:1.5px dashed var(--line);border-radius:9px;background:var(--card-inner);margin-top:14px}
+  .portrait-preview{width:92px;height:92px;border-radius:12px;border:2px solid var(--accent);overflow:hidden;display:grid;place-items:center;background:var(--card);color:var(--accent-ink);font:600 30px "Lora",serif;flex:0 0 92px}
   .portrait-preview img{width:100%;height:100%;object-fit:cover;display:block}
   .portrait-preview[data-frame="silver-ring"]{border-radius:50%}
   .portrait-preview[data-frame="dwarven-knot"]{border-radius:4px;border-width:3px}
   .portrait-preview[data-frame="elven-leaf"]{border-radius:22px 4px 22px 4px}
 
-  .check-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:8px;margin-top:10px}
-  .check-pill{display:flex;align-items:center;gap:8px;padding:7px 10px;border:1px solid var(--line);border-radius:6px;background:var(--card-inner);font-size:12.5px}
-  .check-pill input{width:16px;height:16px;accent-color:var(--accent);margin:0}
-  .check-pill.locked{border-color:var(--good);opacity:.9}
+  .check-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px;margin-top:10px}
+  .check-pill{display:flex;align-items:center;gap:9px;padding:9px 11px;border:1.5px solid var(--line);border-radius:6px;background:var(--card-inner);font-size:13.5px;cursor:pointer}
+  .check-pill input{width:17px;height:17px;accent-color:var(--accent);margin:0}
+  .check-pill.locked{border-color:var(--good);opacity:.92}
 
-  .review-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:12px;margin-top:14px}
-  .review-card{padding:13px;border:1px solid var(--line);border-radius:8px;background:var(--card-inner);font-size:13px;line-height:1.55}
-  .review-card h3{margin:0 0 6px;font-size:15px;color:var(--accent-ink)}
+  .review-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:13px;margin-top:14px}
+  .review-card{padding:15px;border:1.5px solid var(--line);border-radius:8px;background:var(--card-inner);font-size:14px;line-height:1.6}
+  .review-card h3{margin:0 0 8px;font-size:17px;color:var(--accent-ink)}
 
-  .nav-footer{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:18px;padding-top:14px;border-top:1px solid var(--line)}
-  .status{margin-top:12px;padding:9px 12px;border-left:2px solid var(--danger);background:rgba(196,102,78,.14);color:#f3c4b6;font-size:12.5px}
+  .nav-footer{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:20px;padding-top:16px;border-top:1.5px solid var(--line)}
+  .status{margin-top:12px;padding:10px 13px;border-left:3px solid var(--danger);background:rgba(196,102,78,.14);color:#f3c4b6;font-size:13.5px}
   [hidden]{display:none !important}
   @media (max-width:720px){.steps{grid-template-columns:repeat(2,1fr)}}
 </style>
@@ -115,12 +114,12 @@
   <div class="brand">
     <div class="seal">SP</div>
     <div>
-      <strong class="serif" style="font-size:16px">Character Creation · LOTR 5E</strong>
-      <span class="badge">Free League Ruleset</span>
+      <strong class="serif" style="font-size:17px">Character Creation · LOTR 5E</strong>
+      <span class="badge" id="draftBadge">Draft Autosave Ready</span>
     </div>
   </div>
-  <div style="display:flex;gap:8px">
-    <a class="nav-btn" href="hub.html">← My Characters</a>
+  <div style="display:flex;gap:8px;align-items:center">
+    <a class="nav-btn" id="backToHubBtn" href="hub.html">← Save Draft &amp; My Characters</a>
     <a class="nav-btn" href="table.html">World Atlas</a>
   </div>
 </header>
