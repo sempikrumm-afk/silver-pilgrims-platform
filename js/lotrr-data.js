@@ -14,6 +14,16 @@
     ["travel","wis","Travel"]
   ];
 
+  const INSTRUMENTS = ["Clarinet","Drum","Fiddle","Flute","Harp","Horn","Trumpet","Viol"];
+  const GAMING_SETS = ["Chess","Bowls","Darts","Quoits"];
+  const ALL_TOOLS = [
+    "Brewer’s supplies","Calligrapher’s supplies","Carpenter’s tools","Cartographer’s tools",
+    "Cobbler’s tools","Cook’s utensils","Glassblower’s tools","Herbalism kit","Jeweller’s tools",
+    "Land vehicles","Leatherworker’s tools","Mason’s tools","Musical instrument of choice",
+    "Navigator’s tools","Painter’s supplies","Pipes","Potter’s tools","Smith’s tools",
+    "Thieves’ tools","Water vehicles","Weaver’s tools","Woodcarver’s tools","Gaming set of choice"
+  ];
+
   const WEAPONS = {
     "Axe":{name:"Axe",category:"Weapon",qty:1,load:3,damage:"1d6",ability:"str",range:"5 ft.",properties:"Simple, Versatile (1d8)"},
     "Dagger":{name:"Dagger",category:"Weapon",qty:1,load:1,damage:"1d4",ability:"dex",range:"20/60",properties:"Simple, Finesse, Light, Thrown"},
@@ -80,12 +90,12 @@
       ],
       subcultures:[],
       backgrounds:[
-        {name:"Dragon Stories",skills:["explore","oldLore"],tools:["Musical instrument of choice"],features:"Eager, Proud"},
-        {name:"By Hammer and Anvil",skills:["insight","intimidation"],tools:["Smith’s tools"],features:"Proud, Wilful"},
-        {name:"Healing Hands",skills:["medicine","travel"],tools:["Herbalism kit","Water vehicles"],features:"Bold, Generous"},
-        {name:"Gifted Senses",skills:["investigation","perception"],tools:["Brewer’s supplies","Cook’s utensils"],features:"Generous, Wilful"},
-        {name:"A Patient Hunter",skills:["hunting","nature"],tools:["Leatherworker’s tools","Woodcarver’s tools"],features:"Bold, Fierce"},
-        {name:"Wordweaver",skills:["deception","riddle"],tools:["Gaming set of choice"],features:"Eager, Fair-spoken"}
+        {name:"Dragon Stories",skills:["explore","oldLore"],tools:["Musical instrument of choice"],features:"Eager, Proud",lore:"Your family told many tales of Smaug the Dragon, from its arrival long ago to its death at the hand of your lord, King Bard. After his victory your family reclaimed their ancestral home in Dale. But now, the only dragons in Dale grace the painted signs of inns, and so you have left your home in search of adventure."},
+        {name:"By Hammer and Anvil",skills:["insight","intimidation"],tools:["Smith’s tools"],features:"Proud, Wilful",lore:"Your parents paid richly for a Dwarf-smith to take you as an apprentice in his forge, and you worked hard under his severe discipline to prove that your craft could reach his people’s high standards. In the long hours at the anvil, you learnt that only by putting your heart into your work can you succeed in creating a masterpiece."},
+        {name:"Healing Hands",skills:["medicine","travel"],tools:["Herbalism kit","Water vehicles"],features:"Bold, Generous",lore:"You have long served on a trading boat from Esgaroth, first leaving the Long Lake when you were very young. Once, staying for months in a distant town in Dorwinion, you fell victim to a foreign sickness and were succoured by a lady speaking a strange tongue who saved your life and taught you to save others."},
+        {name:"Gifted Senses",skills:["investigation","perception"],tools:["Brewer’s supplies","Cook’s utensils"],features:"Generous, Wilful",lore:"You are the first to notice when things are out of place, or just don’t smell or sound right. Others have learned to pay attention to your intuition, and invite you to help them since you may see something they missed. Little did you realise how far from home this would carry you."},
+        {name:"A Patient Hunter",skills:["hunting","nature"],tools:["Leatherworker’s tools","Woodcarver’s tools"],features:"Bold, Fierce",lore:"Faithful to your ancestors’ heritage, your family never embraced the ways of the merchants of Esgaroth, and your father spent long days hunting. Though hunting bore little fruit during the Desolation of Smaug, the land is blooming again with every new spring."},
+        {name:"Wordweaver",skills:["deception","riddle"],tools:["Gaming set of choice"],features:"Eager, Fair-spoken",lore:"King Bard earned his throne by a feat deemed unthinkable by most, yet it is the deed of the witty halfling who crossed words with Smaug the Golden in his lair that fired your imagination. You look forward to your chance to win renown with your cunning."}
       ]
     },
     {
@@ -102,18 +112,18 @@
         {title:"Make Light of Burdens",desc:"Armour doesn’t impose disadvantage on fatigue saves; carrying capacity is doubled."}
       ],
       subcultures:[
-        {id:"erebor",name:"Dwarf of Erebor",asi:{cha:1},desc:"+1 CHA, Wrights of the Mountain (double artisan/Old Lore on craftwork), Dalish.",skills:[],languages:"Dalish"},
-        {id:"blue-mountains",name:"Dwarf of the Blue Mountains",asi:{int:1},desc:"+1 INT, proficiency in Old Lore and a musical instrument.",skills:["oldLore"]},
-        {id:"iron-hills",name:"Dwarf of the Iron Hills",asi:{str:1},desc:"+1 STR, proficiency with all armour and shields.",skills:[],armorProfs:"All armour, shields"},
-        {id:"wandering",name:"Wandering Dwarf",asi:{wis:1},desc:"+1 WIS, proficiency in Travel.",skills:["travel"]}
+        {id:"erebor",name:"Dwarf of Erebor",asi:{cha:1},quote:"“…with the death of Smaug, the kingdom lives again and riches flow down the river, as in the songs of old.”",lore:"For many long years, the Dwarves were denied the Lonely Mountain, as the Dragon made it its lair. But with the death of Smaug, the kingdom lives again. You gain Wrights of the Mountain (extra artisan tool + double prof on craftwork/Old Lore) and Dalish.",desc:"+1 CHA, Wrights of the Mountain, Dalish.",skills:[],toolChoice:["Jeweller’s tools","Mason’s tools","Smith’s tools"],languages:"Dalish"},
+        {id:"blue-mountains",name:"Dwarf of the Blue Mountains",asi:{int:1},quote:"“…more likely to be scholars or musicians than miners.”",lore:"The folk who now inhabit the ancient Blue Mountains west of the Shire are more likely to be scholars or musicians than miners, keeping songs of old halls alive. You gain proficiency in Old Lore and with a musical instrument of your choice.",desc:"+1 INT, Old Lore, and a musical instrument.",skills:["oldLore"],toolFixed:"Musical instrument of choice"},
+        {id:"iron-hills",name:"Dwarf of the Iron Hills",asi:{str:1},quote:"“…stout warriors armed with mattocks and iron-shod mail from the eastern mines.”",lore:"Your family has worked in the mines beneath the Iron Hills for generations, earning a living by chasing veins of the ore for which those mountains are named. You gain proficiency with all armour and shields.",desc:"+1 STR, proficiency with all armour and shields.",skills:[],armorProfs:"All armour, shields"},
+        {id:"wandering",name:"Wandering Dwarf",asi:{wis:1},quote:"“…seeking to restore their place in the world and glory to their lost kingdom.”",lore:"Those Dwarves who didn’t go east to Erebor and the Iron Hills or west to the Blue Mountains carve out a living as wandering craftsmen and traders. With no forge of their own, they take work where they can find it, always looking north toward lost halls.",desc:"+1 WIS, proficiency in Travel.",skills:["travel"]}
       ],
       backgrounds:[
-        {name:"Bitter Exile",skills:["explore","oldLore"],tools:["Musical instrument of choice"],features:"Fierce, Proud"},
-        {name:"Eloquent Orator",skills:["persuasion","riddle"],tools:["Calligrapher’s supplies"],features:"Cunning, Lordly"},
-        {name:"Far Trader",skills:["deception","travel"],tools:["Land vehicles"],features:"Cunning, Proud"},
-        {name:"The Grief of Azanulbizar",skills:["hunting","intimidation"],tools:["Smith’s tools"],features:"Fierce, Stern"},
-        {name:"A Life of Toil",skills:["athletics","perception"],tools:["Mason’s tools"],features:"Secretive, Wilful"},
-        {name:"A Penetrating Gaze",skills:["insight","investigation"],tools:["Pipes"],features:"Wary, Wilful"}
+        {name:"Bitter Exile",skills:["explore","oldLore"],tools:["Musical instrument of choice"],features:"Fierce, Proud",lore:"Your ancestors fled their home in the far North, and you grew up hearing stories of lost Dwarf-halls fallen to Orc-kind or burnt to cinders by Dragons. It is your ambition to return to those mountains and set things right."},
+        {name:"Eloquent Orator",skills:["persuasion","riddle"],tools:["Calligrapher’s supplies"],features:"Cunning, Lordly",lore:"The hardships endured by your folk during two ages of the world have inspired many songs. Yet the words that come easier to your lips are those recounting feats of great cunning, seeking the fall of your adversaries by ingenuity."},
+        {name:"Far Trader",skills:["deception","travel"],tools:["Land vehicles"],features:"Cunning, Proud",lore:"By the reckoning of the Dwarves, you were only a stripling when you left home to follow your kin along the trading roads. You have seen many places eager to trade for Dwarven handiwork, and your heart burns to see more."},
+        {name:"The Grief of Azanulbizar",skills:["hunting","intimidation"],tools:["Smith’s tools"],features:"Fierce, Stern",lore:"A great war was fought between the Dwarves and the Orcs of the Misty Mountains about 170 years ago. The elders of most Dwarves remember the horrors of that war, and you have vowed to mete out justice to all Orc-kind."},
+        {name:"A Life of Toil",skills:["athletics","perception"],tools:["Mason’s tools"],features:"Secretive, Wilful",lore:"Your ancestors crafted wondrous things out of shining stones and precious metals, while you laboured hard in mines for far less noble ore. You toil patiently, peering into the gloom with eyes hungry for the gleam of gems and gold."},
+        {name:"A Penetrating Gaze",skills:["insight","investigation"],tools:["Pipes"],features:"Wary, Wilful",lore:"Your elder sibling instructed you to judge others by their deeds, not their words. In time you learned to trust your instincts above all else; thieves and liars do not dare meet your eyes, as you seem able to lay bare their plots."}
       ]
     },
     {
@@ -133,12 +143,12 @@
       ],
       subcultures:[{id:"lindon",name:"Elves of Lindon",asi:{dex:1,int:1},desc:"+1 DEX, +1 INT, Elven-lore skill choice, Shipwrights & Singers tool.",skills:[]}],
       backgrounds:[
-        {name:"The Call of the Sea",skills:["nature","oldLore"],tools:["Musical instrument of choice"],features:"Patient, Subtle"},
-        {name:"Maker of Ships",skills:["acrobatics","athletics"],tools:["Carpenter’s tools"],features:"Eager, Lordly"},
-        {name:"A Merchant Family",skills:["persuasion","travel"],tools:["Water vehicles"],features:"Fair-spoken, Lordly"},
-        {name:"Sky-Watcher",skills:["explore","nature"],tools:["Navigator’s tools"],features:"Patient, Wary"},
-        {name:"Tower Guard",skills:["investigation","stealth"],tools:["Cartographer’s tools"],features:"Subtle, Wary"},
-        {name:"Visitor to the Mountains",skills:["insight","oldLore"],tools:["Jeweller’s tools","Smith’s tools"],features:"Fair-spoken, Inquisitive"}
+        {name:"The Call of the Sea",skills:["nature","oldLore"],tools:["Musical instrument of choice"],features:"Patient, Subtle",lore:"No Elf could live by the Sea and not be moved by it. The crashing of waves is a second heartbeat to you; yet you do not want to depart Middle-earth yet, for you feel some purpose remains to fulfil before you sail away."},
+        {name:"Maker of Ships",skills:["acrobatics","athletics"],tools:["Carpenter’s tools"],features:"Eager, Lordly",lore:"You studied your craft under the expert shipbuilders of Círdan; though the long firth of Lune stirs your heart, you feel the world is wide and it is time to go where no ship can take you."},
+        {name:"A Merchant Family",skills:["persuasion","travel"],tools:["Water vehicles"],features:"Fair-spoken, Lordly",lore:"Elven ships still sometimes sail to Dol Amroth and Pelargir to trade with Men of Gondor. With Corsairs growing bolder and ships sailing south less often, you have decided to travel elsewhere by land."},
+        {name:"Sky-Watcher",skills:["explore","nature"],tools:["Navigator’s tools"],features:"Patient, Wary",lore:"Aboard ship you studied the skies and can detect a storm brewing hundreds of miles away. Now at home in the Havens, you notice strange movements in the air coming from the south-east, where lies Mordor."},
+        {name:"Tower Guard",skills:["investigation","stealth"],tools:["Cartographer’s tools"],features:"Subtle, Wary",lore:"Your folk guards the Tower Hills lest the Enemy benefit from great secrets hidden there. By Mithrandir’s advice you keep a secret watch on the Shire’s border, and a quiet fondness for Hobbits has grown in your heart."},
+        {name:"Visitor to the Mountains",skills:["insight","oldLore"],tools:["Jeweller’s tools","Smith’s tools"],features:"Fair-spoken, Inquisitive",lore:"Drawn to the Blue Mountains and its folk, a few Dwarves taught you enough to appreciate their craft and love for fair objects. Now you wonder what else you might learn in distant lands."}
       ]
     },
     {
@@ -155,17 +165,17 @@
         {title:"Unobtrusive",desc:"Move through the space of any creature larger than you."}
       ],
       subcultures:[
-        {id:"fallohide",name:"Fallohide",asi:{cha:1},desc:"+1 CHA; bold and skilled in language and song (calligrapher’s, cartographer’s, or instrument).",toolChoice:["Calligrapher’s supplies","Cartographer’s tools","Musical instrument"]},
-        {id:"harfoot",name:"Harfoot",asi:{wis:1},desc:"+1 WIS; nimble hands and friendly with Dwarves (herbalism, mason’s, or weaver’s).",toolChoice:["Herbalism kit","Mason’s tools","Weaver’s tools"]},
-        {id:"stoor",name:"Stoor",asi:{con:1},desc:"+1 CON; heavier build, riverside dwellers (carpenter’s, water vehicles, or woodcarver’s).",toolChoice:["Carpenter’s tools","Water vehicles","Woodcarver’s tools"]}
+        {id:"fallohide",name:"Fallohide",asi:{cha:1},quote:"“…a northerly branch, taller and slimmer, more adventurous and bold than most.”",lore:"Originally a northerly branch, Fallohides were bold and adventurous, possessing more skill in language and song than any other craft. Many great Hobbit families—such as the Tooks and Brandybucks—carry Fallohide blood.",desc:"+1 CHA; calligrapher’s supplies, cartographer’s tools, or musical instrument.",toolChoice:["Calligrapher’s supplies","Cartographer’s tools","Musical instrument of choice"]},
+        {id:"harfoot",name:"Harfoot",asi:{wis:1},quote:"“…browner of skin, smaller and shorter, neat-handed and fond of cosy Hobbit-holes.”",lore:"Harfoots were the most numerous branch of Hobbits, friendly with Dwarves in ancient times, sharing their love of living underground and possessing neat and nimble hands.",desc:"+1 WIS; herbalism kit, mason’s tools, or weaver’s tools.",toolChoice:["Herbalism kit","Mason’s tools","Weaver’s tools"]},
+        {id:"stoor",name:"Stoor",asi:{con:1},quote:"“…broader and heavier in build, fond of boats, swimming, and wide riverbanks.”",lore:"Heavier in build than most Hobbits, Stoors favoured riversides like the Brandywine and were more familiar with Men than most Hobbits, even wearing boots in muddy weather.",desc:"+1 CON; carpenter’s tools, water vehicles, or woodcarver’s tools.",toolChoice:["Carpenter’s tools","Water vehicles","Woodcarver’s tools"]}
       ],
       backgrounds:[
-        {name:"Bucklander",skills:["hunting","perception"],tools:["Carpenter’s tools","Water vehicles"],features:"Rustic, Wary"},
-        {name:"On Patrol",skills:["investigation","travel"],tools:["Brewer’s supplies"],features:"Inquisitive, Wary"},
-        {name:"Restless Farmer",skills:["animalHandling","nature"],tools:["Cook’s utensils","Herbalism kit"],features:"Faithful, Rustic"},
-        {name:"Too Many Paths to Tread",skills:["athletics","explore"],tools:["Mason’s tools"],features:"Eager, Merry"},
-        {name:"Tookish Blood",skills:["deception","riddle"],tools:["Potter’s tools"],features:"Eager, Honourable"},
-        {name:"Witty Gentlehobbit",skills:["insight","persuasion"],tools:["Gaming set of choice"],features:"Fair-spoken, Merry"}
+        {name:"Bucklander",skills:["hunting","perception"],tools:["Carpenter’s tools","Water vehicles"],features:"Rustic, Wary",lore:"Your parents belong to the folk of Buckland, brought up on the ‘wrong side of the Brandywine River’. Members of your family have always displayed a certain queerness of character and an unusual fighting spirit."},
+        {name:"On Patrol",skills:["investigation","travel"],tools:["Brewer’s supplies"],features:"Inquisitive, Wary",lore:"Your aunt was a Shirriff, and often brought you along when she went ‘beating the bounds’ to watch the Shire’s borders for Outsiders—more often than not ending at The Ivy Bush over deep mugs of beer and tall tales."},
+        {name:"Restless Farmer",skills:["animalHandling","nature"],tools:["Cook’s utensils","Herbalism kit"],features:"Faithful, Rustic",lore:"Born into a farming family in the Southfarthing where the best pipe-weed grows, you learned early from farmhands and traders. Your closeness to the earth awakens a desire to sleep in the fields beneath a canopy of stars."},
+        {name:"Too Many Paths to Tread",skills:["athletics","explore"],tools:["Mason’s tools"],features:"Eager, Merry",lore:"You were supposed to take your father’s place in his Hardbottle workshop at age 33, but wanderlust took you away for months. Though neighbours were outraged when you gave it up, your father secretly dreamed of going to see Elves."},
+        {name:"Tookish Blood",skills:["deception","riddle"],tools:["Potter’s tools"],features:"Eager, Honourable",lore:"From an honourable family of Marish potters, something Tookish stirred in your blood the night you spotted Dwarves around a bright campfire. Since then you have shunned well-trodden paths hoping to meet wayfarers."},
+        {name:"Witty Gentlehobbit",skills:["insight","persuasion"],tools:["Gaming set of choice"],features:"Fair-spoken, Merry",lore:"You come from landed Westfarthing gentry in Michel Delving. Rumour says your great-grandfather saw a giant Tree-man on the North Moors—rumours you cheerfully dispel with your quick humour."}
       ]
     },
     {
@@ -182,12 +192,12 @@
       ],
       subcultures:[],
       backgrounds:[
-        {name:"Crossroads of the North",skills:["explore","persuasion"],tools:["Cobbler’s tools","Leatherworker’s tools","Weaver’s tools"],features:"Faithful, Generous"},
-        {name:"Forest-Dweller",skills:["nature","stealth"],tools:["Herbalism kit"],features:"Cunning, Rustic"},
-        {name:"Gate-Warden",skills:["intimidation","perception"],tools:["Carpenter’s tools","Woodcarver’s tools"],features:"Inquisitive, Patient"},
-        {name:"No Longer Free from Care and Fear",skills:["deception","investigation"],tools:["Gaming set","Musical instrument"],features:"Inquisitive, Rustic"},
-        {name:"Off with Dwarves",skills:["animalHandling","travel"],tools:["Land vehicles"],features:"Fair-spoken, Faithful"},
-        {name:"Up the Greenway",skills:["oldLore","riddle"],tools:["Mason’s tools","Potter’s tools","Smith’s tools"],features:"Fair-spoken, True-hearted"}
+        {name:"Crossroads of the North",skills:["explore","persuasion"],tools:["Cobbler’s tools","Leatherworker’s tools","Weaver’s tools"],features:"Faithful, Generous",lore:"Your family has run a tailoring business in Bree forever, serving Bree-landers and wanderers alike. Working in the shop awakened a deep desire to follow the Road and see where all those strangers come from."},
+        {name:"Forest-Dweller",skills:["nature","stealth"],tools:["Herbalism kit"],features:"Cunning, Rustic",lore:"Your kin dwell in the Chetwood east of Bree near the Midgewater Marshes. As a child you learned safe foraging near old whispering trees—and on quiet nights you could hear Elves singing in the wind."},
+        {name:"Gate-Warden",skills:["intimidation","perception"],tools:["Carpenter’s tools","Woodcarver’s tools"],features:"Inquisitive, Patient",lore:"Great care is taken in Bree-land to keep out anyone who would make trouble. Alongside woodworking you served as a gate-warden, spending many cold nights on watch under the stars."},
+        {name:"No Longer Free from Care and Fear",skills:["deception","investigation"],tools:["Gaming set of choice","Musical instrument of choice"],features:"Inquisitive, Rustic",lore:"Years ago you realised Bree-land is a small island surrounded by unseen foes. Having listened to the stories Rangers tell when they trust somebody, you know a Shadow is returning."},
+        {name:"Off with Dwarves",skills:["animalHandling","travel"],tools:["Land vehicles"],features:"Fair-spoken, Faithful",lore:"Dwarven travellers passing through Bree toward the Blue Mountains hired you to care for their ponies. Earning their grudging respect left you with a wanderlust that won’t let you sit idle."},
+        {name:"Up the Greenway",skills:["oldLore","riddle"],tools:["Mason’s tools","Potter’s tools","Smith’s tools"],features:"Fair-spoken, True-hearted",lore:"Your grandfather travelled up the Greenway from the South across the Gap of Rohan and Tharbad, leaving you tales of fierce southern kings and distant lands."}
       ]
     },
     {
@@ -204,12 +214,12 @@
       ],
       subcultures:[],
       backgrounds:[
-        {name:"Counsellor",skills:["insight","riddle"],tools:["Pipes"],features:"Secretive, Subtle"},
-        {name:"Far-Reaching Herald",skills:["athletics","travel"],tools:["Land vehicles"],features:"Bold, True-hearted"},
-        {name:"Hunter of Orcs",skills:["hunting","stealth"],tools:["Leatherworker’s tools","Woodcarver’s tools"],features:"Bold, Stern"},
-        {name:"Keeper of Lore",skills:["investigation","oldLore"],tools:["Calligrapher’s supplies"],features:"Honourable, True-hearted"},
-        {name:"Protector of the Land",skills:["nature","medicine"],tools:["Herbalism kit"],features:"Honourable, Subtle"},
-        {name:"Watcher on the Border",skills:["explore","perception"],tools:["Cartographer’s tools"],features:"Secretive, Stern"}
+        {name:"Counsellor",skills:["insight","riddle"],tools:["Pipes"],features:"Secretive, Subtle",lore:"Taught that the Enemy thrives upon secrecy and deception, you have learned to unravel twisted words and recognise honesty across Men, Elves, and Dwarves alike."},
+        {name:"Far-Reaching Herald",skills:["athletics","travel"],tools:["Land vehicles"],features:"Bold, True-hearted",lore:"You wandered the far corners of the Northern Realm before you were fourteen, becoming a trusted carrier of tidings among the scattered Rangers of Eriador."},
+        {name:"Hunter of Orcs",skills:["hunting","stealth"],tools:["Leatherworker’s tools","Woodcarver’s tools"],features:"Bold, Stern",lore:"Orcs raid the lone-lands from mountain lairs. You guard isolated farms and push them back to their holes, determined to break the endless cycle."},
+        {name:"Keeper of Lore",skills:["investigation","oldLore"],tools:["Calligrapher’s supplies"],features:"Honourable, True-hearted",lore:"You carry the obscure memory of lost Arnor to every hearth you visit, earning Elrond’s favour to study within the Last Homely House in Rivendell."},
+        {name:"Protector of the Land",skills:["nature","medicine"],tools:["Herbalism kit"],features:"Honourable, Subtle",lore:"Long ago your people were lords of great kingdoms; now only the land itself remains. Keep the wild lands safe, and they will shelter you in turn."},
+        {name:"Watcher on the Border",skills:["explore","perception"],tools:["Cartographer’s tools"],features:"Secretive, Stern",lore:"Drawn to maps and the edges of settled realms, you watch for servants of the Shadow—and see quiet courage in the simple folk along the borders."}
       ]
     }
   ];
@@ -219,6 +229,7 @@
       id:"captain",name:"Captain",hitDie:10,shadowPath:"Lure of Power",summary:"A valiant fighter and leader of others.",
       saves:["con","cha"],armorProfs:"All armour, shields",weaponProfs:"Simple weapons, martial weapons",
       skillCount:2,skillPool:["animalHandling","athletics","insight","intimidation","persuasion","travel"],
+      toolCount:0,toolPool:[],
       equipGroups:[
         {label:"Armour",options:[{label:"Ring-mail",items:["Ring-mail"]},{label:"Hide armour",items:["Hide armour"]}]},
         {label:"Weapons",options:[{label:"Long Sword + Shield",items:["Long Sword","Shield"]},{label:"Long Sword + Spear",items:["Long Sword","Spear"]}]},
@@ -230,6 +241,7 @@
       id:"champion",name:"Champion",hitDie:10,shadowPath:"Curse of Vengeance",summary:"A fierce warrior, skilled with weapons and armour.",
       saves:["str","con"],armorProfs:"All armour, shields",weaponProfs:"Simple weapons, martial weapons",
       skillCount:2,skillPool:["acrobatics","animalHandling","athletics","hunting","intimidation","perception"],
+      toolCount:0,toolPool:[],
       equipGroups:[
         {label:"Armour & Bow",options:[{label:"Ring-mail",items:["Ring-mail"]},{label:"Hide armour",items:["Hide armour"]},{label:"Leather shirt + Great Bow + 20 Arrows",items:["Leather shirt","Great Bow","Arrows (20)"]}]},
         {label:"Melee Weapons",options:[{label:"Battle Axe + Shield",items:["Battle Axe","Shield"]},{label:"Long Sword + Dagger",items:["Long Sword","Dagger"]}]},
@@ -244,6 +256,7 @@
       id:"messenger",name:"Messenger",hitDie:8,shadowPath:"Wandering-madness",summary:"Experienced traveller and advisor carrying tidings afar.",
       saves:["dex","cha"],armorProfs:"Light armour",weaponProfs:"Simple weapons, short swords, swords",
       skillCount:4,skillPool:["animalHandling","explore","hunting","insight","intimidation","oldLore","perception","performance","persuasion","riddle","stealth","travel"],
+      toolCount:1,toolPool:ALL_TOOLS,
       equipGroups:[
         {label:"Primary Weapon",options:[{label:"Short Sword",items:["Short Sword"]},{label:"Sword",items:["Sword"]}]},
         {label:"Armour or Bow",options:[{label:"Leather shirt",items:["Leather shirt"]},{label:"Bow + 20 Arrows",items:["Bow","Arrows (20)"]}]},
@@ -259,9 +272,10 @@
       id:"scholar",name:"Scholar",hitDie:8,shadowPath:"Lure of Secrets",summary:"Master of ancient lore, crafts, and healing arts.",
       saves:["int","wis"],armorProfs:"Light armour",weaponProfs:"Simple weapons",
       skillCount:3,skillPool:["animalHandling","insight","investigation","medicine","nature","oldLore","performance","riddle","travel"],
+      toolCount:2,toolPool:["Calligrapher’s supplies","Cartographer’s tools","Herbalism kit","Musical instrument of choice","Navigator’s tools","Pipes"],
       equipGroups:[
         {label:"Armour or Bow",options:[{label:"Leather shirt",items:["Leather shirt"]},{label:"Bow + 20 Arrows",items:["Bow","Arrows (20)"]}]},
-        {label:"Simple Weapon",options:[{label:"Staff",items:["Staff"]},{label:"Dagger",items:["Dagger"]}]}
+        {label:"Simple Weapon",options:[{label:"Staff + Healer’s kit",items:["Staff","Healer’s kit"]},{label:"Dagger + Healer’s kit",items:["Dagger","Healer’s kit"]}]}
       ],
       lvl1Features:[
         {title:"Crafts (1 Slot)",desc:"Learn 1 Craft; regain expended Craft slots on short or long rest."},
@@ -273,6 +287,7 @@
       id:"treasure-hunter",name:"Treasure Hunter",hitDie:8,shadowPath:"Dragon-sickness",summary:"Cunning adventurer seeking what was lost.",
       saves:["dex","int"],armorProfs:"Light armour",weaponProfs:"Simple weapons, short swords, swords",
       skillCount:4,skillPool:["acrobatics","athletics","deception","insight","investigation","oldLore","perception","persuasion","riddle","sleightOfHand","stealth","travel"],
+      toolCount:1,toolPool:["Cartographer’s tools","Gaming set of choice","Thieves’ tools"],
       equipGroups:[
         {label:"Primary Weapon",options:[{label:"Short Sword",items:["Short Sword"]},{label:"Sword",items:["Sword"]}]},
         {label:"Secondary",options:[{label:"Bow + 20 Arrows",items:["Bow","Arrows (20)"]},{label:"Dagger",items:["Dagger"]}]},
@@ -287,6 +302,7 @@
       id:"warden",name:"Warden",hitDie:10,shadowPath:"Path of Despair",summary:"Protector of the wild blending martial prowess and lore of the land.",
       saves:["str","wis"],armorProfs:"Light armour, medium armour, shields",weaponProfs:"Simple weapons, martial weapons",
       skillCount:3,skillPool:["animalHandling","athletics","explore","hunting","insight","investigation","nature","perception","travel"],
+      toolCount:0,toolPool:[],
       equipGroups:[
         {label:"Armour",options:[{label:"Hide armour",items:["Hide armour"]},{label:"Leather shirt",items:["Leather shirt"]}]},
         {label:"Primary Weapons",options:[{label:"Long Sword + Shield",items:["Long Sword","Shield"]},{label:"Great Spear + Dagger",items:["Great Spear","Dagger"]}]},
@@ -338,5 +354,5 @@
     {id:"wood-craft",name:"Wood-Craft",desc:"Use Nature for Explore/Hunting; spend 1 hr + slot for +5 Stealth, +5 Passive Perception, or foraging."}
   ];
 
-  window.LOTRR_DATA = {SKILLS,WEAPONS,ARMOURS,STARTING_PACKS,CULTURES,CALLINGS,COMMON_VIRTUES,CULTURAL_VIRTUES,CRAFTS};
+  window.LOTRR_DATA = {SKILLS,INSTRUMENTS,GAMING_SETS,ALL_TOOLS,WEAPONS,ARMOURS,STARTING_PACKS,CULTURES,CALLINGS,COMMON_VIRTUES,CULTURAL_VIRTUES,CRAFTS};
 })();
