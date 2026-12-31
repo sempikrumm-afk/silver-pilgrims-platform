@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Campaign Hub — Adventures of the Silver Pilgrims</title>
+<style>
+  :root{
+    color-scheme:dark;
+    --bg:#111713;--panel:#19211b;--card:#1f2821;--ink:#eee4cf;--muted:#b7ac94;
+    --gold:#c7a76a;--line:rgba(199,167,106,.38);--danger:#b65d43;--good:#739a78;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;min-height:100vh;background:radial-gradient(circle at top,#222d24 0%,var(--bg) 65%);color:var(--ink);font-family:Georgia,serif}
+  header{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;padding:16px 24px;background:#1a221c;border-bottom:1px solid var(--line)}
+  .brand-row{display:flex;align-items:center;gap:12px}
+  .seal{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;border:1.5px solid var(--gold);background:#253328;color:var(--gold);font-size:15px}
+  h1{margin:0;font:normal clamp(18px,2.5vw,25px) Georgia,serif}
+  .sub{font-size:11px;color:var(--gold);letter-spacing:1.8px;text-transform:uppercase;margin-bottom:3px}
+  .header-right{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .pill{padding:6px 11px;border:1px solid var(--line);border-radius:999px;font-size:11px;color:var(--muted);background:rgba(0,0,0,.22)}
+  .pill strong{color:var(--ink)}
+  button,a.btn{cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:9px 13px;border-radius:4px;border:1px solid var(--line);background:#2b362d;color:var(--ink);font:13px Georgia,serif;text-decoration:none}
+  button:hover,a.btn:hover{background:#3c4a3e}
+  button.primary,a.btn.primary{background:#52462e;border-color:var(--gold);color:#fff2d4}
+  button.danger{border-color:rgba(182,93,67,.6);color:#f0b8a8}
+  main{max-width:1080px;margin:0 auto;padding:24px 18px 48px}
+  .hero-box{padding:22px;border:1px solid var(--line);border-radius:8px;background:linear-gradient(135deg,rgba(33,44,35,.95),rgba(21,28,23,.95));margin-bottom:20px}
+  .hero-box h2{margin:6px 0 8px;font:normal clamp(24px,3.2vw,34px) Georgia,serif}
+  .hero-box p{margin:0;color:var(--muted);line-height:1.55;max-width:68ch}
+  .auth-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:18px;margin-top:18px}
+  .card{padding:18px;border:1px solid var(--line);border-radius:8px;background:var(--card)}
+  .card h3{margin:0 0 8px;font:normal 20px Georgia,serif;color:#f3e7ce}
+  label{display:block;font-size:12px;color:var(--muted);margin:10px 0 4px}
+  input,select{width:100%;padding:9px 10px;background:#121814;border:1px solid var(--line);border-radius:4px;color:var(--ink);font:14px Georgia,serif}
+  .row-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+  .status{margin-top:12px;padding:9px 11px;border-left:2px solid var(--gold);background:rgba(199,167,106,.1);font-size:12px;line-height:1.45;color:#e4d6b7}
+  .status.warn{border-left-color:var(--danger);background:rgba(182,93,67,.14);color:#f3c4b6}
+  .roster-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:14px;margin-top:14px}
+  .char-card{padding:16px;border:1px solid var(--line);border-radius:8px;background:var(--card);display:flex;flex-direction:column;gap:10px}
+  .char-card.active-company{border-color:var(--gold);box-shadow:0 0 0 1px rgba(199,167,106,.28)}
+  .char-top{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+  .char-avatar{width:46px;height:46px;border-radius:50%;display:grid;place-items:center;border:1px solid var(--gold);background:#2b3a2e;color:#f2e5c9;font-size:20px;flex:0 0 46px}
+  .badge{padding:3px 8px;border:1px solid var(--gold);border-radius:999px;font-size:10px;letter-spacing:1px;text-transform:uppercase;color:var(--gold)}
+  .muted{color:var(--muted);font-size:12px;line-height:1.45}
+  .empty-slot{border-style:dashed;align-items:center;justify-content:center;text-align:center;min-height:165px}
+  [hidden]{display:none !important}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand-row">
+    <div class="seal">SP</div>
+    <div>
+      <div class="sub">Fourth Age 20 · Campaign Gateway</div>
+      <h1>Adventures of the Silver Pilgrims</h1>
+    </div>
+  </div>
+  <div class="header-right">
+    <span class="pill" id="modeBadge">Checking connection…</span>
+    <span class="pill" id="userBadge" hidden>Signed in as <strong id="userNameText"></strong> (<span id="userRoleText"></span>)</span>
+    <button id="signOutButton" type="button" hidden>Sign Out</button>
+  </div>
+</header>
+
+<main>
+  <!-- SIGNED-OUT VIEW -->
+  <section id="authSection">
+    <div class="hero-box">
+      <div class="sub">Player &amp; Lorekeeper Access</div>
+      <h2>Welcome, Traveller</h2>
+      <p>Sign in to manage your Player-heroes, customize your sheet theme, join the Active Company, or enter the Lorekeeper’s Console to run the Atlas, Journeys, and Encounters.</p>
+      <div class="status" id="cloudHint"></div>
+    </div>
+
+    <div class="auth-grid">
+      <div class="card">
+        <h3>Campaign Account (Supabase)</h3>
+        <p class="muted">Use your campaign email and password once Supabase is configured in <code>js/sp-config.js</code>.</p>
+        <label for="authEmail">Email</label>
+        <input id="authEmail" type="email" autocomplete="email" placeholder="traveller@example.com">
+        <label for="authPassword">Password</label>
+        <input id="authPassword" type="password" autocomplete="current-password" placeholder="At least 6 characters">
+        <label for="authDisplayName">Display Name (for new accounts)</label>
+        <input id="authDisplayName" type="text" maxlength="50" placeholder="e.g. Sam or Lorekeeper">
+        <div class="row-actions">
+          <button id="signInButton" class="primary" type="button">Sign In</button>
+          <button id="signUpButton" type="button">Create Player Account</button>
+        </div>
+        <div class="status" id="authStatus" hidden></div>
+      </div>
+
+      <div class="card">
+        <h3>Local Preview Mode</h3>
+        <p class="muted">Test both the Player Portal and the Lorekeeper side immediately in this browser before connecting Supabase.</p>
+        <label for="demoName">Preview Name</label>
+        <input id="demoName" type="text" maxlength="50" value="Miri's Player">
+        <div class="row-actions">
+          <button id="demoPlayerButton" class="primary" type="button">Enter as Player</button>
+          <button id="demoLorekeeperButton" type="button">Enter as Lorekeeper</button>
+        </div>
+        <p class="muted" style="margin-top:12px">Note: Local Preview Mode saves only in this browser and does not enforce account security. Real Lorekeeper privacy uses Supabase Row-Level Security.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- SIGNED-IN DASHBOARD -->
+  <section id="dashboardSection" hidden>
+    <div class="hero-box">
+      <div class="sub" id="dashKicker">Player Portal</div>
+      <h2 id="dashHeading">Your Fellowship Ledger</h2>
+      <p id="dashSummary"></p>
+      <div class="row-actions">
+        <a id="openLorekeeperLink" class="btn primary" href="index.html" hidden>Open Lorekeeper’s Console &amp; Atlas</a>
+        <a class="btn" href="table.html">Open Player Table Display</a>
+        <button id="newHeroButton" class="primary" type="button">+ Create Starter Hero</button>
+      </div>
+    </div>
+
+    <section id="lorekeeperRosterBox" class="card" hidden style="margin-bottom:18px">
+      <h3>Active Company Roster (Synced)</h3>
+      <p class="muted">Heroes marked <strong>Active Company</strong> by players appear here automatically so you can bring them into Journeys and Encounters.</p>
+      <div id="activeCompanyList" class="roster-grid"></div>
+    </section>
+
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+        <h3 style="margin:0">My Characters (<span id="charCount">0</span> / 6 Slots)</h3>
+        <span class="muted">Only heroes marked <strong>Active Company</strong> participate in tabletop play.</span>
+      </div>
+      <div id="myCharactersGrid" class="roster-grid"></div>
+    </div>
+  </section>
+</main>
+
+<script src="js/sp-config.js"></script>
+<script src="js/sp-backend.js"></script>
+<script>
+(function () {
+  "use strict";
+
+  function esc(v) {
+    return String(v == null ? "" : v).replace(/[&<>"']/g, function (c) {
+      return { "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c];
+    });
+  }
+
+  function showAuthStatus(msg, isWarn) {
+    const el = document.getElementById("authStatus");
+    el.textContent = msg;
+    el.classList.toggle("warn", Boolean(isWarn));
+    el.hidden = false;
+  }
+
+  function renderCharacterCard(char, isOwnerOrLm) {
+    const card = document.createElement("article");
+    card.className = "char-card" + (char.is_active_company ? " active-company" : "");
+    const initial = esc((char.name || "?").trim().charAt(0).toUpperCase());
+    const sheet = char.sheet || {};
+    card.innerHTML =
+      '<div class="char-top">' +
+        '<div style="display:flex;gap:10px;align-items:center">' +
+          '<div class="char-avatar">' + initial + '</div>' +
+          '<div><strong>' + esc(char.name) + '</strong><div class="muted">' +
+            esc(char.culture || "") + (char.subculture ? " · " + esc(char.subculture) : "") + '<br>' +
+            esc(char.calling || "") + " · Level " + Number(char.level || 1) +
+          '</div></div>' +
+        '</div>' +
+        (char.is_active_company ? '<span class="badge">Active Company</span>' : '') +
+      '</div>' +
+      '<div class="muted">HP ' + Number(sheet.currentHp ?? 9) + '/' + Number(sheet.maxHp ?? 9) +
+        ' · AC ' + Number(sheet.ac ?? 14) +
+        ' · Exhaustion ' + Number(sheet.exhaustion ?? 0) + '/6' +
+        ' · Shadow ' + Number(sheet.shadow ?? 0) +
+      '</div>' +
+      '<label style="margin:0">Sheet Theme' +
+        '<select data-theme-id="' + esc(char.id) + '"' + (isOwnerOrLm ? '' : ' disabled') + '>' +
+          '<option value="ranger-dark"' + (char.theme === "ranger-dark" ? " selected" : "") + '>Rangers of the North (Dark Forest &amp; Gold)</option>' +
+          '<option value="shire-parchment"' + (char.theme === "shire-parchment" ? " selected" : "") + '>Shire Parchment (D&amp;D Beyond Light)</option>' +
+          '<option value="rivendell-silver"' + (char.theme === "rivendell-silver" ? " selected" : "") + '>Rivendell Haven (Ivory &amp; Silver)</option>' +
+          '<option value="durin-forge"' + (char.theme === "durin-forge" ? " selected" : "") + '>Durin’s Forge (Slate &amp; Bronze)</option>' +
+        '</select>' +
+      '</label>' +
+      (isOwnerOrLm
+        ? '<div class="row-actions" style="margin-top:4px">' +
+            '<button type="button" data-toggle-active="' + esc(char.id) + '">' + (char.is_active_company ? "Remove from Company" : "Join Active Company") + '</button>' +
+            '<button type="button" class="danger" data-delete-char="' + esc(char.id) + '">Remove</button>' +
+          '</div>'
+        : '');
+    return card;
+  }
+
+  async function refresh() {
+    const cloud = SPStore.isCloudConfigured();
+    document.getElementById("modeBadge").textContent = cloud ? "Cloud Connected (Supabase)" : "Local Preview Mode";
+    document.getElementById("cloudHint").textContent = cloud
+      ? "Supabase is configured. Player and Lorekeeper permissions are enforced by your database."
+      : "Supabase keys are not yet in js/sp-config.js. You can test both sides right now with Local Preview Mode.";
+
+    const session = await SPStore.getSession();
+    document.getElementById("authSection").hidden = Boolean(session);
+    document.getElementById("dashboardSection").hidden = !session;
+    document.getElementById("userBadge").hidden = !session;
+    document.getElementById("signOutButton").hidden = !session;
+    if (!session) return;
+
+    const isLm = session.role === "lorekeeper";
+    document.getElementById("userNameText").textContent = session.displayName;
+    document.getElementById("userRoleText").textContent = isLm ? "Lorekeeper" : "Player";
+    document.getElementById("dashKicker").textContent = isLm ? "Lorekeeper Portal" : "Player Portal";
+    document.getElementById("dashHeading").textContent = isLm ? "Campaign Command — " + session.displayName : "Welcome, " + session.displayName;
+    document.getElementById("dashSummary").textContent = isLm
+      ? "You are signed in as Lorekeeper. Open the Lorekeeper’s Console to run the Atlas, Journeys, and hidden lore, or inspect the Active Company below."
+      : "Manage up to 6 heroes, pick your sheet theme, and mark one hero as Active Company to join your fellowship at the table.";
+    document.getElementById("openLorekeeperLink").hidden = !isLm;
+    document.getElementById("lorekeeperRosterBox").hidden = !isLm;
+
+    const allChars = await SPStore.listCharacters();
+    const myChars = allChars.filter(function (c) { return c.owner_id === session.userId; });
+    document.getElementById("charCount").textContent = String(myChars.length);
+    document.getElementById("newHeroButton").disabled = myChars.length >= 6;
+
+    const myGrid = document.getElementById("myCharactersGrid");
+    myGrid.replaceChildren();
+    myChars.forEach(function (c) { myGrid.appendChild(renderCharacterCard(c, true)); });
+    if (myChars.length < 6) {
+      const slot = document.createElement("div");
+      slot.className = "char-card empty-slot";
+      slot.innerHTML = '<div class="muted">Empty Slot ' + (myChars.length + 1) + ' of 6</div><button type="button" id="slotCreateBtn">+ Create Starter Hero</button>';
+      myGrid.appendChild(slot);
+      slot.querySelector("#slotCreateBtn").addEventListener("click", createHero);
+    }
+
+    if (isLm) {
+      const activeBox = document.getElementById("activeCompanyList");
+      activeBox.replaceChildren();
+      const active = allChars.filter(function (c) { return c.is_active_company; });
+      if (!active.length) {
+        activeBox.innerHTML = '<p class="muted">No heroes are marked Active Company yet.</p>';
+      } else {
+        active.forEach(function (c) { activeBox.appendChild(renderCharacterCard(c, true)); });
+      }
+    }
+  }
+
+  async function createHero() {
+    const name = window.prompt("Hero name:", "Miri Goodberry");
+    if (!name || !name.trim()) return;
+    const starter = SPStore.createStarterCharacter({ name: name.trim().slice(0, 60), is_active_company: true });
+    await SPStore.saveCharacter(starter);
+    await refresh();
+  }
+
+  document.getElementById("newHeroButton").addEventListener("click", createHero);
+  document.getElementById("signInButton").addEventListener("click", async function () {
+    try {
+      await SPStore.signIn(document.getElementById("authEmail").value.trim(), document.getElementById("authPassword").value);
+      await refresh();
+    } catch (err) { showAuthStatus(err.message, true); }
+  });
+  document.getElementById("signUpButton").addEventListener("click", async function () {
+    try {
+      await SPStore.signUp(
+        document.getElementById("authEmail").value.trim(),
+        document.getElementById("authPassword").value,
+        document.getElementById("authDisplayName").value.trim()
+      );
+      showAuthStatus("Account created! If email confirmation is enabled in Supabase, check your inbox, then sign in.", false);
+    } catch (err) { showAuthStatus(err.message, true); }
+  });
+  document.getElementById("demoPlayerButton").addEventListener("click", async function () {
+    await SPStore.demoSignIn("player", document.getElementById("demoName").value.trim() || "Traveller");
+    await refresh();
+  });
+  document.getElementById("demoLorekeeperButton").addEventListener("click", async function () {
+    await SPStore.demoSignIn("lorekeeper", document.getElementById("demoName").value.trim() || "Lorekeeper");
+    await refresh();
+  });
+  document.getElementById("signOutButton").addEventListener("click", async function () {
+    await SPStore.signOut();
+    await refresh();
+  });
+
+  document.querySelector("main").addEventListener("click", async function (e) {
+    const toggleBtn = e.target.closest("[data-toggle-active]");
+    if (toggleBtn) {
+      const list = await SPStore.listCharacters();
+      const target = list.find(function (c) { return c.id === toggleBtn.dataset.toggleActive; });
+      if (target) {
+        target.is_active_company = !target.is_active_company;
+        await SPStore.saveCharacter(target);
+        await refresh();
+      }
+      return;
+    }
+    const delBtn = e.target.closest("[data-delete-char]");
+    if (delBtn) {
+      if (!window.confirm("Remove this character permanently?")) return;
+      await SPStore.deleteCharacter(delBtn.dataset.deleteChar);
+      await refresh();
+    }
+  });
+
+  document.querySelector("main").addEventListener("change", async function (e) {
+    if (e.target.matches("[data-theme-id]")) {
+      const list = await SPStore.listCharacters();
+      const target = list.find(function (c) { return c.id === e.target.dataset.themeId; });
+      if (target) {
+        target.theme = e.target.value;
+        await SPStore.saveCharacter(target);
+        await refresh();
+      }
+    }
+  });
+
+  SPStore.subscribe(function () { refresh().catch(console.warn); });
+  refresh().catch(function (err) { showAuthStatus(err.message, true); });
+})();
+</script>
+</body>
+</html>
