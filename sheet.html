@@ -6,29 +6,30 @@
 <title>Character Sheet — Adventures of the Silver Pilgrims</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Lora:ital,wght@0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,600;1,500&family=Inter:wght@400;500;600;700&family=Lora:ital,wght@0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
 <style>
   /* 12 TOLKIEN BACKGROUNDS */
-  :root, body[data-bg="mirkwood-night"]{color-scheme:dark;--bg:#0d130f;--bg-grad:radial-gradient(circle at top,#18231b 0%,#0b100c 72%);--surface:#141d17;--card:#19231c;--card-inner:#101712;--ink:#f0e6d2;--muted:#b2a78e;--btn:#222e25;--btn-hover:#314235;}
-  body[data-bg="fangorn-moss"]{color-scheme:dark;--bg:#121b14;--bg-grad:radial-gradient(circle at top,#1f2f22 0%,#101812 72%);--surface:#18241b;--card:#1f2e23;--card-inner:#141e17;--ink:#f0e7d4;--muted:#b4ab94;--btn:#283a2c;--btn-hover:#364e3b;}
+  :root, body[data-bg="mirkwood-night"]{color-scheme:dark;--bg:#0c120e;--bg-grad:radial-gradient(circle at 50% 0%,#1a261d 0%,#090e0b 75%);--surface:#131c16;--card:#18221b;--card-inner:#0f1611;--ink:#f1e7d3;--muted:#b2a78e;--btn:#202c23;--btn-hover:#2e3f32;--bevel:rgba(255,240,200,.06);}
+  body[data-bg="fangorn-moss"]{color-scheme:dark;--bg:#111a13;--bg-grad:radial-gradient(circle at 50% 0%,#1e2e21 0%,#0e1610 75%);--surface:#17231a;--card:#1e2d22;--card-inner:#131d16;--ink:#f0e7d4;--muted:#b4ab94;--btn:#27382b;--btn-hover:#344c39;--bevel:rgba(255,240,200,.06);}
   body[data-bg="shire-vellum"]{
-    color-scheme:light;--bg:#c9ba9a;--bg-grad:radial-gradient(circle at top,#dbd0b4 0%,#c4b491 74%);
-    --surface:#d2c4a4;--card:#dcd0b4;--card-inner:#e3d8be;--ink:#251f14;--muted:#5b503e;--btn:#cfc09e;--btn-hover:#c2b089;
-    --line:color-mix(in srgb,var(--accent) 58%,rgba(55,38,15,.45));
-    --accent-btn:color-mix(in srgb,var(--accent) 32%,#d2c09b);
-    --accent-ink:color-mix(in srgb,var(--accent) 42%,#24190a);
+    color-scheme:light;--bg:#c8b896;--bg-grad:radial-gradient(circle at 50% 0%,#ddd1b4 0%,#bfa97f 78%);
+    --surface:#d2c3a2;--card:#dcd0b2;--card-inner:#e5dac0;--ink:#241d12;--muted:#584c39;--btn:#cbb995;--btn-hover:#bda980;
+    --line:color-mix(in srgb,var(--accent) 58%,rgba(55,38,15,.48));
+    --accent-btn:color-mix(in srgb,var(--accent) 30%,#cfb98f);
+    --accent-ink:color-mix(in srgb,var(--accent) 40%,#221708);
+    --bevel:rgba(70,48,18,.12);
   }
-  body[data-bg="bag-end-hearth"]{color-scheme:dark;--bg:#1b1510;--bg-grad:radial-gradient(circle at top,#2d2218 0%,#17120e 72%);--surface:#241c15;--card:#2d231a;--card-inner:#1d1610;--ink:#f2e7d5;--muted:#bfa98e;--btn:#3a2d21;--btn-hover:#4c3b2b;}
-  body[data-bg="rivendell-dusk"]{color-scheme:dark;--bg:#131b22;--bg-grad:radial-gradient(circle at top,#1e2e3b 0%,#0f161c 72%);--surface:#18232d;--card:#1f2d3a;--card-inner:#141e27;--ink:#eaf1f6;--muted:#a2b4c2;--btn:#273847;--btn-hover:#344b5e;}
-  body[data-bg="lothlorien-silverwood"]{color-scheme:dark;--bg:#131a1b;--bg-grad:radial-gradient(circle at top,#223133 0%,#101617 72%);--surface:#192425;--card:#202d2f;--card-inner:#141d1e;--ink:#ecf3f2;--muted:#a4b7b7;--btn:#28393b;--btn-hover:#364d4f;}
-  body[data-bg="moria-slate"]{color-scheme:dark;--bg:#121215;--bg-grad:radial-gradient(circle at top,#222126 0%,#101012 72%);--surface:#1a1a1e;--card:#212126;--card-inner:#151518;--ink:#ece6dd;--muted:#a9a39b;--btn:#2b2a30;--btn-hover:#3b3942;}
-  body[data-bg="pelargir-sea"]{color-scheme:dark;--bg:#0e151f;--bg-grad:radial-gradient(circle at top,#192738 0%,#0c111a 72%);--surface:#131d2b;--card:#192536;--card-inner:#101824;--ink:#e9eff7;--muted:#9aa9bd;--btn:#213044;--btn-hover:#2e425c;}
-  body[data-bg="edoras-meadow"]{color-scheme:dark;--bg:#181912;--bg-grad:radial-gradient(circle at top,#292b1d 0%,#14150f 72%);--surface:#202218;--card:#272a1d;--card-inner:#1a1c13;--ink:#f0ebd8;--muted:#b8b396;--btn:#333726;--btn-hover:#444a33;}
-  body[data-bg="citadel-marble"]{color-scheme:dark;--bg:#14171d;--bg-grad:radial-gradient(circle at top,#232934 0%,#111419 72%);--surface:#1b2029;--card:#222833;--card-inner:#161a22;--ink:#eef1f6;--muted:#a6afbd;--btn:#2c3442;--btn-hover:#3a4457;}
-  body[data-bg="erebor-basalt"]{color-scheme:dark;--bg:#171313;--bg-grad:radial-gradient(circle at top,#292020 0%,#130f0f 72%);--surface:#201919;--card:#282020;--card-inner:#191414;--ink:#f0e7e4;--muted:#b8a5a0;--btn:#362b2b;--btn-hover:#473838;}
-  body[data-bg="mount-doom"]{color-scheme:dark;--bg:#160f0e;--bg-grad:radial-gradient(circle at top,#2d1814 0%,#120b0a 72%);--surface:#201412;--card:#281917;--card-inner:#180f0e;--ink:#f3e4df;--muted:#bf9e95;--btn:#38221e;--btn-hover:#4d2f29;}
+  body[data-bg="bag-end-hearth"]{color-scheme:dark;--bg:#1a140f;--bg-grad:radial-gradient(circle at 50% 0%,#2e2218 0%,#15100c 75%);--surface:#231b14;--card:#2b2118;--card-inner:#1b140f;--ink:#f3e8d6;--muted:#bfa98e;--btn:#382b1f;--btn-hover:#4b3929;--bevel:rgba(255,230,185,.06);}
+  body[data-bg="rivendell-dusk"]{color-scheme:dark;--bg:#121a21;--bg-grad:radial-gradient(circle at 50% 0%,#1e2e3b 0%,#0e151b 75%);--surface:#17222c;--card:#1e2c39;--card-inner:#131c25;--ink:#eaf1f6;--muted:#a2b4c2;--btn:#263746;--btn-hover:#33495c;--bevel:rgba(210,235,255,.06);}
+  body[data-bg="lothlorien-silverwood"]{color-scheme:dark;--bg:#12191a;--bg-grad:radial-gradient(circle at 50% 0%,#213032 0%,#0f1516 75%);--surface:#182324;--card:#1f2c2e;--card-inner:#131c1d;--ink:#ecf3f2;--muted:#a4b7b7;--btn:#27383a;--btn-hover:#354c4e;--bevel:rgba(220,245,240,.06);}
+  body[data-bg="moria-slate"]{color-scheme:dark;--bg:#111114;--bg-grad:radial-gradient(circle at 50% 0%,#222126 0%,#0e0e10 75%);--surface:#19191d;--card:#202025;--card-inner:#141417;--ink:#ece6dd;--muted:#a9a39b;--btn:#2a292f;--btn-hover:#3a3841;--bevel:rgba(255,255,255,.05);}
+  body[data-bg="pelargir-sea"]{color-scheme:dark;--bg:#0d141e;--bg-grad:radial-gradient(circle at 50% 0%,#192738 0%,#0b1019 75%);--surface:#121c2a;--card:#182435;--card-inner:#0f1723;--ink:#e9eff7;--muted:#9aa9bd;--btn:#202f43;--btn-hover:#2d415b;--bevel:rgba(210,230,255,.06);}
+  body[data-bg="edoras-meadow"]{color-scheme:dark;--bg:#171811;--bg-grad:radial-gradient(circle at 50% 0%,#292b1d 0%,#13140e 75%);--surface:#1f2117;--card:#26291c;--card-inner:#191b12;--ink:#f0ebd8;--muted:#b8b396;--btn:#323625;--btn-hover:#434932;--bevel:rgba(255,245,200,.06);}
+  body[data-bg="citadel-marble"]{color-scheme:dark;--bg:#13161c;--bg-grad:radial-gradient(circle at 50% 0%,#232934 0%,#101318 75%);--surface:#1a1f28;--card:#212732;--card-inner:#151921;--ink:#eef1f6;--muted:#a6afbd;--btn:#2b3341;--btn-hover:#394356;--bevel:rgba(230,240,255,.06);}
+  body[data-bg="erebor-basalt"]{color-scheme:dark;--bg:#161212;--bg-grad:radial-gradient(circle at 50% 0%,#292020 0%,#120e0e 75%);--surface:#1f1818;--card:#271f1f;--card-inner:#181313;--ink:#f0e7e4;--muted:#b8a5a0;--btn:#352a2a;--btn-hover:#463737;--bevel:rgba(255,220,205,.06);}
+  body[data-bg="mount-doom"]{color-scheme:dark;--bg:#150e0d;--bg-grad:radial-gradient(circle at 50% 0%,#2d1814 0%,#110a09 75%);--surface:#1f1311;--card:#271816;--card-inner:#170e0d;--ink:#f3e4df;--muted:#bf9e95;--btn:#37211d;--btn-hover:#4c2e28;--bevel:rgba(255,200,175,.06);}
 
-  /* 14 PRETTY OUTLINE COLORS */
+  /* 14 OUTLINE COLORS */
   body, body[data-outline="lorien-gold"]{--accent:#c9a86a;}
   body[data-outline="mithril-silver"]{--accent:#c2d0dc;}
   body[data-outline="elven-emerald"]{--accent:#72b081;}
@@ -45,42 +46,63 @@
   body[data-outline="starlight-ivory"]{--accent:#ded7c5;}
 
   :root{
-    --good:#5c9966;--danger:#c4664e;--shadow-green:#367a44;
-    --line:color-mix(in srgb,var(--accent) 48%,transparent);
+    --good:#5e9e69;--danger:#c96750;--shadow-green:#367a44;
+    --line:color-mix(in srgb,var(--accent) 55%,transparent);
+    --line-strong:color-mix(in srgb,var(--accent) 82%,transparent);
     --accent-soft:color-mix(in srgb,var(--accent) 16%,transparent);
     --accent-btn:color-mix(in srgb,var(--accent) 28%,var(--card));
     --accent-ink:var(--accent);
   }
+
   *{box-sizing:border-box}
   body{
     margin:0;min-height:100vh;background:var(--bg-grad);background-color:var(--bg);color:var(--ink);
     font-family:"Inter",system-ui,-apple-system,sans-serif;font-variant-numeric:tabular-nums lining-nums;
+    position:relative;
   }
+  body::after{
+    content:"";position:fixed;inset:0;pointer-events:none;z-index:0;opacity:.045;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+  body > *{position:relative;z-index:1}
+
   .serif,h1,h2,h3,.hero-name{font-family:"Lora",Georgia,serif}
+  .epigraph{font-family:"Cormorant Garamond",Georgia,serif;font-style:italic}
 
   button,input,select,textarea{font-family:inherit;color:var(--ink)}
   button,.nav-btn{
     cursor:pointer;border:1px solid var(--line);background:var(--btn);color:var(--ink);
-    padding:7px 12px;border-radius:5px;font-size:12px;font-weight:500;text-decoration:none;
-    display:inline-flex;align-items:center;justify-content:center;gap:6px;transition:background .12s,border-color .12s;
+    padding:7px 12px;border-radius:4px;font-size:12px;font-weight:500;text-decoration:none;
+    display:inline-flex;align-items:center;justify-content:center;gap:6px;
+    box-shadow:inset 0 0 0 1px var(--bevel);transition:background .12s,border-color .12s;
   }
-  button:hover,.nav-btn:hover{background:var(--btn-hover);border-color:var(--accent)}
+  button:hover,.nav-btn:hover{background:var(--btn-hover);border-color:var(--line-strong)}
   button.primary{background:var(--accent-btn);border-color:var(--accent);font-weight:600}
-  button.danger{border-color:rgba(196,102,78,.65);color:var(--danger)}
-  button.subtle-link{border:0;background:transparent;color:var(--accent-ink);padding:3px 6px;font-size:11px;text-decoration:underline}
+  button.danger{border-color:rgba(196,102,78,.7);color:var(--danger)}
+  button.subtle-link{border:0;box-shadow:none;background:transparent;color:var(--accent-ink);padding:3px 6px;font-size:11px;text-decoration:underline}
   button:disabled{opacity:.45;cursor:not-allowed}
-  input,select,textarea{background:var(--card-inner);border:1px solid var(--line);border-radius:5px;padding:7px 9px;font-size:13px}
+  input,select,textarea{background:var(--card-inner);border:1px solid var(--line);border-radius:4px;padding:7px 9px;font-size:13px}
 
-  .topbar{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 20px;background:var(--surface);border-bottom:1px solid var(--line)}
+  .topbar{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 20px;background:var(--surface);border-bottom:1.5px solid var(--line)}
   .brand{display:flex;align-items:center;gap:10px}
-  .seal{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;border:1.5px solid var(--accent);background:var(--card-inner);color:var(--accent-ink);font:600 13px "Lora",Georgia,serif}
-  .badge{padding:3px 9px;border:1px solid var(--line);border-radius:999px;font-size:10px;letter-spacing:1px;text-transform:uppercase;color:var(--accent-ink);font-weight:600}
-  .wrap{max-width:1380px;margin:0 auto;padding:16px 18px 44px}
+  .seal{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;border:1.5px solid var(--accent);background:var(--card-inner);color:var(--accent-ink);font:600 13px "Lora",serif;box-shadow:inset 0 0 0 3px var(--bevel)}
+  .badge{padding:3px 9px;border:1px solid var(--line);border-radius:999px;font-size:10px;letter-spacing:1px;text-transform:uppercase;color:var(--accent-ink);font-weight:600;background:var(--card-inner)}
+  .wrap{max-width:1380px;margin:0 auto;padding:16px 18px 48px}
 
-  .hero-header{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;padding:16px 20px;background:var(--card);border:1.5px solid var(--line);border-radius:10px;margin-bottom:14px}
+  .carved{
+    position:relative;background:var(--card);border:1.5px solid var(--line);border-radius:6px;
+    box-shadow:inset 0 0 0 3px var(--bevel),0 5px 20px rgba(0,0,0,.28);
+  }
+  .carved::before,.carved::after{
+    content:"✦";position:absolute;font-size:10px;color:var(--accent-ink);opacity:.45;pointer-events:none;line-height:1;
+  }
+  .carved::before{top:5px;left:6px}
+  .carved::after{bottom:5px;right:6px}
+
+  .hero-header{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;padding:18px 22px;margin-bottom:14px}
   .hero-id{display:flex;align-items:center;gap:16px}
-  .portrait-wrap{position:relative;width:76px;height:76px;flex:0 0 76px;cursor:pointer}
-  .portrait-inner{width:100%;height:100%;overflow:hidden;border-radius:10px;background:var(--card-inner);border:2px solid var(--accent);display:grid;place-items:center;font:600 28px "Lora",Georgia,serif;color:var(--accent-ink)}
+  .portrait-wrap{position:relative;width:78px;height:78px;flex:0 0 78px;cursor:pointer}
+  .portrait-inner{width:100%;height:100%;overflow:hidden;border-radius:10px;background:var(--card-inner);border:2px solid var(--accent);display:grid;place-items:center;font:600 28px "Lora",serif;color:var(--accent-ink)}
   .portrait-inner img{width:100%;height:100%;object-fit:cover;transform-origin:center;display:block}
   .portrait-wrap[data-frame="silver-ring"] .portrait-inner{border-radius:50%;box-shadow:0 0 0 3px var(--card),0 0 0 4.5px var(--accent)}
   .portrait-wrap[data-frame="dwarven-knot"] .portrait-inner{border-radius:4px;border-width:3px;box-shadow:inset 0 0 0 2px var(--card),0 0 0 2px var(--line)}
@@ -89,36 +111,36 @@
   .portrait-hint{position:absolute;bottom:-6px;left:50%;transform:translateX(-50%);background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:1px 7px;font-size:9px;color:var(--accent-ink);white-space:nowrap;opacity:0;transition:opacity .15s}
   .portrait-wrap:hover .portrait-hint{opacity:1}
 
-  .hero-name{margin:0;font-size:clamp(22px,2.8vw,30px);font-weight:600}
-  .hero-meta{color:var(--muted);font-size:13px;margin-top:3px;cursor:pointer}
+  .hero-name{margin:0;font-size:clamp(22px,2.8vw,31px);font-weight:600}
+  .hero-meta{color:var(--muted);font-size:13.5px;margin-top:3px;cursor:pointer}
   .hero-meta:hover{color:var(--accent-ink)}
   .hero-controls{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 
   .top-grid{display:grid;grid-template-columns:repeat(6,minmax(95px,1fr));gap:10px;margin-bottom:12px}
-  .stat-card{background:var(--card);border:1.5px solid var(--line);border-radius:9px;padding:11px 8px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+  .stat-card{padding:12px 8px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
   .stat-label{font-size:10px;letter-spacing:1.4px;text-transform:uppercase;color:var(--muted);font-weight:600;cursor:pointer}
   .stat-label:hover{color:var(--accent-ink)}
-  .stat-mod{margin:7px 0;width:68px;height:44px;display:flex;align-items:center;justify-content:center;border:1px solid var(--line);border-radius:7px;background:var(--card-inner);font-size:23px;font-weight:700;padding:0;line-height:1}
-  .stat-score{display:inline-flex;align-items:center;justify-content:center;min-width:38px;height:22px;border:1px solid var(--line);border-radius:999px;background:var(--card-inner);font-size:12px;font-weight:600;cursor:pointer}
+  .stat-mod{margin:7px 0;width:70px;height:44px;display:flex;align-items:center;justify-content:center;border:1.5px solid var(--line);border-radius:6px;background:var(--card-inner);font-size:23px;font-weight:700;padding:0;line-height:1}
+  .stat-score{display:inline-flex;align-items:center;justify-content:center;min-width:40px;height:22px;border:1px solid var(--line);border-radius:999px;background:var(--card-inner);font-size:12px;font-weight:600;cursor:pointer}
   .stat-score:hover{border-color:var(--accent)}
 
   .vitals-grid{display:grid;grid-template-columns:115px 115px 115px 115px 115px minmax(250px,1.4fr) minmax(240px,1.2fr);gap:10px;margin-bottom:14px}
-  .vital-box{background:var(--card);border:1.5px solid var(--line);border-radius:9px;padding:10px 12px;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center}
+  .vital-box{padding:11px 12px;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center}
   .vital-box.inspectable{cursor:pointer}
-  .vital-box.inspectable:hover{border-color:var(--accent)}
+  .vital-box.inspectable:hover{border-color:var(--line-strong)}
   .vital-big{font-size:23px;font-weight:700;margin:4px 0;line-height:1.1}
   .hp-box{flex-direction:row;justify-content:space-between;align-items:center;gap:12px;text-align:left}
   .hp-controls{display:grid;gap:4px;width:82px}
   .hp-controls input{text-align:center;padding:4px}
-  .hp-numbers{display:flex;gap:12px;align-items:center;cursor:pointer}
+  .hp-numbers{display:flex;gap:12px;align-items:center;cursor:pointer;padding:6px 10px;border:1px solid var(--line);border-radius:6px;background:var(--card-inner)}
   .hp-numbers div{text-align:center}
   .cond-box{align-items:stretch;text-align:left;gap:6px}
-  .mini-stepper{display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:12px}
-  .mini-stepper button{padding:2px 9px;font-size:12px}
+  .mini-stepper{display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:12px;padding:3px 6px;border:1px solid var(--line);border-radius:5px;background:var(--card-inner)}
+  .mini-stepper button{padding:2px 8px;font-size:12px}
 
-  .sheet-body{display:grid;grid-template-columns:280px 305px 1fr;gap:14px;align-items:start}
-  .panel{background:var(--card);border:1.5px solid var(--line);border-radius:9px;padding:14px;margin-bottom:14px}
-  .panel-title{margin:10px 0 0;padding-top:8px;border-top:1px solid var(--line);text-align:center;font-family:"Lora",Georgia,serif;font-size:11px;letter-spacing:1.6px;text-transform:uppercase;color:var(--accent-ink);cursor:pointer}
+  .sheet-body{display:grid;grid-template-columns:282px 312px 1fr;gap:14px;align-items:start}
+  .panel{padding:14px 15px;margin-bottom:14px}
+  .panel-title{margin:11px 0 0;padding-top:8px;border-top:1px solid var(--line);text-align:center;font-family:"Lora",serif;font-size:11px;letter-spacing:1.6px;text-transform:uppercase;color:var(--accent-ink);cursor:pointer}
   .panel-title:hover{text-decoration:underline}
 
   .save-grid{display:grid;grid-template-columns:1fr 1fr;gap:7px}
@@ -127,71 +149,77 @@
   .dot.prof{background:var(--accent)}
   .dot.exp{background:var(--accent);box-shadow:0 0 0 2px var(--card-inner),0 0 0 3.5px var(--accent)}
   .shadow-adv-list{margin-top:10px;display:grid;gap:5px;font-size:12px;color:var(--muted)}
-  .shadow-adv-item{cursor:pointer;display:flex;align-items:center}
-  .shadow-adv-item:hover{color:var(--accent-ink)}
+  .shadow-adv-item{cursor:pointer;display:flex;align-items:center;padding:4px 8px;border:1px solid var(--line);border-radius:5px;background:var(--card-inner)}
+  .shadow-adv-item:hover{border-color:var(--accent);color:var(--accent-ink)}
   .adv-badge{display:inline-grid;place-items:center;width:18px;height:18px;border-radius:3px;background:var(--shadow-green);color:#fff;font:700 11px "Inter",sans-serif;margin-right:6px}
 
-  .sense-row{display:flex;justify-content:space-between;align-items:center;padding:7px 10px;margin:5px 0;border:1px solid var(--line);border-radius:6px;background:var(--card-inner);font-size:12px;cursor:pointer}
+  .sense-row{display:flex;justify-content:space-between;align-items:center;padding:7px 10px;margin:6px 0;border:1px solid var(--line);border-radius:6px;background:var(--card-inner);font-size:12px;cursor:pointer}
   .sense-row:hover{border-color:var(--accent)}
   .sense-row strong{font-size:16px}
 
-  .skill-row{display:grid;grid-template-columns:20px 34px 1fr auto;align-items:center;gap:6px;padding:4.5px 4px;border-bottom:1px solid rgba(180,160,110,.14);font-size:12.5px}
-  .skill-row:last-of-type{border-bottom:0}
+  .skill-row{display:grid;grid-template-columns:20px 34px 1fr auto;align-items:center;gap:6px;padding:4.5px 7px;margin:3px 0;border:1px solid color-mix(in srgb,var(--accent) 22%,transparent);border-radius:5px;background:var(--card-inner);font-size:12.5px}
   .skill-mod{font-size:10px;color:var(--muted);letter-spacing:.6px;font-weight:600}
   .skill-name{cursor:pointer}
   .skill-name:hover{color:var(--accent-ink);text-decoration:underline}
-  .skill-btn{padding:3px 9px;min-width:44px;height:25px;font-weight:700}
+  .skill-btn{padding:2px 9px;min-width:44px;height:24px;font-weight:700}
 
-  .tabs,.subtabs{display:flex;gap:8px;flex-wrap:wrap;border-bottom:1px solid var(--line);padding-bottom:8px;margin-bottom:12px}
-  .tabs button{background:transparent;border-color:transparent;color:var(--muted);font-size:11px;letter-spacing:1.3px;text-transform:uppercase;font-weight:600}
-  .tabs button[aria-pressed="true"]{color:var(--ink);border-bottom:2px solid var(--accent);border-radius:0}
-  .subtabs{border-bottom:0;padding-bottom:0;margin-bottom:10px}
-  .subtabs button{padding:4px 10px;font-size:10px;letter-spacing:1px;text-transform:uppercase}
+  .tabs{display:flex;gap:4px;flex-wrap:wrap;border-bottom:1.5px solid var(--line);padding-bottom:0;margin-bottom:14px}
+  .tabs button{
+    background:var(--card-inner);border:1px solid var(--line);border-bottom:0;border-radius:6px 6px 0 0;
+    color:var(--muted);font-size:11px;letter-spacing:1px;text-transform:uppercase;font-weight:600;padding:9px 13px;box-shadow:none;
+  }
+  .tabs button[aria-pressed="true"]{color:var(--ink);background:var(--accent-btn);border-color:var(--accent);position:relative;top:1px;padding-bottom:10px}
+  .subtabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:11px}
+  .subtabs button{padding:5px 11px;font-size:10.5px;letter-spacing:.8px;text-transform:uppercase}
   .subtabs button[aria-pressed="true"]{background:var(--accent-btn);border-color:var(--accent)}
   .tab-panel[hidden]{display:none !important}
 
-  .action-table{width:100%;border-collapse:collapse;font-size:13px}
-  .action-table th{text-align:left;font-size:10px;letter-spacing:1.4px;text-transform:uppercase;color:var(--accent-ink);padding:6px 4px;border-bottom:1px solid var(--line)}
-  .action-table td{padding:8px 4px;border-bottom:1px solid rgba(180,160,110,.16);vertical-align:middle}
+  .action-table{width:100%;border-collapse:separate;border-spacing:0 5px;font-size:13px}
+  .action-table th{text-align:left;font-size:10px;letter-spacing:1.4px;text-transform:uppercase;color:var(--accent-ink);padding:4px 8px;border-bottom:1px solid var(--line)}
+  .action-table tbody tr{background:var(--card-inner)}
+  .action-table td{padding:8px;border-top:1px solid var(--line);border-bottom:1px solid var(--line);vertical-align:middle}
+  .action-table td:first-child{border-left:1px solid var(--line);border-radius:6px 0 0 6px}
+  .action-table td:last-child{border-right:1px solid var(--line);border-radius:0 6px 6px 0}
   .prop-link{cursor:pointer;text-decoration:underline dotted;color:var(--muted)}
   .prop-link:hover{color:var(--accent-ink)}
 
   .combat-pills{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
-  .combat-pill{padding:5px 10px;font-size:11.5px;border-radius:999px;background:var(--card-inner);border:1px solid var(--line)}
+  .combat-pill{padding:6px 11px;font-size:11.5px;border-radius:5px;background:var(--card-inner);border:1px solid var(--line)}
   .action-block{margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
   .block-head{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px}
   .block-head strong{font-size:11px;letter-spacing:1.4px;text-transform:uppercase;color:var(--accent-ink)}
-  .resource-row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 10px;border:1px solid var(--line);border-radius:6px;background:var(--card-inner);margin:6px 0}
+  .resource-row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 11px;border:1px solid var(--line);border-radius:6px;background:var(--card-inner);margin:6px 0}
   .use-checks{display:flex;gap:5px;align-items:center}
   .use-checks input{width:16px;height:16px;accent-color:var(--accent);cursor:pointer}
 
   .inv-item{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 11px;border:1px solid var(--line);border-radius:6px;background:var(--card-inner);margin:6px 0}
   .inv-item-info{cursor:pointer;flex:1}
   .inv-item-info:hover strong{color:var(--accent-ink)}
-  .inv-item small{display:block;color:var(--muted);font-size:11px;margin-top:2px}
+  .inv-item small{display:block;color:var(--muted);font-size:11.5px;margin-top:3px;line-height:1.4}
 
-  .drawer-backdrop{position:fixed;inset:0;z-index:2600;background:rgba(5,8,6,.55);display:flex;justify-content:flex-end}
-  .drawer-panel{width:min(450px,100vw);height:100%;overflow-y:auto;background:var(--surface);border-left:1.5px solid var(--accent);padding:18px 20px;box-shadow:-12px 0 40px rgba(0,0,0,.55)}
+  .drawer-backdrop{position:fixed;inset:0;z-index:2600;background:rgba(5,8,6,.6);display:flex;justify-content:flex-end}
+  .drawer-panel{width:min(460px,100vw);height:100%;overflow-y:auto;background:var(--surface);border-left:1.5px solid var(--accent);padding:18px 20px;box-shadow:-12px 0 40px rgba(0,0,0,.55)}
   .drawer-head{display:flex;justify-content:space-between;align-items:center;padding-bottom:10px;border-bottom:1px solid var(--line);margin-bottom:12px}
   .drawer-head strong{color:var(--accent-ink)}
 
-  .ctx-menu{position:fixed;z-index:3000;min-width:195px;padding:6px;border-radius:7px;background:var(--surface);border:1px solid var(--accent);box-shadow:0 10px 30px rgba(0,0,0,.55);display:grid;gap:4px}
-  .ctx-menu button{justify-content:flex-start;border:0;background:transparent;padding:8px 10px;width:100%}
+  .ctx-menu{position:fixed;z-index:3000;min-width:195px;padding:6px;border-radius:6px;background:var(--surface);border:1.5px solid var(--accent);box-shadow:0 10px 30px rgba(0,0,0,.55);display:grid;gap:4px}
+  .ctx-menu button{justify-content:flex-start;border:0;box-shadow:none;background:transparent;padding:8px 10px;width:100%}
   .ctx-menu button:hover{background:var(--btn-hover)}
 
-  .roll-toast{position:fixed;right:18px;bottom:18px;z-index:2500;width:min(365px,calc(100% - 36px));padding:13px 15px;background:var(--surface);border:1.5px solid var(--accent);border-radius:9px;box-shadow:0 10px 35px rgba(0,0,0,.55)}
+  .roll-toast{position:fixed;right:18px;bottom:18px;z-index:2500;width:min(365px,calc(100% - 36px));padding:14px 16px;background:var(--surface);border:1.5px solid var(--accent);border-radius:8px;box-shadow:inset 0 0 0 3px var(--bevel),0 10px 35px rgba(0,0,0,.55)}
   .roll-toast strong#rollTitle{color:var(--accent-ink)}
   .roll-big{font-size:28px;font-weight:700;color:var(--accent-ink);margin:3px 0}
   .crit-tag{display:inline-block;padding:2px 8px;border-radius:999px;background:#8c6821;color:#fff2c6;font-size:11px;font-weight:700;letter-spacing:.8px;margin-left:6px}
 
-  .modal-backdrop{position:fixed;inset:0;z-index:2800;display:flex;align-items:center;justify-content:center;padding:18px;background:rgba(6,10,8,.76);backdrop-filter:blur(4px)}
-  .modal-card{width:min(560px,100%);max-height:88vh;overflow:auto;padding:20px 22px;border-radius:10px;background:var(--surface);border:1.5px solid var(--accent);box-shadow:0 18px 60px rgba(0,0,0,.65)}
-  .modal-card h3{margin:0 0 8px;color:var(--accent-ink);font-family:"Lora",Georgia,serif;font-size:20px}
+  .modal-backdrop{position:fixed;inset:0;z-index:2800;display:flex;align-items:center;justify-content:center;padding:18px;background:rgba(6,10,8,.78);backdrop-filter:blur(4px)}
+  .modal-card{width:min(620px,100%);max-height:90vh;overflow:auto;padding:22px 24px;border-radius:8px;background:var(--surface);border:1.5px solid var(--accent);box-shadow:inset 0 0 0 3px var(--bevel),0 18px 60px rgba(0,0,0,.65)}
+  .modal-card h3{margin:0 0 10px;color:var(--accent-ink);font-family:"Lora",serif;font-size:21px}
   .modal-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:16px;flex-wrap:wrap}
 
   .manage-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
   .manage-grid label{display:block;font-size:11px;color:var(--muted)}
   .manage-grid input,.manage-grid select,.manage-grid textarea{width:100%;margin-top:3px}
+  .lvl-box{padding:11px 13px;border:1px solid var(--line);border-radius:6px;background:var(--card-inner);margin:10px 0}
   .muted{color:var(--muted);font-size:12px}
   [hidden]{display:none !important}
 
@@ -218,10 +246,10 @@
   </div>
 </header>
 
-<main class="wrap" id="loadingBox"><div class="panel">Loading character sheet…</div></main>
+<main class="wrap" id="loadingBox"><div class="panel carved">Loading character sheet…</div></main>
 
 <main class="wrap" id="sheetMain" hidden>
-  <section class="hero-header">
+  <section class="hero-header carved">
     <div class="hero-id">
       <div class="portrait-wrap" id="portraitWrap" data-frame="silver-ring" title="Click or drop an image to customize portrait">
         <div class="portrait-inner" id="heroPortrait">M</div>
@@ -230,11 +258,12 @@
       <div>
         <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
           <h1 class="hero-name" id="heroName">Character</h1>
+          <button id="levelUpHeaderBtn" class="primary" type="button" hidden>✦ Level Up</button>
           <button id="manageToggleBtn" type="button">Manage Character</button>
           <span class="badge" id="activeCompanyBadge" hidden>Active Company</span>
         </div>
-        <div class="hero-meta" id="heroSubtitle" data-inspect="origin"></div>
-        <div class="muted" style="font-size:11px;margin-top:4px">Left-click rolls Normal · Right-click (two-finger tap) for Advantage / Disadvantage · Click any stat, skill, or action for rules</div>
+        <div class="hero-meta epigraph" id="heroSubtitle" data-inspect="origin"></div>
+        <div class="muted" style="font-size:11px;margin-top:4px">Left-click rolls Normal · Right-click (two-finger tap) for Advantage / Disadvantage · Click any stat, skill, or rule for details</div>
       </div>
     </div>
     <div class="hero-controls">
@@ -249,32 +278,32 @@
 
   <!-- VITALS STRIP -->
   <section class="vitals-grid">
-    <div class="vital-box inspectable" data-inspect="proficiency">
+    <div class="vital-box carved inspectable" data-inspect="proficiency">
       <span class="stat-label">Proficiency</span>
       <div class="vital-big" id="profBonusVal">+2</div>
       <span class="stat-label">Bonus</span>
     </div>
-    <div class="vital-box inspectable" data-inspect="speed">
+    <div class="vital-box carved inspectable" data-inspect="speed">
       <span class="stat-label">Walking</span>
       <div class="vital-big" id="speedVal">25 ft.</div>
       <span class="stat-label">Speed</span>
     </div>
-    <div class="vital-box inspectable" data-inspect="inspiration">
+    <div class="vital-box carved inspectable" data-inspect="inspiration">
       <span class="stat-label">Heroic</span>
       <button id="inspirationBtn" type="button" style="margin:5px 0;font-size:16px">✦</button>
       <span class="stat-label" id="inspirationText">None</span>
     </div>
-    <div class="vital-box inspectable" data-inspect="initiative">
+    <div class="vital-box carved inspectable" data-inspect="initiative">
       <span class="stat-label">Initiative</span>
       <button class="stat-mod" id="initiativeBtn" type="button" style="width:68px;height:38px;margin:4px 0">+0</button>
     </div>
-    <div class="vital-box inspectable" data-inspect="ac">
+    <div class="vital-box carved inspectable" data-inspect="ac">
       <span class="stat-label">Armor Class</span>
       <div class="vital-big" id="acVal">10</div>
       <span class="muted" id="acNote" style="font-size:10px"></span>
     </div>
 
-    <div class="vital-box hp-box">
+    <div class="vital-box carved hp-box">
       <div class="hp-controls">
         <button id="healBtn" type="button" style="border-color:var(--good);color:var(--good)">HEAL</button>
         <input id="hpDeltaInput" type="number" min="1" value="1" aria-label="HP amount">
@@ -288,7 +317,7 @@
       </div>
     </div>
 
-    <div class="vital-box cond-box">
+    <div class="vital-box carved cond-box">
       <div class="mini-stepper">
         <span class="inspectable" data-inspect="exhaustion" style="cursor:pointer">Exhaustion: <strong id="exhaustionVal">0 / 6</strong> ⓘ</span>
         <div><button id="exhDownBtn" type="button">−</button> <button id="exhUpBtn" type="button">+</button></div>
@@ -304,32 +333,33 @@
   <!-- 3 COLUMNS -->
   <section class="sheet-body">
     <div>
-      <div class="panel">
+      <div class="panel carved">
         <div class="save-grid" id="savesGrid"></div>
         <div class="shadow-adv-list" id="shadowAdvList"></div>
         <div class="panel-title" data-inspect="savingThrows">Saving Throws ⓘ</div>
       </div>
-      <div class="panel">
+      <div class="panel carved">
         <div id="sensesList"></div>
         <div class="panel-title" data-inspect="sensesOverview">Senses ⓘ</div>
       </div>
-      <div class="panel">
+      <div class="panel carved">
         <div id="profSummary" class="inspectable" data-inspect="proficiencies" style="font-size:12.5px;line-height:1.65;cursor:pointer"></div>
         <div class="panel-title" data-inspect="proficiencies">Proficiencies &amp; Training ⓘ</div>
       </div>
     </div>
 
-    <div class="panel">
+    <div class="panel carved">
       <div id="skillsList"></div>
       <div class="panel-title" data-inspect="skillsOverview">Skills (Click Name for Details) ⓘ</div>
     </div>
 
-    <div class="panel">
+    <div class="panel carved">
       <div class="tabs">
-        <button type="button" data-tab="actions" aria-pressed="true">Actions</button>
-        <button type="button" data-tab="inventory" aria-pressed="false">Inventory (<span id="invCount">0</span>)</button>
-        <button type="button" data-tab="features" aria-pressed="false">Features &amp; Traits</button>
-        <button type="button" data-tab="notes" aria-pressed="false">Background &amp; Journey</button>
+        <button type="button" data-tab="actions" aria-pressed="true">⚔ Actions</button>
+        <button type="button" data-tab="crafts" aria-pressed="false">✧ Crafts &amp; Abilities</button>
+        <button type="button" data-tab="inventory" aria-pressed="false">🎒 Inventory (<span id="invCount">0</span>)</button>
+        <button type="button" data-tab="features" aria-pressed="false">📜 Features &amp; Traits</button>
+        <button type="button" data-tab="notes" aria-pressed="false">🧭 Journey &amp; Lore</button>
       </div>
 
       <!-- ACTIONS TAB -->
@@ -342,7 +372,7 @@
             <button type="button" data-af="reaction" aria-pressed="false">Reaction</button>
             <button type="button" data-af="other" aria-pressed="false">Combat Actions</button>
           </div>
-          <label style="display:flex;align-items:center;gap:6px;font-size:12px"><input type="checkbox" id="sneakToggle"> Sneak Attack (+<span id="sneakDiceLabel">1d6</span>)</label>
+          <label id="sneakWrap" style="display:flex;align-items:center;gap:6px;font-size:12px"><input type="checkbox" id="sneakToggle"> Sneak Attack (+<span id="sneakDiceLabel">1d6</span>)</label>
         </div>
 
         <div id="actionsAttackBlock">
@@ -354,8 +384,8 @@
 
         <div id="actionsBonusBlock" class="action-block">
           <div class="block-head">
-            <strong>Bonus Actions &amp; Limited Uses</strong>
-            <button type="button" class="subtle-link" id="addCustomActionBtn">+ Add custom action / resource</button>
+            <strong>Bonus Actions &amp; Custom Resources</strong>
+            <button type="button" class="subtle-link" id="addCustomActionBtn">+ Add custom action</button>
           </div>
           <div id="customActionsList"></div>
         </div>
@@ -374,6 +404,11 @@
         </div>
       </div>
 
+      <!-- CRAFTS & ACTIVE ABILITIES TAB -->
+      <div class="tab-panel" id="tab-crafts" hidden>
+        <div id="craftsTabBody"></div>
+      </div>
+
       <!-- INVENTORY TAB -->
       <div class="tab-panel" id="tab-inventory" hidden>
         <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px">
@@ -385,30 +420,17 @@
           <button type="button" data-if="all" aria-pressed="true">All</button>
           <button type="button" data-if="equipped" aria-pressed="false">Equipped</button>
           <button type="button" data-if="weapons" aria-pressed="false">Weapons</button>
-          <button type="button" data-if="armor" aria-pressed="false">Armor</button>
+          <button type="button" data-if="armor" aria-pressed="false">Armour</button>
           <button type="button" data-if="gear" aria-pressed="false">Gear</button>
         </div>
 
-        <div id="manageGearDrawer" class="panel" hidden style="background:var(--card-inner);margin-bottom:12px">
+        <div id="manageGearDrawer" class="lvl-box" hidden>
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
             <strong class="serif" style="color:var(--accent-ink);font-size:14px">Add Equipment</strong>
             <button id="closeManageGearBtn" type="button">Done</button>
           </div>
           <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
-            <select id="quickGearSelect" style="flex:1;min-width:200px">
-              <option value="">Choose LotRR gear…</option>
-              <option value="Short Bow|Weapon|1|2|1d6|dex|80/320|Simple, Two-Handed">Short Bow (1d6)</option>
-              <option value="Short Sword|Weapon|1|2|1d6|dex|5 ft.|Finesse, Light">Short Sword (1d6)</option>
-              <option value="Longsword|Weapon|1|3|1d8|str|5 ft.|Versatile (1d10)">Longsword (1d8)</option>
-              <option value="Great Spear|Weapon|1|4|1d10|str|10 ft.|Heavy, Reach, Two-Handed">Great Spear (1d10)</option>
-              <option value="Dagger|Weapon|1|1|1d4|dex|20/60|Finesse, Light, Thrown">Dagger (1d4)</option>
-              <option value="Leather Corslet|Armor|1|5|11|100|">Leather Corslet (AC 11 + DEX)</option>
-              <option value="Mail Shirt|Armor|1|12|14|2|">Mail Shirt (AC 14 + DEX max 2)</option>
-              <option value="Great Shield|Shield|1|6|2||">Shield (+2 AC)</option>
-              <option value="Arrows (Quiver)|Consumable|20|1||">Arrows (20)</option>
-              <option value="Healing Herbs (Athelas)|Consumable|2|0.5||">Healing Herbs / Athelas</option>
-              <option value="Travelling Rations (Days)|Consumable|7|4||">Travelling Rations (7 days)</option>
-            </select>
+            <select id="quickGearSelect" style="flex:1;min-width:200px"></select>
             <button id="quickAddGearBtn" type="button" class="primary">+ Add</button>
             <button id="openCustomItemBtn" type="button" class="subtle-link">+ Custom item</button>
           </div>
@@ -423,20 +445,20 @@
           <button type="button" data-ff="all" aria-pressed="true">All</button>
           <button type="button" data-ff="calling" aria-pressed="false">Calling</button>
           <button type="button" data-ff="culture" aria-pressed="false">Culture</button>
-          <button type="button" data-ff="virtue" aria-pressed="false">Virtues &amp; Feats</button>
+          <button type="button" data-ff="virtue" aria-pressed="false">Virtues &amp; Rewards</button>
         </div>
         <div id="featuresList"></div>
         <div style="margin-top:10px;display:grid;gap:6px">
           <div style="display:flex;gap:6px;flex-wrap:wrap">
-            <input id="newFeatTitle" style="flex:1;min-width:190px" placeholder="Feature title (e.g. Nimbleness — LotRR pg. 38)">
-            <select id="newFeatKind"><option value="calling">Calling</option><option value="culture">Culture</option><option value="virtue">Virtue / Feat</option></select>
+            <input id="newFeatTitle" style="flex:1;min-width:190px" placeholder="Feature title">
+            <select id="newFeatKind"><option value="calling">Calling</option><option value="culture">Culture</option><option value="virtue">Virtue / Reward</option></select>
           </div>
           <textarea id="newFeatDesc" rows="2" placeholder="Description &amp; mechanical notes…"></textarea>
           <button id="addFeatBtn" type="button" style="width:fit-content">+ Add Feature / Trait</button>
         </div>
       </div>
 
-      <!-- BACKGROUND & JOURNEY TAB -->
+      <!-- JOURNEY & LORE TAB -->
       <div class="tab-panel" id="tab-notes" hidden>
         <div class="subtabs" id="bgSubTabs">
           <button type="button" data-bf="journey" aria-pressed="true">Journey &amp; Mount</button>
@@ -460,7 +482,7 @@
         <div id="bgBlockShadow" hidden>
           <div class="manage-grid">
             <label>Shadow Path<input id="shadowPathInput"></label>
-            <label>Distinctive Quality / Calling Bond<input id="bondsInput" placeholder="e.g. Loyal to the Shire"></label>
+            <label>Distinctive Features<input id="bondsInput" placeholder="e.g. Eager, Fair-spoken"></label>
           </div>
         </div>
         <div id="bgBlockNotes" hidden>
@@ -519,961 +541,8 @@
 <script src="js/sp-config.js"></script>
 <script src="js/sp-backend.js"></script>
 <script src="js/sp-dice.js"></script>
-<script>
-(function () {
-  "use strict";
-
-  const ABILITIES = [
-    ["str", "Strength", "Measures bodily power, athletic training, and melee force (Athletics, melee attacks)."],
-    ["dex", "Dexterity", "Measures agility, reflexes, stealth, and ranged accuracy (Acrobatics, Sleight of Hand, Stealth, AC, Initiative)."],
-    ["con", "Constitution", "Measures endurance, health, and stamina on long marches (Hit Points, Forced March & Journey Fatigue saves)."],
-    ["int", "Intelligence", "Measures memory, reasoning, and knowledge of lore and riddles (Investigation, Medicine, Nature, Old Lore, Riddle)."],
-    ["wis", "Wisdom", "Measures perceptiveness, wilderness instinct, and strength of will against Shadow (Explore, Hunting, Insight, Perception, Travel)."],
-    ["cha", "Charisma", "Measures presence, fellowship, song, and persuasive counsel (Deception, Intimidation, Performance, Persuasion)."]
-  ];
-  const SKILLS = [
-    ["acrobatics", "DEX", "Acrobatics", "Balance, tumbling, escapes, and nimble movement across tricky footing."],
-    ["animalHandling", "WIS", "Animal Handling", "Calming mounts, driving wagons, and reading beasts and ponies."],
-    ["athletics", "STR", "Athletics", "Climbing, swimming, leaping chasms, and feats of physical strength."],
-    ["deception", "CHA", "Deception", "Disguise, misleading talk, and hiding your true intentions."],
-    ["explore", "WIS", "Explore", "Reading the wild, tracking paths, navigating unfamiliar lands, and Scout Journey events."],
-    ["hunting", "WIS", "Hunting", "Tracking game, foraging food on the road, setting snares, and Hunter Journey events."],
-    ["insight", "WIS", "Insight", "Reading motives, sensing deceit, and judging whether someone is trustworthy."],
-    ["intimidation", "CHA", "Intimidation", "Overawing foes with grim presence, threats, or sheer authority."],
-    ["investigation", "INT", "Investigation", "Searching rooms for clues, inspecting runes, and deducing hidden mechanisms."],
-    ["medicine", "INT", "Medicine", "Tending wounds, diagnosing poison or Shadow-sickness, and stabilizing the dying."],
-    ["nature", "INT", "Nature", "Lore of beasts, weather, herbs, and the seasons of Middle-earth."],
-    ["oldLore", "INT", "Old Lore", "Ancient songs, genealogies, forgotten kingdoms, and legends of Elder Days."],
-    ["perception", "WIS", "Perception", "Spotting ambushers, distant movement, subtle sounds, and Look-out Journey events."],
-    ["performance", "CHA", "Performance", "Song, harp, storytelling, and lifting hearts around the hearth."],
-    ["persuasion", "CHA", "Persuasion", "Council, diplomacy, goodwill, and moving others with earnest counsel."],
-    ["riddle", "INT", "Riddle", "Speaking in careful hints, solving ancient riddles, and clever conversation."],
-    ["sleightOfHand", "DEX", "Sleight of Hand", "Quiet pockets, quick fingers, concealing small objects, and delicate tricks."],
-    ["stealth", "DEX", "Stealth", "Moving unseen and unheard past watchers and Orc-scouts."],
-    ["travel", "WIS", "Travel", "Knowing roads, pace, weather, and guiding the Company safely across leagues."]
-  ];
-  const COMBAT_ACTIONS = {
-    "Attack": "Make one melee or ranged weapon attack (or more if you have Extra Attack). You can replace an attack with Grapple or Shove.",
-    "Dash": "Gain extra movement for the current turn equal to your Speed (after applying modifiers such as Exhaustion).",
-    "Disengage": "Your movement doesn't provoke Opportunity Attacks for the rest of the turn.",
-    "Dodge": "Until your next turn, attack rolls against you have Disadvantage (if you can see the attacker) and you make DEX saves with Advantage.",
-    "Grapple": "Contested Athletics check (or target makes STR/DEX save vs DC 8 + Prof + STR) to hold a creature within reach (Speed becomes 0).",
-    "Help": "Lend aid to an ally, giving them Advantage on their next ability check or on their next attack roll against a foe within 5 ft. of you.",
-    "Hide": "Make a DEX (Stealth) check while obscured/out of sight to become Hidden, granting Advantage on your next attack.",
-    "Improvise": "Attempt an improvised stunt or action not covered by standard rules—the Lorekeeper calls for an ability check if needed.",
-    "Influence": "Use Charisma (Persuasion, Deception, Intimidation) or Insight to sway a creature's attitude or actions.",
-    "Ready": "Prepare an action as a Reaction when a specific trigger occurs before your next turn.",
-    "Search": "Devote your attention to finding something hidden using Wisdom (Perception) or Intelligence (Investigation).",
-    "Shove": "Force a creature within 5 ft. either 5 ft. away from you or Prone (using Athletics / STR save DC 8 + Prof + STR).",
-    "Study": "Make an Intelligence check (Old Lore, Investigation, Nature, Medicine) to recall lore or analyze a creature/clue.",
-    "Utilize": "Use an object, light a torch, apply Athelas, pull a lever, or drink a draught."
-  };
-  const WEAPON_PROPS = {
-    "simple": "Simple Weapon: Easy to handle; almost every Player-hero has training with some or all Simple weapons.",
-    "finesse": "Finesse: You can choose to use your Strength OR Dexterity modifier for both Attack and Damage rolls.",
-    "light": "Light: Small and easy to wield; if you attack with a Light melee weapon, you can make a second off-hand Light attack as a Bonus Action.",
-    "two-handed": "Two-Handed: Requires two hands to attack with.",
-    "thrown": "Thrown: Can be thrown at range using the same ability modifier as a melee attack.",
-    "versatile": "Versatile: Can be wielded in one hand or two hands (dealing the larger damage die in parentheses when two-handed).",
-    "heavy": "Heavy: Small creatures have Disadvantage on attack rolls with Heavy weapons.",
-    "reach": "Reach: Adds 5 ft. to your melee reach when attacking with this weapon.",
-    "vex": "Vex: If you hit with this weapon and deal damage, you gain Advantage on your next attack roll against that creature before the end of your next turn."
-  };
-  const EXHAUSTION_NOTES = [
-    "No exhaustion penalties.",
-    "Lvl 1: Disadvantage on ability checks.",
-    "Lvl 2: Disadvantage on ability checks; Speed halved.",
-    "Lvl 3: Disadvantage on checks, attacks, & saves; Speed halved.",
-    "Lvl 4: HP maximum halved; Speed halved; Disadvantage.",
-    "Lvl 5: Speed reduced to 0; HP max halved; Disadvantage.",
-    "Lvl 6: Death."
-  ];
-
-  let currentChar = null, session = null, canEdit = false;
-  let manageTab = "appearance", actionFilter = "all", invFilter = "all", featFilter = "all", bgSub = "journey", manageGearOpen = false;
-  let saveTimer = null, pendingCtxRoll = null, pendingCritWeapon = null;
-
-  function esc(v) { return String(v == null ? "" : v).replace(/[&<>"']/g, function (c) { return { "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]; }); }
-  function modOf(score) { return Math.floor((Number(score || 10) - 10) / 2); }
-  function fmtMod(n) { return (n >= 0 ? "+" : "") + n; }
-  function profBonus() { return Math.ceil(Math.max(1, Number(currentChar.level || 1)) / 4) + 1; }
-
-  function ensureSheetDefaults(char) {
-    const starter = SPStore.createStarterCharacter();
-    char.sheet = Object.assign({}, starter.sheet, char.sheet || {});
-    char.sheet.abilities = Object.assign({}, starter.sheet.abilities, char.sheet.abilities || {});
-    char.sheet.savingThrows = Object.assign({}, starter.sheet.savingThrows, char.sheet.savingThrows || {});
-    char.sheet.skills = Object.assign({}, starter.sheet.skills, char.sheet.skills || {});
-    char.sheet.expertise = Array.isArray(char.sheet.expertise) ? char.sheet.expertise : [];
-    char.sheet.shadowAdvantages = Array.isArray(char.sheet.shadowAdvantages) ? char.sheet.shadowAdvantages : ["int", "wis", "cha"];
-    char.sheet.inventory = Array.isArray(char.sheet.inventory) ? char.sheet.inventory : [];
-    char.sheet.customActions = Array.isArray(char.sheet.customActions) ? char.sheet.customActions : [
-      { id: "ca-1", name: "Cunning Action (Dash / Disengage / Hide)", kind: "Bonus Action", maxUses: 0, used: 0, desc: "Take Dash, Disengage, or Hide as a Bonus Action on your turn." }
-    ];
-    char.sheet.features = Array.isArray(char.sheet.features) ? char.sheet.features : [
-      { title: "Shadow Path: " + (char.sheet.shadowPath || "Dragon-Sickness"), kind: "calling", desc: "LotRR Core Rules — Shadow weakness & Calling trait." },
-      { title: "Sneak Attack", kind: "calling", desc: "Once per turn, deal extra damage on finesse or ranged attacks when you have advantage or an ally within 5 ft." }
-    ];
-    char.sheet.mount = Object.assign({ name: "", conMod: 0, daysMounted: 0 }, char.sheet.mount || {});
-    char.sheet.dutyBonuses = Object.assign({ guide: 0, scout: 0, lookout: 0, hunter: 0 }, char.sheet.dutyBonuses || {});
-    char.sheet.bgTheme = char.sheet.bgTheme || "mirkwood-night";
-    char.sheet.outlineTheme = char.sheet.outlineTheme || "lorien-gold";
-    char.sheet.portraitFrame = char.sheet.portraitFrame || "silver-ring";
-    char.sheet.portraitCrop = Object.assign({ scale: 1, x: 50, y: 50 }, char.sheet.portraitCrop || {});
-    char.sheet.hitDie = char.sheet.hitDie || "1d8";
-    return char;
-  }
-
-  function computeAc() {
-    const s = currentChar.sheet;
-    if (s.acOverride != null && s.acOverride !== "" && Number.isFinite(Number(s.acOverride))) {
-      return { ac: Number(s.acOverride), note: "Manual override", breakdown: "Manual AC override set to " + Number(s.acOverride) + "." };
-    }
-    const dex = modOf(s.abilities.dex);
-    const armors = s.inventory.filter(function (i) { return i.equipped && i.category === "Armor"; });
-    const shields = s.inventory.filter(function (i) { return i.equipped && i.category === "Shield"; });
-    const shieldBonus = shields.reduce(function (sum, sh) { return sum + (Number(sh.acBase || sh.acBonus || 2) || 2); }, 0);
-    if (!armors.length) {
-      const total = 10 + dex + shieldBonus;
-      return { ac: total, note: "Unarmored", breakdown: "10 (Base Unarmored) " + fmtMod(dex) + " (DEX)" + (shieldBonus ? " +" + shieldBonus + " (Shield)" : "") + " = " + total };
-    }
-    const armor = armors[0], base = Number(armor.acBase || 11);
-    const maxDex = armor.maxDex == null || armor.maxDex === "" ? 99 : Number(armor.maxDex);
-    const appliedDex = Math.min(dex, maxDex), total = base + appliedDex + shieldBonus;
-    return { ac: total, note: armor.name + (shieldBonus ? " + Shield" : ""), breakdown: base + " (" + armor.name + ") " + fmtMod(appliedDex) + " (DEX" + (maxDex < 99 ? ", capped +" + maxDex : "") + ")" + (shieldBonus ? " +" + shieldBonus + " (Shield)" : "") + " = " + total };
-  }
-
-  function queueSave() {
-    if (!canEdit) return;
-    document.getElementById("saveStatus").textContent = "Saving…";
-    clearTimeout(saveTimer);
-    saveTimer = setTimeout(async function () {
-      try { currentChar.sheet.ac = computeAc().ac; await SPStore.saveCharacter(currentChar); document.getElementById("saveStatus").textContent = "Saved"; }
-      catch (_) { document.getElementById("saveStatus").textContent = "Save error"; }
-    }, 350);
-  }
-
-  function executeRoll(spec, mode) {
-    if (spec.kind === "d20") {
-      const r1 = Math.floor(Math.random() * 20) + 1, r2 = Math.floor(Math.random() * 20) + 1;
-      const kept = mode === "adv" ? Math.max(r1, r2) : mode === "dis" ? Math.min(r1, r2) : r1;
-      const isCrit = Boolean(spec.weapon && kept === 20), isFumble = kept === 1;
-      const total = kept + Number(spec.bonus || 0);
-      const diceVis = mode === "normal"
-        ? [{ sides: 20, value: r1, kept: true, crit: isCrit }]
-        : [{ sides: 20, value: r1, kept: r1 === kept, crit: isCrit && r1 === kept }, { sides: 20, value: r2, kept: r2 === kept, crit: isCrit && r2 === kept }];
-      if (window.SPDice) SPDice.rollVisual(diceVis);
-      pendingCritWeapon = isCrit ? spec.weapon : null;
-      const detail = (mode === "normal" ? "d20 (" + r1 + ")" : (mode === "adv" ? "Advantage [" + r1 + ", " + r2 + "] → " + kept : "Disadvantage [" + r1 + ", " + r2 + "] → " + kept)) + " " + fmtMod(Number(spec.bonus || 0));
-      const extraHtml = isCrit && spec.weapon ? '<button type="button" class="primary" id="rollCritDmgBtn">Roll Critical Damage (2× Dice)</button>' : "";
-      showRollToast(spec.label, total, detail, isCrit ? "CRITICAL HIT!" : isFumble ? "Nat 1" : "", extraHtml);
-      if (isCrit && spec.weapon) {
-        document.getElementById("rollCritDmgBtn").addEventListener("click", function () {
-          executeRoll({ kind: "damage", label: spec.weapon.name + " Critical Damage", dice: spec.weapon.damage, bonus: spec.weapon.mod, sneak: document.getElementById("sneakToggle").checked, crit: true }, "normal");
-        });
-      }
-    } else if (spec.kind === "damage") {
-      const useCrit = Boolean(spec.crit || (spec.weaponName && pendingCritWeapon && pendingCritWeapon.name === spec.weaponName));
-      if (useCrit) pendingCritWeapon = null;
-      const m = String(spec.dice || "1d6").trim().match(/^(\d+)d(\d+)$/i);
-      const baseCount = m ? Math.min(12, Number(m[1])) : 1, count = useCrit ? baseCount * 2 : baseCount, sides = m ? Math.min(100, Number(m[2])) : 6;
-      const rolls = [], vis = [];
-      for (let i = 0; i < count; i++) { const v = Math.floor(Math.random() * sides) + 1; rolls.push(v); vis.push({ sides: sides, value: v, kept: true, crit: useCrit }); }
-      let sneakSum = 0, sneakRolls = [];
-      if (spec.sneak) {
-        const sd = Math.ceil(Math.max(1, Number(currentChar.level || 1)) / 2) * (useCrit ? 2 : 1);
-        for (let i = 0; i < sd; i++) { const sv = Math.floor(Math.random() * 6) + 1; sneakRolls.push(sv); sneakSum += sv; vis.push({ sides: 6, value: sv, kept: true, crit: useCrit }); }
-      }
-      if (window.SPDice) SPDice.rollVisual(vis);
-      const total = rolls.reduce(function (a, b) { return a + b; }, 0) + Number(spec.bonus || 0) + sneakSum;
-      const detail = count + "d" + sides + " [" + rolls.join("+") + "] " + fmtMod(Number(spec.bonus || 0)) + (spec.sneak ? " + Sneak [" + sneakRolls.join("+") + "]" : "");
-      showRollToast(spec.label + (useCrit ? " (Critical)" : ""), total, detail, useCrit ? "2× DICE!" : "", "");
-    }
-  }
-
-  function showRollToast(title, total, breakdown, tagText, extraHtml) {
-    document.getElementById("rollTitle").innerHTML = esc(currentChar.name + " · " + title) + (tagText ? '<span class="crit-tag">' + esc(tagText) + '</span>' : '');
-    document.getElementById("rollTotal").textContent = String(total);
-    document.getElementById("rollBreakdown").textContent = breakdown;
-    document.getElementById("rollExtraAction").innerHTML = extraHtml || "";
-    document.getElementById("rollToast").hidden = false;
-    SPStore.postTableEvent("roll", { character: currentChar.name, title: title, total: total, breakdown: breakdown }).catch(function () {});
-  }
-
-  function openModal(title, htmlContent, actions) {
-    document.getElementById("modalTitle").textContent = title;
-    document.getElementById("modalBody").innerHTML = htmlContent;
-    const actBox = document.getElementById("modalActions");
-    actBox.replaceChildren();
-    (actions || [{ label: "Close", primary: true }]).forEach(function (a) {
-      const btn = document.createElement("button"); btn.type = "button";
-      if (a.primary) btn.className = "primary"; if (a.danger) btn.className = "danger";
-      btn.textContent = a.label;
-      btn.addEventListener("click", function () { if (!a.onClick || a.onClick() !== false) closeModal(); });
-      actBox.appendChild(btn);
-    });
-    document.getElementById("sheetModal").hidden = false;
-  }
-  function closeModal() { document.getElementById("sheetModal").hidden = true; }
-
-  function inspectStat(what) {
-    const s = currentChar.sheet, pb = profBonus(), exh = Number(s.exhaustion || 0);
-    if (what === "origin") {
-      openModal(currentChar.name + " — Origin & Standing",
-        "<p><strong>Culture:</strong> " + esc(currentChar.culture || "—") + (currentChar.subculture ? " (" + esc(currentChar.subculture) + ")" : "") + "</p>" +
-        "<p><strong>Background & Calling:</strong> " + esc(currentChar.background || "—") + " · " + esc(currentChar.calling || "—") + "</p>" +
-        "<p><strong>Standard of Living:</strong> " + esc(currentChar.standard_of_living || "Common") + " (determines starting equipment budget and hospitality expectations in settlements).</p>");
-    } else if (what === "ac") {
-      const ac = computeAc();
-      openModal("Armor Class (" + ac.ac + ")", "<p><strong>What it is:</strong> How difficult you are to strike in combat. Enemies must meet or exceed your AC with their attack roll to hit you.</p><p><strong>Calculation:</strong> " + esc(ac.breakdown) + "</p>");
-    } else if (what === "initiative") {
-      const dex = modOf(s.abilities.dex);
-      openModal("Initiative (" + fmtMod(dex) + ")", "<p><strong>What it is:</strong> Rolled once at the start of Combat (d20 + Initiative) to decide turn order.</p><p><strong>Calculation:</strong> Dexterity modifier (" + fmtMod(dex) + ").</p>");
-    } else if (what === "speed") {
-      const raw = Number(s.speed || 25), eff = exh >= 5 ? 0 : exh >= 2 ? Math.floor(raw / 2) : raw;
-      openModal("Walking Speed (" + eff + " ft.)", "<p><strong>What it is:</strong> How many feet you can move on your turn in combat, and the Company’s overland Journey pace.</p><p><strong>Calculation:</strong> Base Culture Speed (" + raw + " ft.)" + (exh >= 5 ? " → 0 ft. (Exhaustion 5)" : exh >= 2 ? " ÷ 2 = " + eff + " ft. (Exhaustion 2+)" : "") + ".</p>");
-    } else if (what === "proficiency") {
-      openModal("Proficiency Bonus (" + fmtMod(pb) + ")", "<p><strong>What it is:</strong> Added to Skills, Saving Throws, Weapons, and Tools you are trained in (doubled for Expertise).</p><p><strong>Calculation:</strong> Level " + Number(currentChar.level || 1) + " grants " + fmtMod(pb) + ".</p>");
-    } else if (what === "inspiration") {
-      openModal("Heroic Inspiration", "<p><strong>What it is:</strong> Awarded by the Lorekeeper for valiant deeds, roleplaying, or a Joyful Sight on the road.</p><p><strong>How to use:</strong> Spend Inspiration before making an Attack roll, Saving Throw, or Ability Check to roll with <strong>Advantage</strong> (or give an ally Advantage).</p>");
-    } else if (what === "hp") {
-      const rawMax = Number(s.maxHp || 9), effMax = exh >= 4 ? Math.max(1, Math.floor(rawMax / 2)) : rawMax;
-      openModal("Hit Points (" + Number(s.currentHp ?? effMax) + " / " + effMax + ")",
-        "<p><strong>Current / Max HP:</strong> Represents stamina and luck in battle. At 0 HP you fall Unconscious and make Death Saving Throws.</p>" +
-        "<p><strong>Temporary HP (" + Number(s.tempHp || 0) + "):</strong> Absorbs damage before your real HP is reduced.</p>" +
-        (exh >= 4 ? "<p><strong>Exhaustion Penalty:</strong> Level 4+ halves your Maximum HP (" + rawMax + " → " + effMax + ").</p>" : ""));
-    } else if (what === "exhaustion") {
-      openModal("Exhaustion (" + exh + " / 6)",
-        "<p>Accumulated from Journey fatigue, forced marches, and harsh conditions. A safe Long Rest reduces Exhaustion by 1.</p>" +
-        "<ul>" + EXHAUSTION_NOTES.slice(1).map(function (line, i) {
-          return '<li style="' + (i + 1 <= exh ? 'color:var(--accent-ink);font-weight:600' : '') + '">' + esc(line) + '</li>';
-        }).join("") + "</ul>");
-    } else if (what === "shadow") {
-      openModal("Shadow (" + Number(s.shadow || 0) + ")",
-        "<p><strong>Shadow Path:</strong> " + esc(s.shadowPath || "None set") + "</p>" +
-        "<p><strong>How Shadow works:</strong> Anguish, misdeeds, and Dark Places add Shadow points. If your Shadow equals or exceeds your Wisdom score (<strong>" + Number(s.abilities.wis) + "</strong>), you become <strong>Miserable</strong>—at risk of a Bout of Madness if you roll badly on Shadow tests.</p>");
-    } else if (what === "shadowAdv") {
-      openModal("Advantage Against Shadow", "<p>Hobbits and certain stout-hearted folk resist the Enemy’s corruption better than most. You roll <strong>two d20s and keep the higher</strong> on Saving Throws against Shadow and Corruption for the listed abilities.</p>");
-    } else if (what === "savingThrows") {
-      openModal("Saving Throws", "<p>Rolled to resist sudden danger, fear, or Shadow corruption. Proficient saves (filled dot) add your <strong>Proficiency Bonus (" + fmtMod(pb) + ")</strong> to the ability modifier.</p>");
-    } else if (what === "sensesOverview") {
-      openModal("Passive Senses", "<p>Calculated as <strong>10 + Skill Bonus</strong>. Used automatically when you aren't actively searching—especially by the Lorekeeper when enemies try to ambush the Company on a Journey.</p>");
-    } else if (what === "proficiencies") {
-      openModal("Proficiencies & Training", "<p><strong>Armor:</strong> Wearing armor you aren't proficient in imposes Disadvantage on STR/DEX rolls and checks.</p><p><strong>Weapons:</strong> Only proficient weapons add your Proficiency Bonus (" + fmtMod(pb) + ") to Attack rolls.</p><p><strong>Tools & Languages:</strong> Tools (like Cartographer’s Tools for a Guide) add Proficiency when used properly.</p>");
-    } else if (what === "skillsOverview") {
-      openModal("Lord of the Rings 5e Skills", "<p>Click any skill name to read what it covers. Filled dot = <strong>Proficient (+" + pb + ")</strong>; double ring = <strong>Expertise (+" + (pb * 2) + ")</strong>.</p>");
-    } else if (what === "load") {
-      const str = Number(s.abilities.str || 10);
-      openModal("Equipment Load & Carrying Capacity", "<p><strong>Total Load:</strong> Sum of all carried items (weight × quantity).</p><p><strong>Carrying Capacity:</strong> Strength (" + str + ") × 15 = <strong>" + (str * 15) + " lb</strong> maximum before being heavily encumbered.</p>");
-    } else if (what.startsWith("sense:")) {
-      const sk = what.slice(6), meta = SKILLS.find(function (x) { return x[0] === sk; });
-      const isExp = s.expertise.includes(sk), isProf = Boolean(s.skills[sk]) || isExp;
-      const abMod = modOf(s.abilities[meta[1].toLowerCase()]), pPart = isExp ? pb * 2 : isProf ? pb : 0;
-      openModal("Passive " + meta[2] + " (" + (10 + abMod + pPart) + ")", "<p>" + esc(meta[3]) + "</p><p><strong>Calculation:</strong> 10 + " + meta[1] + " (" + fmtMod(abMod) + ") + Proficiency (" + fmtMod(pPart) + ") = <strong>" + (10 + abMod + pPart) + "</strong>.</p>");
-    } else if (what.startsWith("skill:")) {
-      const sk = what.slice(6), meta = SKILLS.find(function (x) { return x[0] === sk; });
-      const isExp = s.expertise.includes(sk), isProf = Boolean(s.skills[sk]) || isExp;
-      const abMod = modOf(s.abilities[meta[1].toLowerCase()]), pPart = isExp ? pb * 2 : isProf ? pb : 0;
-      openModal(meta[2] + " (" + meta[1] + ")", "<p>" + esc(meta[3]) + "</p><p><strong>Calculation:</strong> " + meta[1] + " Modifier (" + fmtMod(abMod) + ") " + (isExp ? "+ Expertise (" + fmtMod(pb * 2) + ")" : isProf ? "+ Proficiency (" + fmtMod(pb) + ")" : "+ 0 (Not proficient)") + " = <strong>" + fmtMod(abMod + pPart) + "</strong>.</p>");
-    } else if (what.startsWith("ab:")) {
-      const k = what.slice(3), pair = ABILITIES.find(function (a) { return a[0] === k; }), sc = Number(s.abilities[k] || 10);
-      openModal(pair[1] + " (" + sc + " · " + fmtMod(modOf(sc)) + ")", "<p>" + esc(pair[2]) + "</p><p><strong>Modifier Formula:</strong> (Score " + sc + " − 10) ÷ 2 rounded down = <strong>" + fmtMod(modOf(sc)) + "</strong>.</p>");
-    } else if (what.startsWith("combat:")) {
-      const act = what.slice(7);
-      openModal("Combat Action: " + act, "<p>" + esc(COMBAT_ACTIONS[act] || "Standard 5e combat action.") + "</p>");
-    } else if (what.startsWith("props:")) {
-      const rawProps = what.slice(6).split(",").map(function (x) { return x.trim(); }).filter(Boolean);
-      const html = rawProps.map(function (p) {
-        const key = Object.keys(WEAPON_PROPS).find(function (k) { return p.toLowerCase().includes(k); });
-        return "<p><strong>" + esc(p) + ":</strong> " + esc(key ? WEAPON_PROPS[key] : "Special weapon property.") + "</p>";
-      }).join("");
-      openModal("Weapon Properties", html || "<p>Standard weapon.</p>");
-    }
-  }
-
-  function compressImageFile(file) {
-    return new Promise(function (resolve, reject) {
-      if (!file || !file.type.startsWith("image/")) { reject(new Error("Drop a valid image file.")); return; }
-      const r = new FileReader();
-      r.onload = function () {
-        const img = new Image();
-        img.onload = function () {
-          const max = 420, sc = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
-          const c = document.createElement("canvas");
-          c.width = Math.max(1, Math.round(img.naturalWidth * sc));
-          c.height = Math.max(1, Math.round(img.naturalHeight * sc));
-          c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
-          resolve(c.toDataURL("image/jpeg", 0.84));
-        };
-        img.src = String(r.result);
-      };
-      r.readAsDataURL(file);
-    });
-  }
-
-  function portraitStyleAttr(crop) {
-    const sc = Number(crop && crop.scale || 1);
-    const tx = (50 - Number(crop && crop.x != null ? crop.x : 50)) * 0.7;
-    const ty = (50 - Number(crop && crop.y != null ? crop.y : 50)) * 0.7;
-    return "transform:translate(" + tx + "%," + ty + "%) scale(" + sc + ")";
-  }
-
-  function openPortraitModal() {
-    if (!canEdit) return;
-    const s = currentChar.sheet, crop = Object.assign({ scale: 1, x: 50, y: 50 }, s.portraitCrop || {});
-    let tempUrl = currentChar.portrait_url || "";
-    openModal("Customize Portrait & Frame",
-      '<div style="display:flex;gap:16px;align-items:center;flex-wrap:wrap;margin-bottom:12px">' +
-        '<div class="portrait-wrap" id="cropPreviewWrap" data-frame="' + esc(s.portraitFrame) + '" style="width:96px;height:96px;flex:0 0 96px">' +
-          '<div class="portrait-inner" id="cropPreviewBox"></div>' +
-        '</div>' +
-        '<div style="flex:1;min-width:210px">' +
-          '<label style="display:block;font-size:12px;margin-bottom:6px">Upload image:<input type="file" id="pFileInput" accept="image/*" style="width:100%;margin-top:4px"></label>' +
-          '<label style="display:block;font-size:12px">Or paste URL:<input type="url" id="pUrlInput" value="' + esc(/^https?:\/\//i.test(tempUrl) ? tempUrl : "") + '" placeholder="https://…" style="width:100%;margin-top:4px"></label>' +
-        '</div>' +
-      '</div>' +
-      '<div class="manage-grid">' +
-        '<label>Zoom (<span id="pZoomVal">' + Math.round(crop.scale * 100) + '%</span>)<input type="range" id="pZoom" min="1" max="2.6" step="0.05" value="' + crop.scale + '"></label>' +
-        '<label>Left / Right<input type="range" id="pX" min="0" max="100" value="' + crop.x + '"></label>' +
-        '<label>Up / Down<input type="range" id="pY" min="0" max="100" value="' + crop.y + '"></label>' +
-        '<label>Portrait Frame<select id="pFrame">' +
-          '<option value="silver-ring"' + (s.portraitFrame === "silver-ring" ? " selected" : "") + '>Ring of Silver</option>' +
-          '<option value="elven-leaf"' + (s.portraitFrame === "elven-leaf" ? " selected" : "") + '>Elven Leaf</option>' +
-          '<option value="dwarven-knot"' + (s.portraitFrame === "dwarven-knot" ? " selected" : "") + '>Dwarven Stone</option>' +
-          '<option value="ranger-crest"' + (s.portraitFrame === "ranger-crest" ? " selected" : "") + '>Ranger Crest</option>' +
-        '</select></label>' +
-      '</div>',
-      [
-        { label: "Remove Portrait", danger: true, onClick: function () { currentChar.portrait_url = ""; queueSave(); renderAll(); } },
-        { label: "Cancel" },
-        { label: "Save Portrait", primary: true, onClick: function () {
-          currentChar.portrait_url = tempUrl;
-          s.portraitFrame = document.getElementById("pFrame").value;
-          s.portraitCrop = { scale: Number(document.getElementById("pZoom").value), x: Number(document.getElementById("pX").value), y: Number(document.getElementById("pY").value) };
-          queueSave(); renderAll();
-        }}
-      ]
-    );
-    function updatePreview() {
-      const box = document.getElementById("cropPreviewBox");
-      const nextCrop = { scale: Number(document.getElementById("pZoom").value), x: Number(document.getElementById("pX").value), y: Number(document.getElementById("pY").value) };
-      document.getElementById("pZoomVal").textContent = Math.round(nextCrop.scale * 100) + "%";
-      document.getElementById("cropPreviewWrap").setAttribute("data-frame", document.getElementById("pFrame").value);
-      if (tempUrl) box.innerHTML = '<img src="' + esc(tempUrl) + '" style="' + portraitStyleAttr(nextCrop) + '">';
-      else box.textContent = (currentChar.name || "?").trim().charAt(0).toUpperCase();
-    }
-    updatePreview();
-    document.getElementById("pFileInput").addEventListener("change", async function () {
-      if (this.files && this.files[0]) { tempUrl = await compressImageFile(this.files[0]); updatePreview(); }
-    });
-    document.getElementById("pUrlInput").addEventListener("change", function () { tempUrl = this.value.trim(); updatePreview(); });
-    ["pZoom","pX","pY","pFrame"].forEach(function (id) { document.getElementById(id).addEventListener("input", updatePreview); });
-  }
-
-  function openItemModal(itemId) {
-    const item = currentChar.sheet.inventory.find(function (i) { return i.id === itemId; });
-    if (!item) return;
-    openModal(item.name,
-      '<p><strong>Category:</strong> ' + esc(item.category) + ' · <strong>Load:</strong> ' + Number(item.load || 0) + ' lb each</p>' +
-      (item.damage ? '<p><strong>Damage:</strong> ' + esc(item.damage) + '</p>' : '') +
-      (item.acBase ? '<p><strong>Armor Base AC:</strong> ' + Number(item.acBase) + '</p>' : '') +
-      (item.properties ? '<p><strong>Properties:</strong> ' + esc(item.properties) + '</p>' : '') +
-      (canEdit ? '<label style="display:block;font-size:12px;margin-top:10px">Quantity:<input id="itemQtyEdit" type="number" min="0" value="' + Number(item.qty || 1) + '" style="width:90px;margin-left:8px"></label>' : ''),
-      canEdit ? [
-        { label: "Delete Item", danger: true, onClick: function () { currentChar.sheet.inventory = currentChar.sheet.inventory.filter(function (i) { return i.id !== item.id; }); queueSave(); renderAll(); } },
-        { label: "Cancel" },
-        { label: "Save Quantity", primary: true, onClick: function () { item.qty = Math.max(0, Number(document.getElementById("itemQtyEdit").value || 0)); queueSave(); renderAll(); } }
-      ] : [{ label: "Close", primary: true }]
-    );
-  }
-
-  function renderManageDrawerBody() {
-    const box = document.getElementById("manageBody"), s = currentChar.sheet;
-    if (manageTab === "appearance") {
-      const bgs = [
-        ["mirkwood-night","Mirkwood Night"],["fangorn-moss","Fangorn Moss"],["shire-vellum","Aged Shire Vellum"],
-        ["bag-end-hearth","Bag End Hearth"],["rivendell-dusk","Rivendell Dusk"],["lothlorien-silverwood","Lothlórien Silverwood"],
-        ["moria-slate","Mines of Moria"],["pelargir-sea","Pelargir Sea"],["edoras-meadow","Edoras Meadow"],
-        ["citadel-marble","Citadel Marble"],["erebor-basalt","Erebor Basalt"],["mount-doom","Mount Doom Ember"]
-      ];
-      const outs = [
-        ["lorien-gold","Lórien Gold"],["mithril-silver","Mithril Silver"],["elven-emerald","Elven Emerald"],
-        ["rohan-copper","Rohan Copper"],["numenorean-azure","Númenórean Azure"],["gondor-crimson","Gondor Crimson"],
-        ["shire-sage","Shire Sage"],["evenstar-lavender","Evenstar Lavender"],["sunlit-amber","Sunlit Amber"],
-        ["belfalas-teal","Belfalas Teal"],["mallorn-bronze","Mallorn Bronze"],["arnor-rosegold","Arnor Rose-Gold"],
-        ["ithilien-moss","Ithilien Moss"],["starlight-ivory","Starlight Ivory"]
-      ];
-      box.innerHTML =
-        '<div class="manage-grid">' +
-          '<label>Background<select data-s="bgTheme">' + bgs.map(function (b) { return '<option value="' + b[0] + '"' + (s.bgTheme === b[0] ? " selected" : "") + '>' + b[1] + '</option>'; }).join("") + '</select></label>' +
-          '<label>Outline Color<select data-s="outlineTheme">' + outs.map(function (o) { return '<option value="' + o[0] + '"' + (s.outlineTheme === o[0] ? " selected" : "") + '>' + o[1] + '</option>'; }).join("") + '</select></label>' +
-          '<label>Portrait Frame<select data-s="portraitFrame">' +
-            '<option value="silver-ring"' + (s.portraitFrame === "silver-ring" ? " selected" : "") + '>Ring of Silver</option>' +
-            '<option value="elven-leaf"' + (s.portraitFrame === "elven-leaf" ? " selected" : "") + '>Elven Leaf</option>' +
-            '<option value="dwarven-knot"' + (s.portraitFrame === "dwarven-knot" ? " selected" : "") + '>Dwarven Stone</option>' +
-            '<option value="ranger-crest"' + (s.portraitFrame === "ranger-crest" ? " selected" : "") + '>Ranger Crest</option>' +
-          '</select></label>' +
-        '</div>' +
-        '<p class="muted" style="margin-top:12px">Click your portrait on the sheet to upload, drop, zoom, or pan your character art.</p>';
-    } else if (manageTab === "levels") {
-      const nextLvl = Math.min(20, Number(currentChar.level || 1) + 1), nextPb = Math.ceil(nextLvl / 4) + 1;
-      box.innerHTML =
-        '<div style="padding:10px;border:1px solid var(--line);border-radius:7px;background:var(--card-inner);margin-bottom:12px">' +
-          '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px">' +
-            '<div><strong>Level ' + Number(currentChar.level || 1) + '</strong><div class="muted">Proficiency ' + fmtMod(profBonus()) + ' · Hit Die ' + esc(s.hitDie) + '</div></div>' +
-            '<button type="button" class="primary" id="levelUpBtn">Level Up → ' + nextLvl + '</button>' +
-          '</div>' +
-          '<div class="muted" style="margin-top:6px">Level ' + nextLvl + ' Proficiency: ' + fmtMod(nextPb) + '.</div>' +
-        '</div>' +
-        '<div class="manage-grid">' +
-          '<label>Level<input data-m="level" type="number" min="1" max="20" value="' + Number(currentChar.level || 1) + '"></label>' +
-          '<label>Hit Die<select data-s="hitDie">' + ["1d6","1d8","1d10","1d12"].map(function (v) { return '<option' + (s.hitDie === v ? ' selected' : '') + '>' + v + '</option>'; }).join("") + '</select></label>' +
-          '<label>Max HP<input data-s="maxHp" type="number" min="1" value="' + Number(s.maxHp || 9) + '"></label>' +
-          '<label>Speed (ft)<input data-s="speed" type="number" min="5" step="5" value="' + Number(s.speed || 25) + '"></label>' +
-          '<label>AC Override<input data-s="acOverride" type="number" placeholder="Auto" value="' + esc(s.acOverride == null ? "" : s.acOverride) + '"></label>' +
-          ABILITIES.map(function (p) {
-            return '<label>' + p[1] + '<input data-ab="' + p[0] + '" type="number" min="1" max="30" value="' + Number(s.abilities[p[0]] || 10) + '"></label>';
-          }).join("") +
-        '</div>' +
-        '<p class="muted" style="margin-top:10px">While Manage Character is open, click any Saving Throw or Skill circle on the sheet to toggle Proficiency or Expertise.</p>';
-
-      document.getElementById("levelUpBtn").addEventListener("click", function () {
-        const sides = Number((s.hitDie.match(/d(\d+)/) || [0, 8])[1]), con = modOf(s.abilities.con), avg = Math.floor(sides / 2) + 1 + con;
-        openModal("Level Up to Level " + nextLvl,
-          '<p>Increase Max HP by rolling <strong>' + esc(s.hitDie) + fmtMod(con) + '</strong> or taking the fixed average (<strong>+' + Math.max(1, avg) + '</strong>):</p>' +
-          '<div style="display:flex;gap:8px;align-items:center;margin-top:10px">' +
-            '<button type="button" id="lvlRollHpBtn">🎲 Roll Hit Die</button>' +
-            '<input id="lvlHpGainInput" type="number" min="1" value="' + Math.max(1, avg) + '" style="width:90px"> Max HP gained' +
-          '</div>',
-          [
-            { label: "Cancel" },
-            { label: "Confirm Level " + nextLvl, primary: true, onClick: function () {
-              const gain = Math.max(1, Number(document.getElementById("lvlHpGainInput").value || 1));
-              currentChar.level = nextLvl; s.maxHp = Number(s.maxHp || 9) + gain; s.currentHp = Number(s.currentHp || 0) + gain;
-              queueSave(); renderAll(); renderManageDrawerBody();
-            }}
-          ]
-        );
-        document.getElementById("lvlRollHpBtn").addEventListener("click", function () {
-          const r = Math.floor(Math.random() * sides) + 1;
-          if (window.SPDice) SPDice.rollVisual([{ sides: sides, value: r, kept: true }]);
-          document.getElementById("lvlHpGainInput").value = String(Math.max(1, r + con));
-        });
-      });
-    } else {
-      box.innerHTML =
-        '<div class="manage-grid">' +
-          '<label>Name<input data-m="name" value="' + esc(currentChar.name) + '"></label>' +
-          '<label>Heroic Culture<input data-m="culture" value="' + esc(currentChar.culture) + '"></label>' +
-          '<label>Subculture<input data-m="subculture" value="' + esc(currentChar.subculture) + '"></label>' +
-          '<label>Background<input data-m="background" value="' + esc(currentChar.background) + '"></label>' +
-          '<label>Calling<input data-m="calling" value="' + esc(currentChar.calling) + '"></label>' +
-          '<label>Standard of Living<select data-m="standard_of_living">' +
-            ["Frugal","Common","Prosperous","Rich"].map(function (v) { return '<option' + (currentChar.standard_of_living === v ? ' selected' : '') + '>' + v + '</option>'; }).join("") +
-          '</select></label>' +
-          '<label>Armor Proficiencies<input data-s="armorProfs" value="' + esc(s.armorProfs || "Light Armor") + '"></label>' +
-          '<label>Weapon Proficiencies<input data-s="weaponProfs" value="' + esc(s.weaponProfs || "Simple Weapons, Shortsword") + '"></label>' +
-          '<label style="grid-column:1 / -1">Tools &amp; Languages<input data-s="toolLangs" value="' + esc(s.toolLangs || "Westron") + '"></label>' +
-        '</div>';
-    }
-  }
-
-  function renderAll() {
-    ensureSheetDefaults(currentChar);
-    const s = currentChar.sheet;
-    document.body.setAttribute("data-bg", s.bgTheme || "mirkwood-night");
-    document.body.setAttribute("data-outline", s.outlineTheme || "lorien-gold");
-    document.getElementById("portraitWrap").setAttribute("data-frame", s.portraitFrame || "silver-ring");
-    document.getElementById("accessBadge").textContent = canEdit ? "Owner / LM Editable" : "View Only";
-    document.getElementById("activeCompanyBadge").hidden = !currentChar.is_active_company;
-
-    const pBox = document.getElementById("heroPortrait");
-    if (currentChar.portrait_url && (/^https?:\/\//i.test(currentChar.portrait_url) || /^data:image\//i.test(currentChar.portrait_url))) {
-      pBox.innerHTML = '<img src="' + esc(currentChar.portrait_url) + '" alt="' + esc(currentChar.name) + '" style="' + portraitStyleAttr(s.portraitCrop) + '">';
-    } else {
-      pBox.textContent = (currentChar.name || "?").trim().charAt(0).toUpperCase();
-    }
-    document.getElementById("heroName").textContent = currentChar.name;
-    document.getElementById("heroSubtitle").textContent = [
-      currentChar.culture, currentChar.subculture, currentChar.background, currentChar.calling, "Level " + Number(currentChar.level || 1)
-    ].filter(Boolean).join(" · ");
-
-    const pb = profBonus();
-    document.getElementById("profBonusVal").textContent = fmtMod(pb);
-    const exh = Math.max(0, Math.min(6, Number(s.exhaustion || 0))), rawSpeed = Number(s.speed || 25);
-    const effSpeed = exh >= 5 ? 0 : exh >= 2 ? Math.floor(rawSpeed / 2) : rawSpeed;
-    document.getElementById("speedVal").textContent = effSpeed + " ft.";
-    document.getElementById("inspirationBtn").textContent = s.inspiration ? "✦" : "✧";
-    document.getElementById("inspirationText").textContent = s.inspiration ? "Inspired" : "None";
-    document.getElementById("initiativeBtn").textContent = fmtMod(modOf(s.abilities.dex));
-
-    const ac = computeAc();
-    document.getElementById("acVal").textContent = String(ac.ac);
-    document.getElementById("acNote").textContent = ac.note;
-
-    const rawMax = Number(s.maxHp || 9), effMax = exh >= 4 ? Math.max(1, Math.floor(rawMax / 2)) : rawMax;
-    document.getElementById("curHpVal").textContent = String(Number(s.currentHp ?? effMax));
-    document.getElementById("maxHpVal").textContent = String(effMax);
-    document.getElementById("tempHpVal").textContent = String(Number(s.tempHp || 0));
-    document.getElementById("exhaustionVal").textContent = exh + " / 6";
-    document.getElementById("shadowVal").textContent = String(Number(s.shadow || 0));
-    document.getElementById("exhaustionEffectText").textContent = EXHAUSTION_NOTES[exh] || EXHAUSTION_NOTES[0];
-
-    const abBox = document.getElementById("abilityCards");
-    abBox.replaceChildren();
-    ABILITIES.forEach(function (pair) {
-      const key = pair[0], label = pair[1], score = Number(s.abilities[key] || 10), m = modOf(score);
-      const card = document.createElement("div");
-      card.className = "stat-card";
-      card.innerHTML = '<div class="stat-label" data-inspect="ab:' + key + '">' + label + '</div>' +
-        '<button type="button" class="stat-mod" data-roll-spec=\'' + esc(JSON.stringify({ kind: "d20", label: label + " Check", bonus: m })) + '\'>' + fmtMod(m) + '</button>' +
-        '<div><span class="stat-score" data-inspect="ab:' + key + '">' + score + '</span></div>';
-      abBox.appendChild(card);
-    });
-
-    const savesBox = document.getElementById("savesGrid");
-    savesBox.replaceChildren();
-    ABILITIES.forEach(function (pair) {
-      const key = pair[0], prof = Boolean(s.savingThrows[key]), bonus = modOf(s.abilities[key]) + (prof ? pb : 0);
-      const btn = document.createElement("button");
-      btn.type = "button"; btn.className = "save-pill"; btn.dataset.saveKey = key;
-      btn.dataset.rollSpec = JSON.stringify({ kind: "d20", label: key.toUpperCase() + " Saving Throw", bonus: bonus });
-      btn.innerHTML = '<span><span class="dot' + (prof ? ' prof' : '') + '"></span>' + key.toUpperCase() + '</span><strong>' + fmtMod(bonus) + '</strong>';
-      savesBox.appendChild(btn);
-    });
-    const advBox = document.getElementById("shadowAdvList");
-    advBox.replaceChildren();
-    (s.shadowAdvantages || []).forEach(function (k) {
-      const div = document.createElement("div");
-      div.className = "shadow-adv-item"; div.dataset.inspect = "shadowAdv";
-      div.innerHTML = '<span class="adv-badge">A</span> on ' + esc(k.toUpperCase()) + ' against Shadow';
-      advBox.appendChild(div);
-    });
-
-    const skillsBox = document.getElementById("skillsList");
-    skillsBox.replaceChildren();
-    const skillTotals = {};
-    SKILLS.forEach(function (sk) {
-      const key = sk[0], ab = sk[1].toLowerCase(), label = sk[2];
-      const isExp = s.expertise.includes(key), isProf = Boolean(s.skills[key]) || isExp;
-      const bonus = modOf(s.abilities[ab]) + (isExp ? pb * 2 : isProf ? pb : 0);
-      skillTotals[key] = bonus;
-      const row = document.createElement("div");
-      row.className = "skill-row";
-      row.innerHTML = '<button type="button" data-toggle-skill="' + key + '" style="padding:2px;border:0;background:transparent"><span class="dot' + (isExp ? ' exp' : isProf ? ' prof' : '') + '"></span></button>' +
-        '<span class="skill-mod">' + sk[1] + '</span>' +
-        '<span class="skill-name" data-inspect="skill:' + key + '">' + label + '</span>' +
-        '<button type="button" class="skill-btn" data-roll-spec=\'' + esc(JSON.stringify({ kind: "d20", label: label, bonus: bonus })) + '\'>' + fmtMod(bonus) + '</button>';
-      skillsBox.appendChild(row);
-    });
-
-    document.getElementById("sensesList").innerHTML =
-      '<div class="sense-row" data-inspect="sense:perception"><strong>' + (10 + skillTotals.perception) + '</strong><span>Passive Perception</span></div>' +
-      '<div class="sense-row" data-inspect="sense:investigation"><strong>' + (10 + skillTotals.investigation) + '</strong><span>Passive Investigation</span></div>' +
-      '<div class="sense-row" data-inspect="sense:insight"><strong>' + (10 + skillTotals.insight) + '</strong><span>Passive Insight</span></div>';
-
-    document.getElementById("profSummary").innerHTML =
-      '<strong>Armor:</strong> ' + esc(s.armorProfs || "Light Armor") +
-      '<br><strong>Weapons:</strong> ' + esc(s.weaponProfs || "Simple Weapons, Shortsword") +
-      '<br><strong>Tools &amp; Languages:</strong> ' + esc(s.toolLangs || "Westron");
-
-    document.getElementById("actionsAttackBlock").hidden = !["all","attack"].includes(actionFilter);
-    document.getElementById("actionsBonusBlock").hidden = !["all","bonus"].includes(actionFilter);
-    document.getElementById("actionsReactionBlock").hidden = !["all","reaction"].includes(actionFilter);
-    document.getElementById("actionsOtherBlock").hidden = !["all","other"].includes(actionFilter);
-
-    const sneakDice = Math.ceil(Math.max(1, Number(currentChar.level || 1)) / 2) + "d6";
-    document.getElementById("sneakDiceLabel").textContent = sneakDice;
-    const body = document.getElementById("actionsBody");
-    body.replaceChildren();
-    s.inventory.filter(function (i) { return i.equipped && i.category === "Weapon"; }).forEach(function (w) {
-      const finesse = /finesse/i.test(w.properties || "");
-      const strM = modOf(s.abilities.str), dexM = modOf(s.abilities.dex);
-      const abMod = w.ability === "dex" || (finesse && dexM > strM) ? dexM : strM;
-      const hit = abMod + pb, wPayload = { name: w.name, damage: w.damage || "1d6", mod: abMod };
-      const tr = document.createElement("tr");
-      tr.innerHTML = '<td><strong>' + esc(w.name) + '</strong></td>' +
-        '<td>' + esc(w.range || "5 ft.") + '</td>' +
-        '<td><button type="button" data-roll-spec=\'' + esc(JSON.stringify({ kind: "d20", label: w.name + " Attack", bonus: hit, weapon: wPayload })) + '\'>' + fmtMod(hit) + '</button></td>' +
-        '<td><button type="button" data-roll-spec=\'' + esc(JSON.stringify({ kind: "damage", label: w.name + " Damage", weaponName: w.name, dice: w.damage || "1d6", bonus: abMod, sneakEligible: true })) + '\'>' + esc((w.damage || "1d6") + fmtMod(abMod)) + '</button></td>' +
-        '<td><span class="prop-link" data-inspect="props:' + esc(w.properties || "") + '">' + esc(w.properties || "Standard") + '</span></td>';
-      body.appendChild(tr);
-    });
-    const uHit = modOf(s.abilities.str) + pb, uDmg = Math.max(1, 1 + modOf(s.abilities.str));
-    const uTr = document.createElement("tr");
-    uTr.innerHTML = '<td>Unarmed Strike</td><td>5 ft.</td>' +
-      '<td><button type="button" data-roll-spec=\'' + esc(JSON.stringify({ kind: "d20", label: "Unarmed Strike", bonus: uHit, weapon: { name: "Unarmed Strike", damage: "1d1", mod: uDmg - 1 } })) + '\'>' + fmtMod(uHit) + '</button></td>' +
-      '<td><button type="button" data-roll-spec=\'' + esc(JSON.stringify({ kind: "damage", label: "Unarmed Strike Damage", weaponName: "Unarmed Strike", dice: "1d1", bonus: uDmg - 1 })) + '\'>' + uDmg + '</button></td>' +
-      '<td class="muted">Bludgeoning / Grapple / Shove</td>';
-    body.appendChild(uTr);
-
-    const caBox = document.getElementById("customActionsList");
-    caBox.replaceChildren();
-    s.customActions.forEach(function (ca) {
-      const row = document.createElement("div");
-      row.className = "resource-row";
-      let boxes = "";
-      for (let u = 0; u < Number(ca.maxUses || 0); u++) {
-        boxes += '<input type="checkbox" data-use-ca="' + esc(ca.id) + '" ' + (u < Number(ca.used || 0) ? "checked" : "") + '>';
-      }
-      row.innerHTML = '<div><strong>' + esc(ca.name) + '</strong><small class="muted" style="display:block">' + esc(ca.desc || "") + '</small></div>' +
-        '<div style="display:flex;align-items:center;gap:8px">' +
-          (boxes ? '<div class="use-checks">' + boxes + '</div>' : '') +
-          (canEdit ? '<button type="button" class="danger" data-del-ca="' + esc(ca.id) + '" style="padding:3px 7px">✕</button>' : '') +
-        '</div>';
-      caBox.appendChild(row);
-    });
-
-    const pillBox = document.getElementById("combatActionsPills");
-    pillBox.replaceChildren();
-    Object.keys(COMBAT_ACTIONS).forEach(function (act) {
-      const b = document.createElement("button");
-      b.type = "button"; b.className = "combat-pill"; b.dataset.inspect = "combat:" + act; b.textContent = act;
-      pillBox.appendChild(b);
-    });
-
-    document.getElementById("invCount").textContent = String(s.inventory.length);
-    document.getElementById("livingVal").textContent = currentChar.standard_of_living || "Common";
-    let totalLoad = 0;
-    const invBox = document.getElementById("inventoryList");
-    invBox.replaceChildren();
-    s.inventory.forEach(function (item) {
-      totalLoad += Number(item.load || 0) * Number(item.qty || 1);
-      if (invFilter === "equipped" && !item.equipped) return;
-      if (invFilter === "weapons" && item.category !== "Weapon") return;
-      if (invFilter === "armor" && !["Armor","Shield"].includes(item.category)) return;
-      if (invFilter === "gear" && ["Weapon","Armor","Shield"].includes(item.category)) return;
-      const row = document.createElement("div");
-      row.className = "inv-item";
-      const canEquip = ["Weapon", "Armor", "Shield"].includes(item.category);
-      row.innerHTML =
-        '<div class="inv-item-info" data-item-info="' + esc(item.id) + '">' +
-          '<strong>' + esc(item.name) + (Number(item.qty || 1) > 1 ? ' ×' + Number(item.qty) : '') + '</strong>' +
-          '<small>' + esc(item.category) + ' · Load ' + Number(item.load || 0) +
-          (item.damage ? ' · ' + esc(item.damage) : '') +
-          (item.acBase ? ' · AC ' + Number(item.acBase) : '') +
-          (item.properties ? ' · ' + esc(item.properties) : '') + '</small></div>' +
-        '<div>' +
-          (canEquip ? '<button type="button" class="' + (item.equipped ? 'primary' : '') + '" data-equip-id="' + esc(item.id) + '" ' + (!canEdit ? 'disabled' : '') + '>' + (item.equipped ? 'Equipped' : 'Equip') + '</button>' : '') +
-        '</div>';
-      invBox.appendChild(row);
-    });
-    document.getElementById("totalLoadVal").textContent = String(Math.round(totalLoad * 10) / 10) + " lb";
-
-    const fBox = document.getElementById("featuresList");
-    fBox.replaceChildren();
-    s.features.forEach(function (f, idx) {
-      const fk = f.kind || "calling";
-      if (featFilter !== "all" && fk !== featFilter) return;
-      const box = document.createElement("div");
-      box.className = "inv-item";
-      box.innerHTML = '<div><strong>' + esc(f.title) + '</strong><small>' + esc(fk.toUpperCase()) + ' · ' + esc(f.desc) + '</small></div>' +
-        (canEdit ? '<button type="button" class="danger" data-del-feat="' + idx + '">✕</button>' : '');
-      fBox.appendChild(box);
-    });
-
-    document.getElementById("shadowPathInput").value = s.shadowPath || "";
-    document.getElementById("bondsInput").value = s.bonds || "";
-    document.getElementById("mountNameInput").value = s.mount.name || "";
-    document.getElementById("mountConInput").value = Number(s.mount.conMod || 0);
-    document.getElementById("daysMountedInput").value = Number(s.mount.daysMounted || 0);
-    document.getElementById("dutyGuideInput").value = Number(s.dutyBonuses.guide || 0);
-    document.getElementById("dutyScoutInput").value = Number(s.dutyBonuses.scout || 0);
-    document.getElementById("dutyLookoutInput").value = Number(s.dutyBonuses.lookout || 0);
-    document.getElementById("dutyHunterInput").value = Number(s.dutyBonuses.hunter || 0);
-    document.getElementById("charNotesInput").value = s.notes || "";
-    document.getElementById("manageToggleBtn").hidden = !canEdit;
-  }
-
-  const pWrap = document.getElementById("portraitWrap");
-  pWrap.addEventListener("click", openPortraitModal);
-  pWrap.addEventListener("dragover", function (e) { e.preventDefault(); });
-  pWrap.addEventListener("drop", async function (e) {
-    e.preventDefault(); if (!canEdit) return;
-    const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
-    if (f) { currentChar.portrait_url = await compressImageFile(f); queueSave(); renderAll(); }
-  });
-
-  const sndBtn = document.getElementById("soundToggleBtn");
-  function syncSoundBtn() { sndBtn.textContent = (!window.SPDice || SPDice.isSoundEnabled()) ? "🔊 Dice Sound: On" : "🔇 Dice Sound: Off"; }
-  sndBtn.addEventListener("click", function () { if (window.SPDice) SPDice.setSoundEnabled(!SPDice.isSoundEnabled()); syncSoundBtn(); });
-  syncSoundBtn();
-
-  const drawer = document.getElementById("manageDrawer");
-  document.getElementById("manageToggleBtn").addEventListener("click", function () { drawer.hidden = false; renderManageDrawerBody(); });
-  document.getElementById("closeManageBtn").addEventListener("click", function () { drawer.hidden = true; });
-  drawer.addEventListener("click", function (e) { if (e.target === drawer) drawer.hidden = true; });
-  document.getElementById("manageTabs").addEventListener("click", function (e) {
-    const btn = e.target.closest("[data-mtab]"); if (!btn) return;
-    manageTab = btn.dataset.mtab;
-    document.querySelectorAll("#manageTabs button").forEach(function (b) { b.setAttribute("aria-pressed", String(b === btn)); });
-    renderManageDrawerBody();
-  });
-  document.getElementById("manageBody").addEventListener("change", function (e) {
-    if (!canEdit) return;
-    if (e.target.dataset.m) currentChar[e.target.dataset.m] = e.target.dataset.m === "level" ? Number(e.target.value) : e.target.value;
-    if (e.target.dataset.s) {
-      const k = e.target.dataset.s;
-      const strKeys = ["bgTheme","outlineTheme","portraitFrame","hitDie","armorProfs","weaponProfs","toolLangs"];
-      currentChar.sheet[k] = strKeys.includes(k) ? e.target.value : (e.target.value === "" ? null : Number(e.target.value));
-    }
-    if (e.target.dataset.ab) currentChar.sheet.abilities[e.target.dataset.ab] = Number(e.target.value || 10);
-    queueSave(); renderAll();
-  });
-
-  document.getElementById("addCustomActionBtn").addEventListener("click", function () {
-    if (!canEdit) return;
-    openModal("Add Custom Action or Resource",
-      '<div class="manage-grid">' +
-        '<label style="grid-column:1 / -1">Action / Ability Name<input id="caName" placeholder="e.g. Second Wind or Lucky Pipe"></label>' +
-        '<label>Uses per Rest (0 = passive)<input id="caUses" type="number" min="0" max="10" value="1"></label>' +
-        '<label>Notes<input id="caDesc" placeholder="Short description"></label>' +
-      '</div>',
-      [
-        { label: "Cancel" },
-        { label: "Add", primary: true, onClick: function () {
-          const n = document.getElementById("caName").value.trim(); if (!n) return;
-          currentChar.sheet.customActions.push({ id: "ca-" + Date.now(), name: n, maxUses: Math.max(0, Number(document.getElementById("caUses").value || 0)), used: 0, desc: document.getElementById("caDesc").value.trim() });
-          queueSave(); renderAll();
-        }}
-      ]
-    );
-  });
-  document.getElementById("oppAttackBtn").addEventListener("click", function () {
-    const w = currentChar.sheet.inventory.find(function (i) { return i.equipped && i.category === "Weapon" && !/\//.test(i.range || ""); });
-    const ab = w && /finesse/i.test(w.properties || "") ? Math.max(modOf(currentChar.sheet.abilities.str), modOf(currentChar.sheet.abilities.dex)) : modOf(currentChar.sheet.abilities.str);
-    const hit = ab + profBonus();
-    executeRoll({ kind: "d20", label: "Opportunity Attack (" + (w ? w.name : "Unarmed") + ")", bonus: hit, weapon: w ? { name: w.name, damage: w.damage || "1d6", mod: ab } : null }, "normal");
-  });
-
-  document.getElementById("manageGearToggleBtn").addEventListener("click", function () { manageGearOpen = !manageGearOpen; document.getElementById("manageGearDrawer").hidden = !manageGearOpen; });
-  document.getElementById("closeManageGearBtn").addEventListener("click", function () { manageGearOpen = false; document.getElementById("manageGearDrawer").hidden = true; });
-  document.getElementById("openCustomItemBtn").addEventListener("click", function () {
-    if (!canEdit) return;
-    openModal("Add Custom Item",
-      '<div class="manage-grid">' +
-        '<label>Item Name<input id="cName" placeholder="e.g. Elven Cloak"></label>' +
-        '<label>Category<select id="cCat"><option>Gear</option><option>Weapon</option><option>Armor</option><option>Shield</option><option>Consumable</option></select></label>' +
-        '<label>Quantity<input id="cQty" type="number" min="1" value="1"></label>' +
-        '<label>Load (lb)<input id="cLoad" type="number" min="0" step="0.5" value="1"></label>' +
-        '<label>Damage / AC Base<input id="cStat" placeholder="e.g. 1d8 or 12"></label>' +
-        '<label>Properties<input id="cProps" placeholder="e.g. Finesse, Light"></label>' +
-      '</div>',
-      [
-        { label: "Cancel" },
-        { label: "Add Item", primary: true, onClick: function () {
-          const name = document.getElementById("cName").value.trim(); if (!name) return;
-          const cat = document.getElementById("cCat").value, stat = document.getElementById("cStat").value.trim();
-          const item = { id: "itm-" + Date.now(), name: name, category: cat, qty: Math.max(1, Number(document.getElementById("cQty").value || 1)), load: Math.max(0, Number(document.getElementById("cLoad").value || 0)), properties: document.getElementById("cProps").value.trim(), equipped: false };
-          if (cat === "Weapon") item.damage = stat || "1d6";
-          if (cat === "Armor" || cat === "Shield") item.acBase = Number(stat) || (cat === "Shield" ? 2 : 11);
-          currentChar.sheet.inventory.push(item); queueSave(); renderAll();
-        }}
-      ]
-    );
-  });
-
-  document.getElementById("shortRestBtn").addEventListener("click", function () {
-    if (!canEdit) return;
-    const con = modOf(currentChar.sheet.abilities.con), die = currentChar.sheet.hitDie || "1d8";
-    openModal("Take a Short Rest",
-      '<p>Catch your breath and bind wounds. Roll a Hit Die (<strong>' + esc(die) + ' ' + fmtMod(con) + ' CON</strong>) or enter HP healed:</p>' +
-      '<div style="display:flex;gap:8px;align-items:center;margin-top:10px">' +
-        '<button type="button" id="rollHitDieBtn">🎲 Roll ' + esc(die) + fmtMod(con) + '</button>' +
-        '<input id="srHealInput" type="number" min="0" value="0" style="width:90px"> HP' +
-      '</div>',
-      [
-        { label: "Cancel" },
-        { label: "Complete Short Rest", primary: true, onClick: function () {
-          const heal = Math.max(0, Number(document.getElementById("srHealInput").value || 0));
-          currentChar.sheet.currentHp = Math.min(Number(currentChar.sheet.maxHp || 9), Number(currentChar.sheet.currentHp || 0) + heal);
-          queueSave(); renderAll();
-        }}
-      ]
-    );
-    document.getElementById("rollHitDieBtn").addEventListener("click", function () {
-      const sides = Number((die.match(/d(\d+)/) || [0, 8])[1]), r = Math.floor(Math.random() * sides) + 1;
-      if (window.SPDice) SPDice.rollVisual([{ sides: sides, value: r, kept: true }]);
-      document.getElementById("srHealInput").value = String(Math.max(1, r + con));
-    });
-  });
-
-  document.getElementById("longRestBtn").addEventListener("click", function () {
-    if (!canEdit) return;
-    const exh = Number(currentChar.sheet.exhaustion || 0);
-    openModal("Take a Long Rest",
-      '<p>A full night’s haven rest restores:</p>' +
-      '<ul><li><strong>Hit Points</strong> to Maximum (' + Number(currentChar.sheet.maxHp || 9) + ')</li>' +
-      '<li><strong>Exhaustion</strong> reduced by 1 level (' + exh + ' → ' + Math.max(0, exh - 1) + ')</li><li>All limited-use resources reset.</li></ul>',
-      [
-        { label: "Cancel" },
-        { label: "Complete Long Rest", primary: true, onClick: function () {
-          currentChar.sheet.exhaustion = Math.max(0, exh - 1);
-          currentChar.sheet.currentHp = Number(currentChar.sheet.maxHp || 9);
-          currentChar.sheet.tempHp = 0;
-          (currentChar.sheet.customActions || []).forEach(function (ca) { ca.used = 0; });
-          queueSave(); renderAll();
-        }}
-      ]
-    );
-  });
-
-  document.getElementById("inspirationBtn").addEventListener("click", function (e) { e.stopPropagation(); if (!canEdit) return; currentChar.sheet.inspiration = !currentChar.sheet.inspiration; queueSave(); renderAll(); });
-  document.getElementById("healBtn").addEventListener("click", function () { if (!canEdit) return; const d = Math.max(1, Number(document.getElementById("hpDeltaInput").value || 1)); currentChar.sheet.currentHp = Math.min(Number(currentChar.sheet.maxHp || 9), Number(currentChar.sheet.currentHp || 0) + d); queueSave(); renderAll(); });
-  document.getElementById("dmgBtn").addEventListener("click", function () { if (!canEdit) return; const d = Math.max(1, Number(document.getElementById("hpDeltaInput").value || 1)); currentChar.sheet.currentHp = Math.max(0, Number(currentChar.sheet.currentHp || 0) - d); queueSave(); renderAll(); });
-  document.getElementById("exhUpBtn").addEventListener("click", function () { if (!canEdit) return; currentChar.sheet.exhaustion = Math.min(6, Number(currentChar.sheet.exhaustion || 0) + 1); queueSave(); renderAll(); });
-  document.getElementById("exhDownBtn").addEventListener("click", function () { if (!canEdit) return; currentChar.sheet.exhaustion = Math.max(0, Number(currentChar.sheet.exhaustion || 0) - 1); queueSave(); renderAll(); });
-  document.getElementById("shadUpBtn").addEventListener("click", function () { if (!canEdit) return; currentChar.sheet.shadow = Number(currentChar.sheet.shadow || 0) + 1; queueSave(); renderAll(); });
-  document.getElementById("shadDownBtn").addEventListener("click", function () { if (!canEdit) return; currentChar.sheet.shadow = Math.max(0, Number(currentChar.sheet.shadow || 0) - 1); queueSave(); renderAll(); });
-
-  document.querySelector(".tabs").addEventListener("click", function (e) {
-    const btn = e.target.closest("[data-tab]"); if (!btn) return;
-    document.querySelectorAll(".tabs button").forEach(function (b) { b.setAttribute("aria-pressed", String(b === btn)); });
-    document.querySelectorAll(".tab-panel").forEach(function (p) { p.hidden = p.id !== "tab-" + btn.dataset.tab; });
-  });
-  document.getElementById("actionFilterTabs").addEventListener("click", function (e) {
-    const btn = e.target.closest("[data-af]"); if (!btn) return;
-    actionFilter = btn.dataset.af;
-    document.querySelectorAll("#actionFilterTabs button").forEach(function (b) { b.setAttribute("aria-pressed", String(b === btn)); });
-    renderAll();
-  });
-  document.getElementById("invFilterTabs").addEventListener("click", function (e) {
-    const btn = e.target.closest("[data-if]"); if (!btn) return;
-    invFilter = btn.dataset.if;
-    document.querySelectorAll("#invFilterTabs button").forEach(function (b) { b.setAttribute("aria-pressed", String(b === btn)); });
-    renderAll();
-  });
-  document.getElementById("featFilterTabs").addEventListener("click", function (e) {
-    const btn = e.target.closest("[data-ff]"); if (!btn) return;
-    featFilter = btn.dataset.ff;
-    document.querySelectorAll("#featFilterTabs button").forEach(function (b) { b.setAttribute("aria-pressed", String(b === btn)); });
-    renderAll();
-  });
-  document.getElementById("bgSubTabs").addEventListener("click", function (e) {
-    const btn = e.target.closest("[data-bf]"); if (!btn) return;
-    bgSub = btn.dataset.bf;
-    document.querySelectorAll("#bgSubTabs button").forEach(function (b) { b.setAttribute("aria-pressed", String(b === btn)); });
-    document.getElementById("bgBlockJourney").hidden = bgSub !== "journey";
-    document.getElementById("bgBlockShadow").hidden = bgSub !== "shadow";
-    document.getElementById("bgBlockNotes").hidden = bgSub !== "notes";
-  });
-
-  document.getElementById("sheetMain").addEventListener("click", function (e) {
-    document.getElementById("rollCtxMenu").hidden = true;
-    const manageOpenNow = !drawer.hidden;
-
-    if (e.target.id === "initiativeBtn") { executeRoll({ kind: "d20", label: "Initiative", bonus: modOf(currentChar.sheet.abilities.dex) }, "normal"); return; }
-
-    const saveBtn = e.target.closest("[data-save-key]");
-    if (saveBtn && manageOpenNow && canEdit) { const k = saveBtn.dataset.saveKey; currentChar.sheet.savingThrows[k] = !currentChar.sheet.savingThrows[k]; queueSave(); renderAll(); return; }
-
-    const togSkill = e.target.closest("[data-toggle-skill]");
-    if (togSkill && manageOpenNow && canEdit) {
-      const k = togSkill.dataset.toggleSkill, isExp = currentChar.sheet.expertise.includes(k), isProf = Boolean(currentChar.sheet.skills[k]);
-      if (!isProf && !isExp) currentChar.sheet.skills[k] = true;
-      else if (isProf && !isExp) currentChar.sheet.expertise.push(k);
-      else { currentChar.sheet.skills[k] = false; currentChar.sheet.expertise = currentChar.sheet.expertise.filter(function (x) { return x !== k; }); }
-      queueSave(); renderAll(); return;
-    }
-
-    const rollEl = e.target.closest("[data-roll-spec]");
-    if (rollEl) { const spec = JSON.parse(rollEl.dataset.rollSpec); if (spec.sneakEligible) spec.sneak = document.getElementById("sneakToggle").checked; executeRoll(spec, "normal"); return; }
-
-    const itemInfo = e.target.closest("[data-item-info]");
-    if (itemInfo) { openItemModal(itemInfo.dataset.itemInfo); return; }
-
-    const inspEl = e.target.closest("[data-inspect]");
-    if (inspEl) { inspectStat(inspEl.dataset.inspect); return; }
-
-    const useCa = e.target.closest("[data-use-ca]");
-    if (useCa && canEdit) {
-      const ca = currentChar.sheet.customActions.find(function (x) { return x.id === useCa.dataset.useCa; });
-      if (ca) { ca.used = useCa.parentElement.querySelectorAll("input:checked").length; queueSave(); }
-      return;
-    }
-    const delCa = e.target.closest("[data-del-ca]");
-    if (delCa && canEdit) { currentChar.sheet.customActions = currentChar.sheet.customActions.filter(function (x) { return x.id !== delCa.dataset.delCa; }); queueSave(); renderAll(); return; }
-
-    const eqBtn = e.target.closest("[data-equip-id]");
-    if (eqBtn && canEdit) {
-      const item = currentChar.sheet.inventory.find(function (i) { return i.id === eqBtn.dataset.equipId; });
-      if (item) {
-        if (!item.equipped && item.category === "Armor") currentChar.sheet.inventory.forEach(function (i) { if (i.category === "Armor") i.equipped = false; });
-        item.equipped = !item.equipped; queueSave(); renderAll();
-      }
-      return;
-    }
-
-    const delFeat = e.target.closest("[data-del-feat]");
-    if (delFeat && canEdit) { currentChar.sheet.features.splice(Number(delFeat.dataset.delFeat), 1); queueSave(); renderAll(); }
-  });
-
-  document.getElementById("sheetMain").addEventListener("contextmenu", function (e) {
-    let spec = null;
-    if (e.target.id === "initiativeBtn") spec = { kind: "d20", label: "Initiative", bonus: modOf(currentChar.sheet.abilities.dex) };
-    else { const rollEl = e.target.closest("[data-roll-spec]"); if (rollEl) spec = JSON.parse(rollEl.dataset.rollSpec); }
-    if (!spec || spec.kind !== "d20") return;
-    e.preventDefault();
-    pendingCtxRoll = spec;
-    const menu = document.getElementById("rollCtxMenu");
-    menu.hidden = false;
-    menu.style.left = Math.min(window.innerWidth - 205, e.clientX) + "px";
-    menu.style.top = Math.min(window.innerHeight - 135, e.clientY) + "px";
-  });
-  document.getElementById("rollCtxMenu").addEventListener("click", function (e) {
-    const btn = e.target.closest("[data-ctx-mode]"); if (!btn || !pendingCtxRoll) return;
-    executeRoll(pendingCtxRoll, btn.dataset.ctxMode); pendingCtxRoll = null; this.hidden = true;
-  });
-  document.addEventListener("click", function (e) { if (!e.target.closest("#rollCtxMenu")) document.getElementById("rollCtxMenu").hidden = true; });
-
-  document.getElementById("quickAddGearBtn").addEventListener("click", function () {
-    if (!canEdit) return;
-    const raw = document.getElementById("quickGearSelect").value; if (!raw) return;
-    const p = raw.split("|");
-    const item = { id: "itm-" + Date.now(), name: p[0], category: p[1], qty: Number(p[2] || 1), load: Number(p[3] || 0), equipped: false };
-    if (p[1] === "Weapon") { item.damage = p[4]; item.ability = p[5]; item.range = p[6]; item.properties = p[7]; }
-    if (p[1] === "Armor") { item.acBase = Number(p[4]); item.maxDex = p[5] ? Number(p[5]) : null; }
-    if (p[1] === "Shield") { item.acBase = Number(p[4] || 2); }
-    currentChar.sheet.inventory.push(item); document.getElementById("quickGearSelect").value = ""; queueSave(); renderAll();
-  });
-
-  document.getElementById("addFeatBtn").addEventListener("click", function () {
-    if (!canEdit) return;
-    const t = document.getElementById("newFeatTitle").value.trim(), d = document.getElementById("newFeatDesc").value.trim(), k = document.getElementById("newFeatKind").value;
-    if (!t) return;
-    currentChar.sheet.features.push({ title: t, kind: k, desc: d });
-    document.getElementById("newFeatTitle").value = ""; document.getElementById("newFeatDesc").value = ""; queueSave(); renderAll();
-  });
-
-  ["shadowPathInput","bondsInput","mountNameInput","mountConInput","daysMountedInput","dutyGuideInput","dutyScoutInput","dutyLookoutInput","dutyHunterInput","charNotesInput"].forEach(function (id) {
-    document.getElementById(id).addEventListener("change", function () {
-      if (!canEdit) return;
-      const s = currentChar.sheet;
-      s.shadowPath = document.getElementById("shadowPathInput").value.trim();
-      s.bonds = document.getElementById("bondsInput").value.trim();
-      s.mount = { name: document.getElementById("mountNameInput").value.trim(), conMod: Number(document.getElementById("mountConInput").value || 0), daysMounted: Number(document.getElementById("daysMountedInput").value || 0) };
-      s.dutyBonuses = { guide: Number(document.getElementById("dutyGuideInput").value || 0), scout: Number(document.getElementById("dutyScoutInput").value || 0), lookout: Number(document.getElementById("dutyLookoutInput").value || 0), hunter: Number(document.getElementById("dutyHunterInput").value || 0) };
-      s.notes = document.getElementById("charNotesInput").value;
-      queueSave();
-    });
-  });
-
-  document.getElementById("closeToastBtn").addEventListener("click", function () { document.getElementById("rollToast").hidden = true; });
-  document.getElementById("sheetModal").addEventListener("click", function (e) { if (e.target === this) closeModal(); });
-
-  async function boot() {
-    session = await SPStore.getSession();
-    if (!session) { document.getElementById("loadingBox").innerHTML = '<div class="panel">Please <a class="nav-btn primary" href="hub.html">Sign In at Campaign Hub</a> first.</div>'; return; }
-    const params = new URLSearchParams(window.location.search), wantedId = params.get("id"), list = await SPStore.listCharacters();
-    currentChar = (wantedId && list.find(function (c) { return c.id === wantedId; })) || list.find(function (c) { return c.owner_id === session.userId; }) || list[0] || null;
-    if (!currentChar) { document.getElementById("loadingBox").innerHTML = '<div class="panel">No character found yet. <a class="nav-btn primary" href="hub.html">Return to Campaign Hub</a> to create one.</div>'; return; }
-    canEdit = currentChar.owner_id === session.userId || session.role === "lorekeeper";
-    document.getElementById("loadingBox").hidden = true; document.getElementById("sheetMain").hidden = false;
-    renderAll();
-  }
-
-  boot().catch(function (err) { document.getElementById("loadingBox").innerHTML = '<div class="panel">Could not load sheet: ' + esc(err.message) + '</div>'; });
-})();
-</script>
+<script src="js/lotrr-data.js"></script>
+<script src="js/lotrr-rules.js"></script>
+<script src="js/sp-sheet.js"></script>
 </body>
 </html>
