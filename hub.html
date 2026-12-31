@@ -278,6 +278,10 @@
     await SPStore.demoSignIn("player", document.getElementById("demoName").value.trim() || "Traveller");
     await refresh();
   });
+  document.getElementById("googleSignInButton").addEventListener("click", async function () {
+    try { await SPStore.signInWithGoogle(); }
+    catch (err) { showAuthStatus(err.message, true); }
+  });
   document.getElementById("demoLorekeeperButton").addEventListener("click", async function () {
     await SPStore.demoSignIn("lorekeeper", document.getElementById("demoName").value.trim() || "Lorekeeper");
     await refresh();
