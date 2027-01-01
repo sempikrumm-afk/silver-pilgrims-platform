@@ -1027,6 +1027,8 @@
     const rollEl=e.target.closest("[data-roll-spec]");
     if(rollEl){const spec=JSON.parse(rollEl.dataset.rollSpec);if(spec.sneakEligible)spec.sneak=document.getElementById("sneakToggle").checked;executeRoll(spec,"normal");return;}
     const itemInfo=e.target.closest("[data-item-info]"); if(itemInfo){openItemModal(itemInfo.dataset.itemInfo);return;}
+  const editHpEl=e.target.closest("[data-edit-hp]");
+    if(editHpEl&&canEdit){startInlineHpEdit(editHpEl.dataset.editHp);return;}
     const inspEl=e.target.closest("[data-inspect]"); if(inspEl){inspectStat(inspEl.dataset.inspect);return;}
     const useCa=e.target.closest("[data-use-ca]");
     if(useCa&&canEdit){const ca=currentChar.sheet.customActions.find(function(x){return x.id===useCa.dataset.useCa;});if(ca){ca.used=useCa.parentElement.querySelectorAll("input:checked").length;queueSave();}return;}
