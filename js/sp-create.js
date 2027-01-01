@@ -24,6 +24,7 @@
     ["ithilien-moss","Ithilien Moss"],["starlight-ivory","Starlight Ivory"]
   ];
 
+  // Tolkien vector emblems matching the D&D Beyond class/culture sigils
   const EMBLEMS = {
     captain:'<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><polygon points="12 2 14.5 9.5 22 12 14.5 14.5 12 22 9.5 14.5 2 12 9.5 9.5"/><circle cx="12" cy="12" r="2.2"/></svg>',
     champion:'<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 7c0 6 3 10 8 13 5-3 8-7 8-13l-4 2-4-4-4 4-4-2z"/></svg>',
@@ -105,26 +106,27 @@
     return out;
   }
 
+  function autoAssignSuggested(){
+    const cal=getCalling(), order=cal.suggested.concat(AB_KEYS.filter(function(k){return !cal.suggested.includes(k);}));
+    if(draft.abilityMethod==="colville"&&draft.colvillePool){
+      const sortedIdx=draft.colvillePool.map(function(v,i){return{v:v,i:i};}).sort(function(a,b){return b.v-a.v;}).map(function(x){return x.i;});
+      order.forEach(function(k,idx){draft.colvilleAssign[k]=sortedIdx[idx];});
+    }else{
+      const arr=[15,14,13,12,10,8];
+      draft.abilityMethod="standard";
+      order.forEach(function(k,idx){draft.baseScores[k]=arr[idx];});
+    }
+  }
+
   function activeRawTools(){
     const c=getCulture(),sc=getSubculture(),bg=getBackground(),cal=getCalling(), raw=[];
     const cChoice=c.toolChoice||(sc&&sc.toolChoice)||null;
-    if(cChoice){
-      const selVal=(cChoice.includes(draft.cultureToolPick))?draft.cultureToolPick:cChoice[0];
-      raw.push({src:sc?sc.name:c.name,val:selVal});
-    }
+    if(cChoice)raw.push({src:sc?sc.name:c.name,val:cChoice.includes(draft.cultureToolPick)?draft.cultureToolPick:cChoice[0]});
     if(sc&&sc.toolFixed)raw.push({src:sc.name,val:sc.toolFixed});
-    if(bg.tools&&bg.tools.length){
-      const bgVal=bg.tools.includes(draft.bgToolPick)?draft.bgToolPick:bg.tools[0];
-      raw.push({src:"Background: "+bg.name,val:bgVal});
-    }
-    if(cal.toolCount>=1&&cal.toolPool&&cal.toolPool.length){
-      const t1=cal.toolPool.includes(draft.callingToolPick1)?draft.callingToolPick1:cal.toolPool[0];
-      raw.push({src:"Calling: "+cal.name,val:t1});
-    }
-    if(cal.toolCount>=2&&cal.toolPool&&cal.toolPool.length){
-      const t2=cal.toolPool.includes(draft.callingToolPick2)?draft.callingToolPick2:(cal.toolPool[1]||cal.toolPool[0]);
-      raw.push({src:"Calling: "+cal.name,val:t2});
-    }
+    const bgPick=(bg.tools&&bg.tools.includes(draft.bgToolPick))?draft.bgToolPick:((bg.tools&&bg.tools[0])||"");
+    if(bgPick)raw.push({src:"Background: "+bg.name,val:bgPick});
+    if(cal.toolCount>=1)raw.push({src:"Calling: "+cal.name,val:cal.toolPool.includes(draft.callingToolPick1)?draft.callingToolPick1:cal.toolPool[0]});
+    if(cal.toolCount>=2)raw.push({src:"Calling: "+cal.name,val:cal.toolPool.includes(draft.callingToolPick2)?draft.callingToolPick2:(cal.toolPool[1]||cal.toolPool[0])});
     return raw;
   }
   function resolveToolName(raw){
@@ -274,6 +276,23 @@
     saveTimer=setTimeout(function(){saveDraftNow(false).catch(function(){});},600);
   }
 
+  function compressImageFile(file){
+    return new Promise(function(resolve,reject){
+      if(!file||!file.type.startsWith("image/")){reject(new Error("Drop a valid image file."));return;}
+      const r=new FileReader();
+      r.onload=function(){
+        const img=new Image();
+        img.onload=function(){
+          const max=420,sc=Math.min(1,max/Math.max(img.naturalWidth,img.naturalHeight));
+          const cv=document.createElement("canvas"); cv.width=Math.max(1,Math.round(img.naturalWidth*sc)); cv.height=Math.max(1,Math.round(img.naturalHeight*sc));
+          cv.getContext("2d").drawImage(img,0,0,cv.width,cv.height); resolve(cv.toDataURL("image/jpeg",0.84));
+        };
+        img.src=String(r.result);
+      };
+      r.readAsDataURL(file);
+    });
+  }
+  function portraitStyleAttr(crop){const sc=Number(crop&&crop.scale||1),tx=(50-Number(crop&&crop.x!=null?crop.x:50))*0.7,ty=(50-Number(crop&&crop.y!=null?crop.y:50))*0.7;return "transform:translate("+tx+"%,"+ty+"%) scale("+sc+")";}
   function showError(msg){const el=document.getElementById("stepError");el.textContent=msg||"";el.hidden=!msg;}
   function applyLiveTheme(){document.body.setAttribute("data-bg",draft.bgTheme);document.body.setAttribute("data-outline",draft.outlineTheme);}
 
@@ -340,19 +359,8 @@
           AB_KEYS.map(function(k){return '<option value="'+k+'"'+(draft.rangerAnyAsi===k?' selected':'')+'>'+AB_NAMES[k]+'</option>';}).join("")+'</select></label></div>';
       }
       body.innerHTML=html;
-      body.querySelectorAll("[data-culture]").forEach(function(b){
-        b.addEventListener("click",function(){
-          draft.cultureId=b.dataset.culture;
-          const nc=getCulture();
-          draft.subcultureId=nc.subcultures[0]?nc.subcultures[0].id:"";
-          draft.backgroundIdx=0; draft.cultureSkillPicks=[]; draft.callingSkillPicks=[]; draft.cultureToolPick=""; draft.bgToolPick="";
-          draft.virtueId=nc.startingVirtue?getAllVirtuesForCulture()[0].id:"";
-          renderStep();
-        });
-      });
-      body.querySelectorAll("[data-sub]").forEach(function(b){
-        b.addEventListener("click",function(){draft.subcultureId=b.dataset.sub;draft.cultureToolPick="";renderStep();});
-      });
+      body.querySelectorAll("[data-culture]").forEach(function(b){b.addEventListener("click",function(){draft.cultureId=b.dataset.culture;const nc=getCulture();draft.subcultureId=nc.subcultures[0]?nc.subcultures[0].id:"";draft.backgroundIdx=0;draft.cultureSkillPicks=[];draft.cultureToolPick="";draft.bgToolPick="";draft.virtueId=nc.startingVirtue?getAllVirtuesForCulture()[0].id:"";renderStep();});});
+      body.querySelectorAll("[data-sub]").forEach(function(b){b.addEventListener("click",function(){draft.subcultureId=b.dataset.sub;draft.cultureToolPick="";renderStep();});});
       const rSel=document.getElementById("rangerAsiSel"); if(rSel)rSel.addEventListener("change",function(){draft.rangerAnyAsi=this.value;scheduleDraftSave();});
     }
 
@@ -370,17 +378,8 @@
         html+='<div class="form-grid"><label>Choose Background Tool<select id="bgToolSel">'+bg.tools.map(function(t){return '<option'+((draft.bgToolPick||bg.tools[0])===t?' selected':'')+'>'+esc(t)+'</option>';}).join("")+'</select></label></div>';
       }
       body.innerHTML=html;
-      body.querySelectorAll("[data-bg-idx]").forEach(function(b){
-        b.addEventListener("click",function(){
-          draft.backgroundIdx=Number(b.dataset.bgIdx);
-          draft.bgToolPick="";
-          // Clear calling skill picks if the new background already granted them
-          const newBg=c.backgrounds[draft.backgroundIdx];
-          draft.callingSkillPicks=draft.callingSkillPicks.filter(function(s){return !(newBg.skills||[]).includes(s);});
-          renderStep();
-        });
-      });
-      const tSel=document.getElementById("bgToolSel"); if(tSel)tSel.addEventListener("change",function(){draft.bgToolPick=this.value;renderStep();});
+      body.querySelectorAll("[data-bg-idx]").forEach(function(b){b.addEventListener("click",function(){draft.backgroundIdx=Number(b.dataset.bgIdx);draft.bgToolPick="";renderStep();});});
+      const tSel=document.getElementById("bgToolSel"); if(tSel)tSel.addEventListener("change",function(){draft.bgToolPick=this.value;scheduleDraftSave();});
     }
 
     else if(step===2){
@@ -479,7 +478,7 @@
       const toolOpts=c.toolChoice||(sc&&sc.toolChoice)||null;
       let toolPickHtml="";
       if(toolOpts){
-        toolPickHtml+='<label>Cultural Tool Proficiency ('+(sc?sc.name:c.name)+')<select id="cToolSel">'+toolOpts.map(function(t){return '<option'+((draft.cultureToolPick||toolOpts[0])===t?' selected':'')+'>'+esc(t)+'</option>';}).join("")+'</select></label>';
+        toolPickHtml+='<label>Cultural Tool Proficiency<select id="cToolSel">'+toolOpts.map(function(t){return '<option'+((draft.cultureToolPick||toolOpts[0])===t?' selected':'')+'>'+esc(t)+'</option>';}).join("")+'</select></label>';
       }
       if(cal.toolCount>=1){
         toolPickHtml+='<label>'+cal.name+' Tool'+(cal.toolCount>1?' 1':'')+'<select id="calTool1Sel">'+cal.toolPool.map(function(t){return '<option'+((draft.callingToolPick1||cal.toolPool[0])===t?' selected':'')+'>'+esc(t)+'</option>';}).join("")+'</select></label>';
@@ -499,8 +498,8 @@
         const vList=getAllVirtuesForCulture(), v=getChosenVirtue();
         html+='<h3 style="margin-top:16px">Starting Virtue ('+c.name+')</h3><div class="form-grid">'+
           '<label>Choose Virtue<select id="virtueSel">'+vList.map(function(item){return '<option value="'+item.id+'"'+(v&&v.id===item.id?' selected':'')+'>'+esc(item.name)+'</option>';}).join("")+'</select></label>';
-        if(v&&v.asi&&v.asi.length)html+='<label>Virtue +1 Ability<select id="vAsi1">'+v.asi.map(function(k){return '<option value="'+k+'">'+AB_NAMES[k]+'</option>';}).join("")+'</select></label>';
-        if(v&&v.prowess)html+='<label>Prowess 2nd +1 (same = +2)<select id="vAsi2">'+AB_KEYS.map(function(k){return '<option value="'+k+'">'+AB_NAMES[k]+'</option>';}).join("")+'</select></label>';
+        if(v&&v.asi&&v.asi.length)html+='<label>Virtue +1 Ability<select id="vAsi1">'+v.asi.map(function(k){return '<option value="'+k+'"'+(draft.virtueAsiPick===k?' selected':'')+'>'+AB_NAMES[k]+'</option>';}).join("")+'</select></label>';
+        if(v&&v.prowess)html+='<label>Prowess 2nd +1 (same = +2)<select id="vAsi2">'+AB_KEYS.map(function(k){return '<option value="'+k+'"'+(draft.virtueAsiPick2===k?' selected':'')+'>'+AB_NAMES[k]+'</option>';}).join("")+'</select></label>';
         html+='</div><div class="lore-box"><p style="margin:0">'+esc(v?v.desc:"")+'</p></div>';
       }
 
@@ -621,10 +620,7 @@
 
   async function boot(){
     session=await SPStore.getSession();
-    if(!session){
-      document.getElementById("wizardPanel").innerHTML='<h2>Sign In Required</h2><p class="muted">Please sign in at the Campaign Hub first.</p><a class="nav-btn primary" href="hub.html">Go to Campaign Hub</a>';
-      return;
-    }
+    if(!session){document.getElementById("wizardPanel").innerHTML='<h2>Sign In Required</h2><p class="muted">Please sign in at the Campaign Hub first.</p><a class="nav-btn primary" href="hub.html">Go to Campaign Hub</a>';return;}
     const params=new URLSearchParams(window.location.search), resumeId=params.get("id");
     const list=await SPStore.listCharacters();
     if(resumeId){
