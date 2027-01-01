@@ -281,20 +281,64 @@
     },350);
   }
 
+  function initiativeBonus(){
+    const a=currentChar.sheet.abilities, cal=callingSlug(), sub=currentChar.sheet.subclass, lvl=Number(currentChar.level||1);
+    let bonus=modOf(a.dex);
+    if(cal==="messenger"&&lvl>=3){
+      bonus+=Math.floor(profBonus()/2);
+      if(sub==="herald")bonus+=modOf(a.cha);
+    }
+    if(cal==="warden"&&sub==="forayer"&&lvl>=3)bonus+=modOf(a.wis);
+    return bonus;
+  }
+  function initiativeSpec(){return{kind:"d20",label:"Initiative",bonus:initiativeBonus(),roll:"check",ability:"dex",initiative:true};}
+
+  // Automatic Advantage / Disadvantage sources. spec.roll is "check", "save" or "attack".
+  function rollModifiers(spec){
+    const adv=[], dis=[], type=spec.roll, ab=spec.ability;
+    if(!type)return{adv:adv,dis:dis};
+    let exh=Number(currentChar.sheet.exhaustion||0);
+    if(hasFeature("tireless leader"))exh=Math.max(0,exh-1);
+    if(exh>=(type==="check"?1:3))dis.push("Exhaustion");
+    if(getShadowState().isAnguished)dis.push("Anguished");
+    const enc=getEncumbranceState().level;
+    if(enc===2&&["str","dex","con"].includes(ab))dis.push("Heavily Encumbered");
+    if(enc===1&&type==="check"&&["athletics","acrobatics"].includes(spec.skill))dis.push("Encumbered");
+    if(spec.skill==="stealth"&&currentChar.sheet.inventory.some(function(i){return i.equipped&&i.category==="Armor"&&/stealth/i.test(i.properties||"");}))dis.push("Armour");
+    if(spec.heavy&&/hobbit/i.test(currentChar.culture||""))dis.push("Heavy weapon");
+    if(hasFeature("war-hardened")&&(spec.initiative||(type!=="attack"&&ab==="str")))adv.push("War-Hardened");
+    return{adv:adv,dis:dis};
+  }
+
+  // mode "auto" applies the sheet's modifiers; "adv"/"dis" add to them; "normal" ignores them.
+  function resolveRollMode(spec,mode){
+    const mods=rollModifiers(spec), override=mode==="normal";
+    const adv=!override&&(mode==="adv"||mods.adv.length>0), dis=!override&&(mode==="dis"||mods.dis.length>0);
+    const notes=[];
+    if(override){if(mods.adv.length||mods.dis.length)notes.push("Sheet modifiers ignored");}
+    else{
+      if(mods.adv.length)notes.push("Advantage: "+mods.adv.join(", "));
+      if(mods.dis.length)notes.push("Disadvantage: "+mods.dis.join(", "));
+      if(adv&&dis)notes.push("they cancel, roll one die");
+    }
+    return{mode:adv===dis?"normal":adv?"adv":"dis",note:notes.length?" · "+notes.join(" · "):""};
+  }
+
   function executeRoll(spec,mode){
     const shad=getShadowState();
     if(spec.kind==="d20"){
+      const resolved=resolveRollMode(spec,mode), eff=resolved.mode;
       const r1=Math.floor(Math.random()*20)+1, r2=Math.floor(Math.random()*20)+1;
-      const kept=mode==="adv"?Math.max(r1,r2):mode==="dis"?Math.min(r1,r2):r1;
+      const kept=eff==="adv"?Math.max(r1,r2):eff==="dis"?Math.min(r1,r2):r1;
       const critMin=(spec.weapon&&spec.weapon.keen)?19:20;
       const misFail=shad.isMiserable&&kept<=2;
       const isCrit=Boolean(spec.weapon&&kept>=critMin)&&!misFail, isFumble=kept===1||misFail;
       const total=kept+Number(spec.bonus||0);
-      const diceVis=mode==="normal"?[{sides:20,value:r1,kept:true,crit:isCrit}]:[{sides:20,value:r1,kept:r1===kept,crit:isCrit&&r1===kept},{sides:20,value:r2,kept:r2===kept,crit:isCrit&&r2===kept}];
+      const diceVis=eff==="normal"?[{sides:20,value:r1,kept:true,crit:isCrit}]:[{sides:20,value:r1,kept:r1===kept,crit:isCrit&&r1===kept},{sides:20,value:r2,kept:r2===kept,crit:isCrit&&r2===kept}];
       if(window.SPDice)SPDice.rollVisual(diceVis);
       pendingCritWeapon=isCrit?spec.weapon:null;
-      let detail=(mode==="normal"?"d20 ("+r1+")":(mode==="adv"?"Advantage ["+r1+", "+r2+"] → "+kept:"Disadvantage ["+r1+", "+r2+"] → "+kept))+" "+fmtMod(Number(spec.bonus||0));
-      if(shad.isAnguished&&mode!=="dis")detail+=" · Anguished: roll with Disadvantage";
+      let detail=(eff==="normal"?"d20 ("+r1+")":(eff==="adv"?"Advantage ["+r1+", "+r2+"] → "+kept:"Disadvantage ["+r1+", "+r2+"] → "+kept))+" "+fmtMod(Number(spec.bonus||0));
+      detail+=resolved.note;
       const tag=isCrit?"CRITICAL HIT!":misFail?"Miserable (1–2 Fail)":isFumble?"Nat 1":"";
       const extraHtml=isCrit&&spec.weapon?'<button type="button" class="primary" id="rollCritDmgBtn">Roll Critical Damage (2× Dice)</button>':"";
       showRollToast(spec.label,total,detail,tag,extraHtml);
@@ -412,10 +456,11 @@
     panel.querySelectorAll("[data-ds]").forEach(function(cb){cb.addEventListener("change",function(){ds[cb.dataset.ds]=cb.parentElement.querySelectorAll("input:checked").length;queueSave();renderAll();});});
     const rollBtn=document.getElementById("rollDeathSaveBtn");
     if(rollBtn)rollBtn.addEventListener("click",function(){
-      const r1=Math.floor(Math.random()*20)+1, r2=Math.floor(Math.random()*20)+1, kept=highDest?Math.max(r1,r2):r1;
-      if(window.SPDice)SPDice.rollVisual(highDest?[{sides:20,value:r1,kept:r1===kept},{sides:20,value:r2,kept:r2===kept}]:[{sides:20,value:r1,kept:true}]);
+      const resolved=resolveRollMode({roll:"save"},highDest?"adv":"auto"), eff=resolved.mode;
+      const r1=Math.floor(Math.random()*20)+1, r2=Math.floor(Math.random()*20)+1, kept=eff==="adv"?Math.max(r1,r2):eff==="dis"?Math.min(r1,r2):r1;
+      if(window.SPDice)SPDice.rollVisual(eff!=="normal"?[{sides:20,value:r1,kept:r1===kept},{sides:20,value:r2,kept:r2===kept}]:[{sides:20,value:r1,kept:true}]);
       const tag=kept===20?"NAT 20!":kept===1?"NAT 1 (2 Failures)":kept>=10?"Success":"Failure";
-      showRollToast("Death Saving Throw",kept,(highDest?"Advantage ["+r1+", "+r2+"] → ":"d20 ("+r1+") ")+tag,tag);
+      showRollToast("Death Saving Throw",kept,(eff==="adv"?"Advantage ["+r1+", "+r2+"] → ":eff==="dis"?"Disadvantage ["+r1+", "+r2+"] → ":"d20 ("+r1+") ")+tag+resolved.note,tag);
       if(kept===20){s.currentHp=Math.min(Number(s.maxHp||9),1);ds.successes=3;ds.stable=true;}
       else if(kept===1)ds.failures=Math.min(3,ds.failures+2);
       else if(kept>=10)ds.successes=Math.min(3,ds.successes+1);
@@ -894,7 +939,7 @@
         }
         const conf=CRAFT_ROLLS[btn.dataset.craftRoll]; if(!conf)return;
         if(!spendCraftSlot())return;
-        executeRoll({kind:"d20",label:conf.btn+" (Craft)",bonus:skillBonusOf(conf.skill)},"normal");
+        executeRoll({kind:"d20",label:conf.btn+" (Craft)",bonus:skillBonusOf(conf.skill),roll:"check",skill:conf.skill,ability:((DATA.SKILLS||[]).find(function(x){return x[0]===conf.skill;})||[])[1]},"auto");
         queueSave(); renderAll();
       });
     });
@@ -1084,7 +1129,7 @@
     document.getElementById("speedVal").textContent=sp.eff+" ft.";
     document.getElementById("inspirationBtn").textContent=s.inspiration?"✦":"✧";
     document.getElementById("inspirationText").textContent=s.inspiration?"Inspired":"None";
-    document.getElementById("initiativeBtn").textContent=fmtMod(modOf(s.abilities.dex));
+    document.getElementById("initiativeBtn").textContent=fmtMod(initiativeBonus());
 
     const ac=computeAc();
     document.getElementById("acVal").textContent=String(ac.ac);
@@ -1110,7 +1155,7 @@
       const key=pair[0], label=pair[1], score=Number(s.abilities[key]||10), m=modOf(score);
       const card=document.createElement("div"); card.className="stat-card carved"; card.dataset.inspect="ab:"+key;
       card.innerHTML='<span class="stat-label">'+label+'</span>'+
-        '<button type="button" class="stat-mod" data-roll-spec=\''+esc(JSON.stringify({kind:"d20",label:label+" Check",bonus:m}))+'\'>'+fmtMod(m)+'</button>'+
+        '<button type="button" class="stat-mod" data-roll-spec=\''+esc(JSON.stringify({kind:"d20",label:label+" Check",bonus:m,roll:"check",ability:key}))+'\'>'+fmtMod(m)+'</button>'+
         '<span class="stat-score">'+score+'</span>';
       abBox.appendChild(card);
     });
@@ -1123,7 +1168,7 @@
       const bonus=modOf(s.abilities[key])+(prof?pb:valiantBonus)+extra;
       const pill=document.createElement("div"); pill.className="save-pill";
       pill.innerHTML='<span class="save-label" data-save-key="'+key+'" data-inspect="save:'+key+'"><span class="dot'+(prof?' prof':'')+'"></span>'+key.toUpperCase()+'</span>'+
-        '<button type="button" class="save-roll-btn" data-roll-spec=\''+esc(JSON.stringify({kind:"d20",label:key.toUpperCase()+" Saving Throw",bonus:bonus}))+'\'>'+fmtMod(bonus)+'</button>';
+        '<button type="button" class="save-roll-btn" data-roll-spec=\''+esc(JSON.stringify({kind:"d20",label:key.toUpperCase()+" Saving Throw",bonus:bonus,roll:"save",ability:key}))+'\'>'+fmtMod(bonus)+'</button>';
       savesBox.appendChild(pill);
     });
     const advBox=document.getElementById("shadowAdvList"); advBox.replaceChildren();
@@ -1144,7 +1189,7 @@
       row.innerHTML='<button type="button" data-toggle-skill="'+key+'" style="padding:2px;border:0;box-shadow:none;background:transparent"><span class="dot'+(isExp?' exp':isProf?' prof':'')+'"></span></button>'+
         '<span class="skill-mod">'+ab.toUpperCase()+'</span>'+
         '<span class="skill-name" data-inspect="skill:'+key+'">'+label+'</span>'+
-        '<button type="button" class="skill-btn" data-roll-spec=\''+esc(JSON.stringify({kind:"d20",label:label,bonus:bonus}))+'\'>'+fmtMod(bonus)+'</button>';
+        '<button type="button" class="skill-btn" data-roll-spec=\''+esc(JSON.stringify({kind:"d20",label:label,bonus:bonus,roll:"check",ability:ab,skill:key}))+'\'>'+fmtMod(bonus)+'</button>';
       skillsBox.appendChild(row);
     });
 
@@ -1180,7 +1225,7 @@
       const wPayload={name:w.name,damage:w.damage||"1d6",dmgBonus:dmgBonus,keen:w.reward==="keen"||/keen/i.test(w.properties||""),fell:w.reward==="fell"||/fell/i.test(w.properties||""),gwf:s.fightingStyle==="great-weapon"&&!isRanged&&/two-handed|versatile/i.test(w.properties||"")};
       const tr=document.createElement("tr");
       tr.innerHTML='<td><strong>'+esc(w.name)+'</strong></td><td>'+esc(w.range||"5 ft.")+'</td>'+
-        '<td><button type="button" data-roll-spec=\''+esc(JSON.stringify({kind:"d20",label:w.name+" Attack",bonus:hit,weapon:wPayload}))+'\'>'+fmtMod(hit)+'</button></td>'+
+        '<td><button type="button" data-roll-spec=\''+esc(JSON.stringify({kind:"d20",label:w.name+" Attack",bonus:hit,weapon:wPayload,roll:"attack",ability:(w.ability==="dex"||isRanged||(finesse&&dexM>strM))?"dex":"str",heavy:/heavy/i.test(w.properties||"")}))+'\'>'+fmtMod(hit)+'</button></td>'+
         '<td><button type="button" data-roll-spec=\''+esc(JSON.stringify({kind:"damage",label:w.name+" Damage",weaponName:w.name,dice:w.damage||"1d6",bonus:dmgBonus,sneakEligible:true,fell:wPayload.fell,gwf:wPayload.gwf}))+'\'>'+esc((w.damage||"1d6")+fmtMod(dmgBonus))+'</button></td>'+
         '<td><span class="prop-link" data-inspect="props:'+esc(w.properties||"")+'">'+esc(w.properties||"Standard")+'</span></td>';
       body.appendChild(tr);
@@ -1188,7 +1233,7 @@
     const uHit=modOf(s.abilities.str)+pb, uDmg=Math.max(1,1+modOf(s.abilities.str));
     const uTr=document.createElement("tr");
     uTr.innerHTML='<td>Unarmed Strike</td><td>5 ft.</td>'+
-      '<td><button type="button" data-roll-spec=\''+esc(JSON.stringify({kind:"d20",label:"Unarmed Strike",bonus:uHit,weapon:{name:"Unarmed Strike",damage:"1d1",dmgBonus:uDmg-1}}))+'\'>'+fmtMod(uHit)+'</button></td>'+
+      '<td><button type="button" data-roll-spec=\''+esc(JSON.stringify({kind:"d20",label:"Unarmed Strike",roll:"attack",ability:"str",bonus:uHit,weapon:{name:"Unarmed Strike",damage:"1d1",dmgBonus:uDmg-1}}))+'\'>'+fmtMod(uHit)+'</button></td>'+
       '<td><button type="button" data-roll-spec=\''+esc(JSON.stringify({kind:"damage",label:"Unarmed Strike Damage",weaponName:"Unarmed Strike",dice:"1d1",bonus:uDmg-1}))+'\'>'+uDmg+'</button></td>'+
       '<td class="muted">Bludgeoning / Grapple / Shove</td>';
     body.appendChild(uTr);
@@ -1547,7 +1592,7 @@
   document.getElementById("oppAttackBtn").addEventListener("click",function(){
     const w=currentChar.sheet.inventory.find(function(i){return i.equipped&&i.category==="Weapon"&&!/\//.test(i.range||"");});
     const ab=w&&/finesse/i.test(w.properties||"")?Math.max(modOf(currentChar.sheet.abilities.str),modOf(currentChar.sheet.abilities.dex)):modOf(currentChar.sheet.abilities.str);
-    executeRoll({kind:"d20",label:"Opportunity Attack ("+(w?w.name:"Unarmed")+")",bonus:ab+profBonus(),weapon:w?{name:w.name,damage:w.damage||"1d6",dmgBonus:ab,keen:w.reward==="keen",fell:w.reward==="fell"}:null},"normal");
+    executeRoll({kind:"d20",label:"Opportunity Attack ("+(w?w.name:"Unarmed")+")",bonus:ab+profBonus(),weapon:w?{name:w.name,damage:w.damage||"1d6",dmgBonus:ab,keen:w.reward==="keen",fell:w.reward==="fell"}:null,roll:"attack",ability:w&&/finesse/i.test(w.properties||"")&&modOf(currentChar.sheet.abilities.dex)>modOf(currentChar.sheet.abilities.str)?"dex":"str",heavy:Boolean(w&&/heavy/i.test(w.properties||""))},"auto");
   });
 
   document.getElementById("manageGearToggleBtn").addEventListener("click",function(){manageGearOpen=!manageGearOpen;document.getElementById("manageGearDrawer").hidden=!manageGearOpen;});
@@ -1664,7 +1709,7 @@
   document.getElementById("sheetMain").addEventListener("click",function(e){
     document.getElementById("rollCtxMenu").hidden=true;
     const manageOpenNow=!drawer.hidden;
-    if(e.target.id==="initiativeBtn"){executeRoll({kind:"d20",label:"Initiative",bonus:modOf(currentChar.sheet.abilities.dex)},"normal");return;}
+    if(e.target.id==="initiativeBtn"){executeRoll(initiativeSpec(),"auto");return;}
     const saveLbl=e.target.closest("[data-save-key]");
     if(saveLbl&&manageOpenNow&&canEdit){const k=saveLbl.dataset.saveKey;currentChar.sheet.savingThrows[k]=!currentChar.sheet.savingThrows[k];queueSave();renderAll();return;}
     const togSkill=e.target.closest("[data-toggle-skill]");
@@ -1676,7 +1721,7 @@
       queueSave();renderAll();return;
     }
     const rollEl=e.target.closest("[data-roll-spec]");
-    if(rollEl){const spec=JSON.parse(rollEl.dataset.rollSpec);if(spec.sneakEligible)spec.sneak=document.getElementById("sneakToggle").checked;executeRoll(spec,"normal");return;}
+    if(rollEl){const spec=JSON.parse(rollEl.dataset.rollSpec);if(spec.sneakEligible)spec.sneak=document.getElementById("sneakToggle").checked;executeRoll(spec,"auto");return;}
     const itemInfo=e.target.closest("[data-item-info]"); if(itemInfo){openItemModal(itemInfo.dataset.itemInfo);return;}
     const editHpEl=e.target.closest("[data-edit-hp]");
     if(editHpEl&&canEdit){startInlineHpEdit(editHpEl.dataset.editHp);return;}
@@ -1695,7 +1740,7 @@
 
   document.getElementById("sheetMain").addEventListener("contextmenu",function(e){
     let spec=null;
-    if(e.target.id==="initiativeBtn")spec={kind:"d20",label:"Initiative",bonus:modOf(currentChar.sheet.abilities.dex)};
+    if(e.target.id==="initiativeBtn")spec=initiativeSpec();
     else{const rollEl=e.target.closest("[data-roll-spec]");if(rollEl)spec=JSON.parse(rollEl.dataset.rollSpec);}
     if(!spec||spec.kind!=="d20")return;
     e.preventDefault(); pendingCtxRoll=spec;
