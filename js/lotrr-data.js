@@ -412,30 +412,62 @@
   ];
 
   const COMMON_VIRTUES = [
-    {id:"confidence",name:"Confidence",asi:["int","wis","cha"],desc:"+1 INT, WIS, or CHA; gain saving throw proficiency in INT, WIS, or CHA."},
-    {id:"dour-handed",name:"Dour-Handed",asi:["str"],desc:"+1 STR; +1 bonus to weapon damage rolls using Strength."},
-    {id:"hardiness",name:"Hardiness",asi:["con"],hpPerLevel:1,desc:"+1 CON; HP maximum increases by +1 per level."},
-    {id:"mastery",name:"Mastery",asi:["str","dex","con","int","wis","cha"],desc:"+1 any ability; gain 1 skill/tool/weapon proficiency and Expertise in 1 proficient skill/tool."},
-    {id:"nimbleness",name:"Nimbleness",asi:["dex"],acBonus:1,desc:"+1 DEX; +1 bonus to AC while not incapacitated or wielding a shield."},
-    {id:"prowess",name:"Prowess",asi:["str","dex","con","int","wis","cha"],prowess:true,desc:"+2 to one ability score or +1 to two ability scores (max 20)."}
+    {id:"confidence",name:"Confidence",asi:["int","wis","cha"],desc:"+1 INT, WIS, or CHA (max 20); gain saving throw proficiency in INT, WIS, or CHA (your choice)."},
+    {id:"dour-handed",name:"Dour-Handed",asi:["str"],desc:"+1 STR (max 20); +1 bonus to weapon damage rolls using Strength."},
+    {id:"hardiness",name:"Hardiness",asi:["con"],hpPerLevel:1,desc:"+1 CON (max 20); HP maximum increases by your current level when gained, then +1 more each later level."},
+    {id:"mastery",name:"Mastery",asi:["str","dex","con","int","wis","cha"],desc:"+1 any ability (max 20); gain proficiency in one skill, tool, or weapon of your choice, and gain Expertise in one skill or tool you are proficient in."},
+    {id:"nimbleness",name:"Nimbleness",asi:["dex"],acBonus:1,desc:"+1 DEX (max 20); +1 bonus to AC while not incapacitated and not using a shield."},
+    {id:"prowess",name:"Prowess",asi:["str","dex","con","int","wis","cha"],prowess:true,desc:"+2 to one ability score or +1 to two ability scores (maximum 20)."}
   ];
 
   const CULTURAL_VIRTUES = {
     bardings:[
-      {id:"dragon-slayer",name:"Dragon-Slayer",asi:["str","dex"],desc:"+1 STR or DEX; Advantage on attack rolls against Large or larger creatures."},
-      {id:"dwarf-friend",name:"Dwarf-Friend",asi:["cha"],desc:"+1 CHA; Expertise in Persuasion, Adv with Dwarves, +1 Fellowship rating."},
-      {id:"fierce-shot",name:"Fierce Shot",asi:["str","dex"],desc:"+1 STR or DEX; use STR or DEX for ranged attacks/damage; +1d4 bonus dmg if moving ≤ half speed."},
-      {id:"high-destiny",name:"High Destiny",asi:["con"],desc:"+1 CON; Advantage on Death saves, and regain 1 HP whenever stabilised."},
-      {id:"stout-hearted-barding",name:"Stout-Hearted",asi:["wis","cha"],desc:"+1 WIS or CHA; Advantage on CHA saves and immune to frightened by non-undead."},
-      {id:"language-of-birds",name:"The Language of Birds",asi:["int","wis"],desc:"+1 INT or WIS; speak with birds; Prof Bonus uses/Long Rest of Advantage outdoors."}
+      {id:"dragon-slayer",name:"Dragon-Slayer",asi:["str","dex"],desc:"+1 STR or DEX (max 20); Advantage on attack rolls against Large or larger creatures."},
+      {id:"dwarf-friend",name:"Dwarf-Friend",asi:["cha"],desc:"+1 CHA (max 20); double proficiency (Expertise) on Persuasion, Advantage when dealing with Dwarves, Company Fellowship +1; with a friendly Dwarf within 5 ft (at least one of you not incapacitated), spend 1 Fellowship to impose Disadvantage on an attack against either of you."},
+      {id:"fierce-shot",name:"Fierce Shot",asi:["str","dex"],desc:"+1 STR or DEX (max 20); ranged attacks use STR or DEX (same for attack and damage); if you moved no more than half speed this turn and hit, use a bonus action for +1d4 damage of the weapon’s type."},
+      {id:"high-destiny",name:"High Destiny",asi:["con"],desc:"+1 CON (max 20); Advantage on Death saving throws, and regain 1 HP whenever you become stable."},
+      {id:"stout-hearted-barding",name:"Stout-Hearted",asi:["wis","cha"],desc:"+1 WIS or CHA (max 20); Advantage on CHA saving throws, and cannot be frightened by non-undead."},
+      {id:"language-of-birds",name:"The Language of Birds",asi:["int","wis"],desc:"+1 INT or WIS (max 20); talk with birds; magical success on bird-related Nature and Animal Handling checks; outdoors, gain Advantage on a check, attack, or save (Proficiency Bonus uses per Long Rest)."}
+    ],
+    dwarves:[
+      {id:"baruk-khazad",name:"Baruk Khazâd!",asi:["str","cha"],desc:"+1 STR or CHA (max 20); bonus action: hostiles within 30 ft who can see and hear you make a CHA (Intimidation) check vs DC 8 + Prof + STR or CHA mod (your choice), or are frightened of you until the end of your next turn (attacks against them have Advantage). Once per short or long rest."},
+      {id:"broken-spells",name:"Broken Spells",asi:["str","dex","con","int","wis","cha"],desc:"+1 any ability (max 20); pick three proficient skills or tools—checks made with them can be magical successes (Proficiency Bonus uses per Long Rest)."},
+      {id:"dark-for-dark-business",name:"Dark for Dark Business",asi:["wis"],desc:"+1 WIS (max 20); no dim-light penalty to sight Perception; in dim light, darkness, or underground, gain Advantage on an ability check, attack roll, or saving throw (Proficiency Bonus uses per Long Rest)."},
+      {id:"durins-way",name:"Durin’s Way",asi:["dex"],desc:"+1 DEX (max 20); with half or three-quarters cover, gain an extra +1 AC and +1 to DEX saving throws; being unseen gives attackers no Advantage against you."},
+      {id:"stone-hard",name:"Stone-Hard",asi:["con"],desc:"+1 CON (max 20); when reduced to 0 HP but not killed outright, you may drop to 1 HP instead. Once per short or long rest."},
+      {id:"untameable-spirit",name:"Untameable Spirit",asi:["int","wis"],desc:"+1 INT or WIS (max 20); immune to charmed; Advantage on INT saving throws."}
+    ],
+    elves:[
+      {id:"against-the-unseen",name:"Against the Unseen",asi:["wis","cha"],desc:"+1 WIS or CHA (max 20); Advantage on CHA saving throws; cannot be frightened by Undead."},
+      {id:"deadly-archery",name:"Deadly Archery",asi:["dex"],desc:"+1 DEX (max 20); bonus action (only if you have not moved this turn): Advantage on your next ranged attack this turn; speed becomes 0 until the end of your turn."},
+      {id:"elbereth-gilthoniel",name:"Elbereth Gilthoniel!",asi:["int","wis","cha"],desc:"+1 INT, WIS, or CHA (max 20); while not Miserable, gain Advantage on an ability check, attack roll, or saving throw (Proficiency Bonus uses per Long Rest)."},
+      {id:"elvish-spirit",name:"Elvish Spirit",asi:["con"],desc:"+1 CON (max 20); meditate 4+ hours to reduce Exhaustion by 1 and regain all HP (not usable with a long rest in the last 24 hours or at 0 HP). Once per long rest."},
+      {id:"gleam-of-wrath",name:"Gleam of Wrath",asi:["str","dex"],desc:"+1 STR or DEX (max 20); bonus action: melee weapon sheds dim sunlight out to its reach until the start of your next turn and deals radiant damage. On a weapon critical, roll one damage die again as extra radiant."},
+      {id:"memory-of-ancient-days",name:"Memory of Ancient Days",asi:["int","wis"],desc:"+1 INT or WIS (max 20); bonus to Journey pathfinding checks equal to INT mod (min +1). When you are the Journey Event target, roll as Border Land if in Wild Land, and as Wild Land if in Dark Land."}
+    ],
+    hobbits:[
+      {id:"art-of-disappearing",name:"Art of Disappearing",asi:["dex"],desc:"+1 DEX (max 20); double proficiency (Expertise) on Stealth; you can hide when only lightly obscured."},
+      {id:"brave-at-a-pinch",name:"Brave at a Pinch",asi:["str","dex","con","int","wis","cha"],desc:"+1 any ability (max 20); gain Heroic Inspiration when a hostile creature or harmful effect gives you a condition or Exhaustion, or when you drop to half HP or less."},
+      {id:"small-folk",name:"Small Folk",asi:["dex"],desc:"+1 DEX (max 20); while not incapacitated, Medium or larger creatures cannot gain Advantage on attacks against you, and you do not provoke their opportunity attacks."},
+      {id:"sure-at-the-mark",name:"Sure at the Mark",asi:["dex"],desc:"+1 DEX (max 20); proficient with improvised weapons; ranged improvised attacks use STR or DEX for attack and damage; bonus action for Advantage on your next ranged attack this turn (only if no reaction taken this turn, then no reactions until your next turn)."},
+      {id:"three-is-company",name:"Three is Company",asi:["cha"],desc:"+1 CHA (max 20); Company Fellowship +1; when you or a companion you can see spends Fellowship, up to Proficiency Bonus companions who can see or hear you gain Heroic Inspiration."},
+      {id:"tough-as-old-tree-roots",name:"Tough as Old Tree-Roots",asi:["con"],desc:"+1 CON (max 20); Hit Dice spent to heal give their maximum."}
     ],
     bree:[
-      {id:"bree-pony",name:"Bree-Pony",asi:["wis"],desc:"+1 WIS; loyal Bree-pony companion using your Proficiency Bonus."},
-      {id:"defiance",name:"Defiance",asi:["con"],desc:"+1 CON; spend 1 Hit Die to heal yourself as a bonus action."},
-      {id:"desperate-courage",name:"Desperate Courage",asi:["str","dex","con","int","wis","cha"],desc:"+1 any ability; gain Inspiration whenever you gain Shadow points."},
-      {id:"friendly-familiar",name:"Friendly and Familiar",asi:["cha"],desc:"+1 CHA; +1 Fellowship, Expertise in Insight, Adv on first Persuasion check."},
-      {id:"news-from-bree",name:"Strange as News from Bree",asi:["int","wis"],desc:"+1 INT or WIS; Investigation prof (or Expertise) + Fellowship Phase rumour."},
-      {id:"art-of-smoking",name:"The Art of Smoking",asi:["int","wis","cha"],desc:"+1 INT, WIS, or CHA; Expertise with pipes; use pipe for Inspiration Prof Bonus/Long Rest."}
+      {id:"bree-pony",name:"Bree-Pony",asi:["wis"],desc:"+1 WIS (max 20); a loyal pony using your Proficiency Bonus (added to its ability scores, AC, checks, and saves) with Hit Dice = your level (min 2). Acts on your initiative at your direction (acts alone if you are absent or incapacitated), makes no opportunity attacks, and only takes Dash, Disengage, or Dodge unless you spend your action. Replaceable at Yule if it dies."},
+      {id:"defiance",name:"Defiance",asi:["con"],desc:"+1 CON (max 20); bonus action: spend one Hit Die to heal yourself."},
+      {id:"desperate-courage",name:"Desperate Courage",asi:["str","dex","con","int","wis","cha"],desc:"+1 any ability (max 20); gain Heroic Inspiration whenever you gain Shadow points."},
+      {id:"friendly-familiar",name:"Friendly and Familiar",asi:["cha"],desc:"+1 CHA (max 20); Company Fellowship +1; double proficiency (Expertise) on Insight; Advantage on the first Persuasion check with Dwarves, Elves, Hobbits, and Men (not Dúnedain)."},
+      {id:"news-from-bree",name:"Strange as News from Bree",asi:["int","wis"],desc:"+1 INT or WIS (max 20); Investigation proficiency (or Expertise if already proficient); gain a rumour each Fellowship Phase."},
+      {id:"art-of-smoking",name:"The Art of Smoking",asi:["int","wis","cha"],desc:"+1 INT, WIS, or CHA (max 20); double proficiency (Expertise) on checks with pipes; gain Heroic Inspiration from your pipe Proficiency Bonus times per Long Rest (instead of once)."}
+    ],
+    rangers:[
+      {id:"endurance-of-the-ranger",name:"Endurance of the Ranger",asi:["con"],lore:"They say that a Ranger with a clear trail to follow can never be weary. You hope the saying will prove true, as it will be your fate to often travel in haste, to seek distant lands on urgent errands or to relentlessly hunt your enemies.",quote:"“Hardy is the race of Elendil!”",desc:"+1 CON (max 20); you have Advantage on Constitution saving throws."},
+      {id:"foresight-of-their-kindred",name:"Foresight of their Kindred",asi:["wis"],lore:"The Rangers of the North still possess a measure of the foresight that their ancestors possessed in full. In the Twilight of the Third Age, this gift manifests as a sense of watchfulness, and of fear, arising to warn a Ranger of a danger that has not yet come to pass.",quote:"“And I say to you: if you pass the doors of Moria, beware!”",desc:"+1 WIS (max 20); gain Foresight points = WIS mod (min 1). Spend 1 point after a d20 roll (before outcome) when you or a creature you can see makes a check, attack, or save to reroll and use the new result, or after a Journey Events roll to roll a d20 and choose which roll is used. Regain all on a Long Rest."},
+      {id:"heir-of-arnor",name:"Heir of Arnor",asi:["str","dex","con","int","wis","cha"],lore:"The days of your folk have darkened, and not many of you remain; but ever the memory of the Kings is passed from generation to generation. An artefact going back to the days of Lost Arnor has been in your family’s possession for unbroken generations.",quote:"“Here is the ring of Barahir,” he said, “the token of our kinship from afar; and here also are the shards of Narsil.”",desc:"+1 any ability (max 20); with the Loremaster, use Chapter 7 rules to create a Wondrous Item or a Famous Weapon with one enchanted reward (a Famous Weapon can also take up to two non-enchanted Rewards)."},
+      {id:"royalty-revealed",name:"Royalty Revealed",asi:["str","cha"],lore:"Your kin belong to a bloodline of kings, but they have learnt to hide from their enemies in the twilight years of their kingdom. Should you choose to reveal your heritage, your noble bearing will cause your allies to cast away their doubts.",quote:"Aragorn threw back his cloak… and the bright blade of Andúril shone like a sudden flame as he swept it out. “Elendil!” he cried.",desc:"+1 STR or CHA (max 20); bonus action: choose up to 2× Proficiency Bonus friendly creatures (including yourself) within 30 ft who can see or hear you. Until the end of your next turn, each gains Advantage on attack rolls and CHA (Intimidation) checks, immunity to frightened, and temporary HP = your STR or CHA mod (min 1) until depleted or rest. Once per short or long rest."},
+      {id:"strength-of-will",name:"Strength of Will",asi:["wis","cha"],lore:"You have been raised in a land dotted with desolate ruins and burial mounds. You have heard the dead whisper with cold voices out of lonely barrows, while ghostly lights dance on haunted hills. When your will strengthens your heart, there is hardly anything in this world that can dismay you.",quote:"“Does he feel no fear?” muttered the Dwarf.",desc:"+1 WIS or CHA (max 20); Advantage on Charisma saving throws, plus a bonus to Charisma saving throws equal to your Wisdom modifier (min +1)."},
+      {id:"ways-of-the-wild",name:"Ways of the Wild",asi:["wis"],lore:"The Rangers of the North roam ceaselessly, hunting for wicked things and guarding all frontiers. For you the Wild has become as familiar as the road that leads home is familiar to Hobbits, and the land itself may reveal useful tidings.",quote:"“Where sight fails the earth may bring us rumour,” said Aragorn. “The land must groan under their hated feet.”",desc:"+1 WIS (max 20); take multiple Journey roles without penalties; gain proficiency in Explore, Hunting, or Travel (or Expertise in one if already proficient in all three); obtain a magical success on a proficient Wisdom skill check (Proficiency Bonus uses per Long Rest)."}
     ]
   };
 
