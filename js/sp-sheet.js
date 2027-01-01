@@ -976,6 +976,40 @@
     document.getElementById("bgBlockJourney").hidden=bgSub!=="journey"; document.getElementById("bgBlockShadow").hidden=bgSub!=="shadow"; document.getElementById("bgBlockNotes").hidden=bgSub!=="notes";
   });
 
+  function startInlineHpEdit(which){
+    if(!canEdit||!currentChar)return;
+    const s=currentChar.sheet, rawMax=Number(s.maxHp||9), exh=Math.max(0,Math.min(6,Number(s.exhaustion||0)));
+    const effMax=exh>=4?Math.max(1,Math.floor(rawMax/2)):rawMax;
+    const targetEl=document.getElementById(which==="temp"?"tempHpVal":"curHpVal");
+    if(!targetEl||targetEl.querySelector("input"))return;
+    const curVal=which==="temp"?Number(s.tempHp||0):Number(s.currentHp??effMax);
+    const input=document.createElement("input");
+    input.type="number"; input.min="0";
+    if(which==="current")input.max=String(effMax);
+    input.value=String(curVal);
+    input.className="hp-inline-input";
+    input.setAttribute("aria-label",which==="temp"?"Temporary HP":"Current HP");
+    targetEl.replaceChildren(input);
+    input.focus(); input.select();
+    let done=false;
+    function commit(save){
+      if(done)return; done=true;
+      if(save&&input.value.trim()!==""){
+        const parsed=Math.max(0,Math.floor(Number(input.value)));
+        if(Number.isFinite(parsed)){
+          if(which==="temp")s.tempHp=parsed;
+          else s.currentHp=Math.min(effMax,parsed);
+          queueSave();
+        }
+      }
+      renderAll();
+    }
+    input.addEventListener("keydown",function(ev){
+      if(ev.key==="Enter"){ev.preventDefault();commit(true);}
+      else if(ev.key==="Escape"){ev.preventDefault();commit(false);}
+    });
+    input.addEventListener("blur",function(){commit(true);});
+  }
   document.getElementById("sheetMain").addEventListener("click",function(e){
     document.getElementById("rollCtxMenu").hidden=true;
     const manageOpenNow=!drawer.hidden;
