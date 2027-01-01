@@ -177,6 +177,7 @@
   .hp-controls{display:grid;grid-template-columns:minmax(0,1fr);gap:4px;flex:0 0 74px;width:74px}
   .hp-controls button,.hp-controls input{width:100%;min-width:0}
   .hp-controls input{text-align:center;padding:4px}
+  .hp-box.down .hp-controls{grid-template-columns:repeat(4,minmax(0,68px));justify-content:center;align-items:center;flex:0 0 100%;width:100%}
   .hp-numbers{display:flex;flex:0 1 auto;min-width:0;justify-content:center;gap:10px;align-items:center;cursor:pointer;padding:6px 12px;border:1.5px solid var(--line-inner);border-radius:6px;background:var(--card-inner)}
   .hp-numbers .vital-big{font-size:20px;margin:2px 0}
   .hp-numbers .stat-label{font-size:9.5px;letter-spacing:.7px}
@@ -378,6 +379,7 @@
         <button id="healBtn" type="button" style="border-color:var(--good);color:var(--good)">HEAL</button>
         <input id="hpDeltaInput" type="number" min="1" value="1" aria-label="HP amount">
         <button id="dmgBtn" type="button" class="danger">DMG</button>
+        <label id="critHitWrap" hidden style="font-size:10px;text-align:center" title="A critical hit at 0 HP counts as 2 failures"><input id="critHitToggle" type="checkbox" style="width:auto"> Critical</label>
       </div>
       <div class="hp-numbers" id="hpNumbers" data-inspect="hp">
         <div class="hp-edit" data-edit-hp="current" title="Click to set Current HP"><span class="stat-label">Current</span><div class="vital-big" id="curHpVal">9</div></div>

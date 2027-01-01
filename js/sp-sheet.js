@@ -271,6 +271,53 @@
     return{base:base,eff:eff,encPenalty:enc.level===2?20:enc.level===1?10:0};
   }
 
+  function maxHpNow(){
+    const s=currentChar.sheet, raw=Number(s.maxHp||9);
+    return Number(s.exhaustion||0)>=4?Math.max(1,Math.floor(raw/2)):raw;
+  }
+  function isDead(){const s=currentChar.sheet;return Number(s.currentHp||0)<=0&&Number((s.deathSaves||{}).failures||0)>=3;}
+  function hitDiceTotal(){return Math.max(1,Number(currentChar.level||1));}
+  function hitDiceLeft(){return Math.max(0,hitDiceTotal()-Number(currentChar.sheet.hitDiceSpent||0));}
+  function spendHitDice(n){currentChar.sheet.hitDiceSpent=hitDiceTotal()-Math.max(0,hitDiceLeft()-n);}
+  function showFallen(reason){openModal(currentChar.name+" Has Fallen","<p>"+esc(reason)+" Per the rules, "+esc(currentChar.name)+" is dead. The Loremaster may offer a dramatic alternative (capture, corruption, or a mournful departure).</p>");}
+  function blockedBecauseDead(){
+    if(!isDead())return false;
+    openModal(currentChar.name+" Has Fallen","<p>Healing and rest have no effect on the dead. If the Loremaster rules otherwise, untick a Death Save failure first.</p>");
+    return true;
+  }
+
+  function healHero(amount){
+    if(blockedBecauseDead())return;
+    const s=currentChar.sheet;
+    s.currentHp=Math.min(maxHpNow(),Number(s.currentHp||0)+amount);
+    queueSave();renderAll();
+  }
+
+  // Temporary HP is lost first. Damage at 0 HP costs Death Save failures (2 on a critical hit).
+  function damageHero(amount,critical){
+    if(isDead())return;
+    const s=currentChar.sheet, ds=s.deathSaves, max=maxHpNow(), current=Math.min(max,Number(s.currentHp??max));
+    const temp=Number(s.tempHp||0), absorbed=Math.min(temp,amount), left=amount-absorbed;
+    s.tempHp=temp-absorbed;
+    let fallen="";
+    if(left>0){
+      if(current>0){
+        s.currentHp=Math.max(0,current-left);
+        if(s.currentHp===0){
+          ds.successes=0;ds.failures=0;ds.stable=false;
+          if(left-current>=max){ds.failures=3;fallen="The damage left over after reaching 0 HP equalled the Hit Point maximum.";}
+        }
+      }else{
+        if(ds.stable){ds.successes=0;ds.failures=0;ds.stable=false;}
+        ds.failures=left>=max?3:Math.min(3,ds.failures+(critical?2:1));
+        if(ds.failures>=3)fallen=left>=max?"A single hit equalled the Hit Point maximum.":"Three Death Saving Throw failures.";
+      }
+    }
+    if(absorbed)showRollToast("Temporary HP",absorbed,"Absorbed "+absorbed+" of "+amount+" damage.");
+    queueSave();renderAll();
+    if(fallen)showFallen(fallen);
+  }
+
   function queueSave(){
     if(!canEdit)return;
     document.getElementById("saveStatus").textContent="Saving…";
@@ -419,6 +466,9 @@
     const hpNumbers=hpBox?hpBox.querySelector("#hpNumbers"):null;
     const s=currentChar.sheet, ds=s.deathSaves||(s.deathSaves={successes:0,failures:0,stable:false});
     const down=Number(s.currentHp||0)<=0;
+    if(hpBox)hpBox.classList.toggle("down",down&&!ds.stable&&ds.successes<3);
+    const critWrap=document.getElementById("critHitWrap");
+    if(critWrap){critWrap.hidden=!down;if(!down)document.getElementById("critHitToggle").checked=false;}
     if(!down){
       if(ds.successes||ds.failures||ds.stable){ds.successes=0;ds.failures=0;ds.stable=false;queueSave();}
       panel.hidden=true; panel.innerHTML="";
@@ -440,7 +490,7 @@
       if(hpControls)hpControls.hidden=false; if(hpNumbers)hpNumbers.hidden=false;
       return;
     }
-    if(hpControls)hpControls.hidden=true; if(hpNumbers)hpNumbers.hidden=true;
+    if(hpControls)hpControls.hidden=false; if(hpNumbers)hpNumbers.hidden=true;
     panel.hidden=false;
     let checksS=""; for(let i=0;i<3;i++)checksS+='<input type="checkbox" data-ds="successes" '+(i<ds.successes?'checked':'')+'>';
     let checksF=""; for(let i=0;i<3;i++)checksF+='<input type="checkbox" data-ds="failures" '+(i<ds.failures?'checked':'')+'>';
@@ -448,12 +498,12 @@
       '<div style="display:flex;gap:16px;flex-wrap:wrap;align-items:center;margin-top:6px">'+
       '<div><small class="muted">Successes</small><div class="use-checks">'+checksS+'</div></div>'+
       '<div><small class="muted">Failures</small><div class="use-checks">'+checksF+'</div></div>'+
-      (canEdit?'<button type="button" class="primary" id="rollDeathSaveBtn">Roll Death Save</button>'+
+      (ds.failures>=3?'<strong style="color:var(--danger)">Fallen</strong>':canEdit?'<button type="button" class="primary" id="rollDeathSaveBtn">Roll Death Save</button>'+
         '<button type="button" id="stabilizeBtn">Stabilise</button>'+
         (hasFeature("stone-hard")&&!Number(s.resourceUses.stoneHard||0)?'<button type="button" id="stoneHardDeathBtn">Stone-Hard: Drop to 1 HP</button>':''):'')+
       '</div><p class="muted" style="margin-top:6px">At 0 HP, roll a d20 at the start of each turn: 10+ is a success, below 10 a failure; a Nat 20 regains 1 HP, a Nat 1 counts as 2 failures. 3 successes = stable; 3 failures = dead.</p></div>';
     if(!canEdit)return;
-    panel.querySelectorAll("[data-ds]").forEach(function(cb){cb.addEventListener("change",function(){ds[cb.dataset.ds]=cb.parentElement.querySelectorAll("input:checked").length;queueSave();renderAll();});});
+    panel.querySelectorAll("[data-ds]").forEach(function(cb){cb.addEventListener("change",function(){ds[cb.dataset.ds]=cb.parentElement.querySelectorAll("input:checked").length;queueSave();renderAll();if(isDead())showFallen("Three Death Saving Throw failures.");});});
     const rollBtn=document.getElementById("rollDeathSaveBtn");
     if(rollBtn)rollBtn.addEventListener("click",function(){
       const resolved=resolveRollMode({roll:"save"},highDest?"adv":"auto"), eff=resolved.mode;
@@ -465,8 +515,8 @@
       else if(kept===1)ds.failures=Math.min(3,ds.failures+2);
       else if(kept>=10)ds.successes=Math.min(3,ds.successes+1);
       else ds.failures=Math.min(3,ds.failures+1);
-      if(ds.failures>=3){openModal(""+currentChar.name+" Has Fallen","<p>Three failed Death Saving Throws — per the rules, " +esc(currentChar.name)+ " is dead. The Loremaster may offer a dramatic alternative (capture, corruption, or a mournful departure).</p>");}
       queueSave(); renderAll();
+      if(ds.failures>=3)showFallen("Three Death Saving Throw failures.");
     });
     const stabBtn=document.getElementById("stabilizeBtn");
     if(stabBtn)stabBtn.addEventListener("click",function(){
@@ -838,9 +888,13 @@
     if(hasFeature("defiance")){
       const sides=Number((s.hitDie.match(/d(\d+)/)||[0,8])[1]), con=modOf(s.abilities.con);
       activeCards.push({id:"defiance",title:"Defiance (Bonus Action)",max:0,desc:"Bonus action: spend 1 Hit Die ("+s.hitDie+fmtMod(con)+") to heal yourself.",btnLabel:"Spend Hit Die",onRun:function(){
+        if(blockedBecauseDead())return;
+        if(Number(s.currentHp||0)<=0){showRollToast("Defiance",0,"You cannot take a bonus action at 0 HP.");return;}
+        if(!hitDiceLeft()){showRollToast("Defiance",0,"No Hit Dice left. A Long Rest restores some.");return;}
+        spendHitDice(1);
         const r=hasFeature("tough as old tree")?sides:(Math.floor(Math.random()*sides)+1), heal=Math.max(1,r+con);
         if(window.SPDice)SPDice.rollVisual([{sides:sides,value:r,kept:true}]);
-        s.currentHp=Math.min(Number(s.maxHp||9),Number(s.currentHp||0)+heal);
+        s.currentHp=Math.min(maxHpNow(),Number(s.currentHp||0)+heal);
         showRollToast("Defiance (Hit Die Heal)",heal,"1d"+sides+" ("+r+") "+fmtMod(con)+" CON"); queueSave(); renderAll();
       }});
     }
@@ -1125,6 +1179,7 @@
     document.getElementById("heroSubtitle").textContent=[currentChar.culture,currentChar.subculture,currentChar.background,currentChar.calling+(s.subclass?" ("+s.subclass+")":""),"Level "+Number(currentChar.level||1)].filter(Boolean).join(" · ");
 
     document.getElementById("profBonusVal").textContent=fmtMod(pb);
+    document.getElementById("shortRestBtn").textContent="Short Rest ("+hitDiceLeft()+"/"+hitDiceTotal()+" Hit Dice)";
     const sp=computeSpeed();
     document.getElementById("speedVal").textContent=sp.eff+" ft.";
     document.getElementById("inspirationBtn").textContent=s.inspiration?"✦":"✧";
@@ -1605,47 +1660,61 @@
   });
 
   document.getElementById("shortRestBtn").addEventListener("click",function(){
-    if(!canEdit)return;
+    if(!canEdit||blockedBecauseDead())return;
     const con=modOf(currentChar.sheet.abilities.con), die=currentChar.sheet.hitDie||"1d8";
     const cal=callingSlug(), lvl=Number(currentChar.level||1), isMessenger10=cal==="messenger"&&lvl>=10;
     const sides=Number((die.match(/d(\d+)/)||[0,8])[1]), maxHd=hasFeature("tough as old tree");
     openModal("Take a Short Rest",
-      '<p>Catch your breath and bind wounds. Roll a Hit Die (<strong>'+esc(die)+' '+fmtMod(con)+' CON</strong>'+(maxHd?' — <em>Tough as Old Tree-Roots</em> gives max '+sides:'')+') or enter HP healed:</p>'+
-      '<div style="display:flex;gap:8px;align-items:center;margin-top:10px"><button type="button" id="rollHitDieBtn">Roll '+esc(die)+fmtMod(con)+'</button><input id="srHealInput" type="number" min="0" value="0" style="width:90px"> HP</div>'+
+      '<p>Catch your breath and bind wounds. Roll a Hit Die (<strong>'+esc(die)+' '+fmtMod(con)+' CON</strong>'+(maxHd?' — <em>Tough as Old Tree-Roots</em> gives max '+sides:'')+'). Each roll spends one die and heals straight away. Using your own dice? Enter the number spent and HP healed.</p>'+
+      '<p style="margin-top:8px"><strong id="srLeft">Hit Dice left: '+hitDiceLeft()+' / '+hitDiceTotal()+'</strong> <span class="muted" id="srResult"></span></p>'+
+      '<div style="display:flex;gap:8px;align-items:center;margin-top:10px"><button type="button" id="rollHitDieBtn">Roll '+esc(die)+fmtMod(con)+'</button></div>'+
+      '<div style="display:flex;gap:8px;align-items:center;margin-top:8px;flex-wrap:wrap"><label>Own dice spent <input id="srDiceInput" type="number" min="0" value="0" style="width:70px"></label><label>HP healed <input id="srHealInput" type="number" min="0" value="0" style="width:70px"></label></div>'+
       '<p class="muted" style="margin-top:8px">Short rests take 8 hours while travelling (or 1 hour after 24 hours stopped). Resets Leadership, Surge of Vigour, Craft Slots, Royalty Revealed, Baruk Khazâd!, Stone-Hard'+(isMessenger10?', and reduces Exhaustion by 1 (Messenger 10th)':'')+'.</p>',
       [{label:"Cancel"},{label:"Complete Short Rest",primary:true,onClick:function(){
-        const heal=Math.max(0,Number(document.getElementById("srHealInput").value||0)), s=currentChar.sheet;
-        s.currentHp=Math.min(Number(s.maxHp||9),Number(s.currentHp||0)+heal);
+        const heal=Math.max(0,Number(document.getElementById("srHealInput").value||0)), dice=Math.max(0,Math.floor(Number(document.getElementById("srDiceInput").value||0))), s=currentChar.sheet;
+        if(dice>hitDiceLeft()||(heal>0&&!dice)){document.getElementById("srResult").textContent=dice>hitDiceLeft()?"You do not have that many Hit Dice.":"Enter how many Hit Dice you spent.";return false;}
+        spendHitDice(dice);
         s.resourceUses.leadership=0; s.resourceUses.surge=0; s.resourceUses.craftSlots=0;
         s.resourceUses.baruk=0; s.resourceUses.stoneHard=0; s.resourceUses.royalty=0;
         s.resourceUses.challenge=0; s.resourceUses.brightBlade=0; s.resourceUses.rumour=0;
-        if(s.deathSaves){s.deathSaves={successes:0,failures:0,stable:false};}
         if(isMessenger10)s.exhaustion=Math.max(0,Number(s.exhaustion||0)-1);
+        if(heal)s.currentHp=Math.min(maxHpNow(),Number(s.currentHp||0)+heal);
         queueSave(); renderAll();
       }}]
     );
     document.getElementById("rollHitDieBtn").addEventListener("click",function(){
-      const r=maxHd?sides:(Math.floor(Math.random()*sides)+1);
+      if(!hitDiceLeft()){document.getElementById("srResult").textContent="No Hit Dice left.";return;}
+      const r=maxHd?sides:(Math.floor(Math.random()*sides)+1), heal=Math.max(0,r+con);
       if(window.SPDice)SPDice.rollVisual([{sides:sides,value:r,kept:true}]);
-      document.getElementById("srHealInput").value=String(Math.max(1,r+con));
+      spendHitDice(1);
+      currentChar.sheet.currentHp=Math.min(maxHpNow(),Number(currentChar.sheet.currentHp||0)+heal);
+      queueSave();renderAll();
+      document.getElementById("srLeft").textContent="Hit Dice left: "+hitDiceLeft()+" / "+hitDiceTotal();
+      document.getElementById("srResult").textContent="Rolled "+r+", healed "+heal+".";
     });
   });
 
   document.getElementById("longRestBtn").addEventListener("click",function(){
-    if(!canEdit)return;
+    if(!canEdit||blockedBecauseDead())return;
     const s=currentChar.sheet, exh=Number(s.exhaustion||0);
     openModal("Take a Long Rest",
-      '<p>Only available in a sheltered safe place (not on the road). Restores:</p><ul><li><strong>Hit Points</strong> to Maximum ('+Number(s.maxHp||9)+')</li><li><strong>Exhaustion</strong> reduced by 1 ('+exh+' → '+Math.max(0,exh-1)+')</li><li>All Crafts, Virtues, and Calling resources reset.</li></ul>',
+      '<p>Only available in a sheltered safe place (not on the road). Restores:</p><ul><li><strong>Hit Points</strong> to Maximum ('+Number(s.maxHp||9)+')</li><li><strong>Hit Dice</strong>: up to '+Math.max(1,Math.floor(hitDiceTotal()/2))+' spent dice return (half your total, at least 1)</li><li><strong>Exhaustion</strong> reduced by 1 ('+exh+' → '+Math.max(0,exh-1)+')</li><li>All Crafts, Virtues, and Calling resources reset.</li></ul>',
       [{label:"Cancel"},{label:"Complete Long Rest",primary:true,onClick:function(){
-        s.exhaustion=Math.max(0,exh-1); s.currentHp=Number(s.maxHp||9); s.tempHp=0; s.resourceUses={};
+        s.exhaustion=Math.max(0,exh-1); s.currentHp=maxHpNow(); s.tempHp=0;
+        s.hitDiceSpent=Math.max(0,Number(s.hitDiceSpent||0)-Math.max(1,Math.floor(hitDiceTotal()/2))); s.resourceUses={};
         (s.customActions||[]).forEach(function(ca){ca.used=0;}); queueSave(); renderAll();
       }}]
     );
   });
 
   document.getElementById("inspirationBtn").addEventListener("click",function(e){e.stopPropagation();if(!canEdit)return;currentChar.sheet.inspiration=!currentChar.sheet.inspiration;queueSave();renderAll();});
-  document.getElementById("healBtn").addEventListener("click",function(){if(!canEdit)return;const d=Math.max(1,Number(document.getElementById("hpDeltaInput").value||1));currentChar.sheet.currentHp=Math.min(Number(currentChar.sheet.maxHp||9),Number(currentChar.sheet.currentHp||0)+d);queueSave();renderAll();});
-  document.getElementById("dmgBtn").addEventListener("click",function(){if(!canEdit)return;const d=Math.max(1,Number(document.getElementById("hpDeltaInput").value||1));currentChar.sheet.currentHp=Math.max(0,Number(currentChar.sheet.currentHp||0)-d);queueSave();renderAll();});
+  function hpAmount(){return Math.max(1,Math.floor(Number(document.getElementById("hpDeltaInput").value||1)));}
+  document.getElementById("healBtn").addEventListener("click",function(){if(!canEdit)return;healHero(hpAmount());});
+  document.getElementById("dmgBtn").addEventListener("click",function(){
+    if(!canEdit)return;
+    const crit=document.getElementById("critHitToggle"), critical=crit.checked;
+    crit.checked=false; damageHero(hpAmount(),critical);
+  });
   document.getElementById("exhUpBtn").addEventListener("click",function(){if(!canEdit)return;currentChar.sheet.exhaustion=Math.min(6,Number(currentChar.sheet.exhaustion||0)+1);queueSave();renderAll();});
   document.getElementById("exhDownBtn").addEventListener("click",function(){if(!canEdit)return;currentChar.sheet.exhaustion=Math.max(0,Number(currentChar.sheet.exhaustion||0)-1);queueSave();renderAll();});
   document.getElementById("shadUpBtn").addEventListener("click",function(){
