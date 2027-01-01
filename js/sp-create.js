@@ -10,6 +10,17 @@
   const AB_KEYS = ["str","dex","con","int","wis","cha"];
   const AB_NAMES = {str:"Strength",dex:"Dexterity",con:"Constitution",int:"Intelligence",wis:"Wisdom",cha:"Charisma"};
 
+  const STEP_GUIDES = [
+    "<strong>What you are choosing:</strong> Your hero’s people and homeland in Middle-earth. <strong>What it means:</strong> It sets your starting Ability bonuses, Walking Speed, Size, Standard of Living (starting pack & coins), Cultural Traits, Languages, and—for Men of Dale or Men of Bree—a Starting Virtue.",
+    "<strong>What you are choosing:</strong> Your hero’s life before setting out on the Road. <strong>What it means:</strong> Each background grants <strong>2 Skill Proficiencies</strong>, <strong>1 Tool Proficiency</strong>, and <strong>2 Distinctive Features</strong> (personality traits that can earn you Heroic Inspiration when played at the table). Click any skill or tool pill below to read what it does.",
+    "<strong>What you are choosing:</strong> Your adventurer’s vocation and role in the Company. <strong>What it means:</strong> Your Calling determines your Hit Points per level, Saving Throw proficiencies, weapon & armour training, starting equipment choices, and special abilities from Level 1 to Level 10.",
+    "<strong>What you are choosing:</strong> Your six core Ability Scores—Strength, Dexterity, Constitution, Intelligence, Wisdom, and Charisma. <strong>What it means:</strong> Each score produces a <strong>Modifier</strong> added to d20 rolls. Your Culture, Subculture, and Virtue bonuses are added automatically on top of your Base Score.",
+    "<strong>What you are choosing:</strong> Your trained Skills, Tools, and (if applicable) Expertise and Starting Virtue. <strong>What (DEX +3) means:</strong> Each skill shows its governing Ability and your current Ability Modifier before Proficiency. <strong>Proficiency</strong> adds <strong>+2</strong> at Level 1; <strong>Expertise</strong> doubles that to <strong>+4</strong>. Click any <strong>ⓘ</strong> button to read what a skill or tool does before choosing.",
+    "<strong>What you are choosing:</strong> Your starting weapons, armour, and adventuring gear. <strong>How to choose:</strong> Pick <strong>one option from each Calling group</strong> below (Melee, Ranged/Backup, Armour). Your <strong>Tools</strong> from Step 5 and your <strong>Standard of Living pack</strong> (rations, pack, light, and silver pennies) are added automatically.",
+    "<strong>What you are choosing:</strong> Your hero’s name, portrait, visual sheet theme, and whether they join the table roster now. <strong>What Active Company means:</strong> Checking <em>Active Company</em> places this hero into the live campaign roster for Journeys and Encounters; unchecking keeps them saved in your Hub.",
+    "<strong>What you are doing:</strong> Checking your complete Level 1 character sheet calculation (HP, Armour Class, Speed, Skills, Equipment, and Load) before saving to your ledger and opening the playable sheet."
+  ];
+
   const BGS = [
     ["mirkwood-night","Mirkwood Night"],["fangorn-moss","Fangorn Moss"],["shire-hearth","Shire Hearth"],
     ["bag-end-hearth","Bag End Hearth"],["rivendell-dusk","Rivendell Dusk"],["lothlorien-silverwood","Lothlórien Silverwood"],
@@ -73,6 +84,36 @@
   function getCalling(){return DATA.CALLINGS.find(function(c){return c.id===draft.callingId;})||DATA.CALLINGS[0];}
   function getAllVirtuesForCulture(){const c=getCulture(),list=DATA.COMMON_VIRTUES.slice();return DATA.CULTURAL_VIRTUES[c.id]?list.concat(DATA.CULTURAL_VIRTUES[c.id]):list;}
   function getChosenVirtue(){const c=getCulture();if(!c.startingVirtue)return null;const all=getAllVirtuesForCulture();return all.find(function(v){return v.id===draft.virtueId;})||all[0];}
+
+  function openInfoModal(title, html){
+    document.getElementById("cModalTitle").textContent=title;
+    document.getElementById("cModalBody").innerHTML=html;
+    document.getElementById("createModal").hidden=false;
+  }
+  function closeInfoModal(){document.getElementById("createModal").hidden=true;}
+
+  function inspectSkill(skId){
+    const meta=DATA.SKILLS.find(function(x){return x[0]===skId;}); if(!meta)return;
+    const abKey=meta[1], abName=AB_NAMES[abKey]||abKey.toUpperCase(), abMod=mod(finalAbilities()[abKey]);
+    const desc=(DATA.SKILL_DESCS&&DATA.SKILL_DESCS[skId])||"Skill check using "+abName+".";
+    const isExp=draft.expertisePicks.includes(skId), isProf=grantedSkillsSet().has(skId);
+    openInfoModal(meta[2]+" ("+abName+")",
+      '<p>'+esc(desc)+'</p>'+
+      '<p><strong>Governing Ability:</strong> '+esc(abName)+' ('+fmt(abMod)+' right now).</p>'+
+      '<p><strong>At Level 1:</strong> With <strong>Proficiency</strong> you add +2 (<strong>'+fmt(abMod+2)+'</strong> total). With <strong>Expertise</strong> you double that to +4 (<strong>'+fmt(abMod+4)+'</strong> total).</p>'+
+      '<p class="muted">Current status on this draft: <strong>'+(isExp?"Expertise (+4)":isProf?"Proficient (+2)":"Not yet proficient")+'</strong>.</p>');
+  }
+
+  function inspectTool(rawName){
+    const clean=String(rawName||"").trim(); if(!clean)return;
+    const desc=(DATA.TOOL_DESCS&&DATA.TOOL_DESCS[clean])||
+      ((DATA.INSTRUMENTS||[]).includes(clean)?"Musical instrument used with Performance to lift spirits in camp, earn hospitality, or pass tidings in song.":
+      (DATA.GAMING_SETS||[]).includes(clean)?"Traditional gaming set used for reading opponents and passing quiet evenings around the hearth.":
+      "Tool proficiency allowing you to add your Proficiency Bonus (+2 at Level 1) to ability checks made with "+clean+".");
+    openInfoModal(clean,
+      '<p>'+esc(desc)+'</p>'+
+      '<p class="muted">Being proficient with a tool lets you add your Proficiency Bonus (+2 at Levels 1–4) whenever you use it for crafting, repairs, or checks.</p>');
+  }
 
   function roll4d6DropLowestEntry(){
     const dice=[1,2,3,4].map(function(){return Math.floor(Math.random()*6)+1;});
@@ -190,6 +231,12 @@
     const meta=DATA.SKILLS.find(function(x){return x[0]===skId;}); if(!meta)return skId;
     const ab=finalAbilities();
     return '<strong>'+meta[2]+'</strong> <span style="color:var(--accent-ink)">('+meta[1].toUpperCase()+' '+fmt(mod(ab[meta[1]]))+')</span>';
+  }
+
+  function renderSkillCheckPill(sk, attrName, checked, disabled){
+    return '<div class="check-pill'+(disabled?' locked':'')+'">'+
+      '<label class="check-main"><input type="checkbox" '+attrName+'="'+sk+'" '+(checked?'checked':'')+' '+(disabled?'disabled':'')+'><span>'+skillLabelWithStat(sk)+'</span></label>'+
+      '<button type="button" class="info-btn" data-inspect-skill="'+sk+'" title="Read what '+esc(sk)+' does">ⓘ</button></div>';
   }
 
   function buildInventory(){
@@ -353,6 +400,12 @@
     document.getElementById("nextBtn").textContent=step===7?"Save & Open Character Sheet →":"Continue →";
     document.getElementById("stepProgress").textContent="Step "+(step+1)+" of 8";
 
+    const guideEl=document.getElementById("stepGuide");
+    if(guideEl){
+      guideEl.innerHTML=STEP_GUIDES[step]||"";
+      guideEl.hidden=!STEP_GUIDES[step];
+    }
+
     const body=document.getElementById("stepBody"), c=getCulture(), sc=getSubculture(), bg=getBackground(), cal=getCalling();
 
     if(step===0){
@@ -366,11 +419,11 @@
       }).join("")+'</div>';
 
       html+='<div class="lore-box"><p class="lore-quote">“'+esc(c.quote)+'”</p><p style="margin:0 0 10px">'+esc(c.lore)+'</p>'+
-        '<div class="tags"><span class="tag">Adventuring Age: '+esc(c.age)+'</span><span class="tag">Languages: '+esc(c.languages)+'</span></div>'+
+        '<div class="tags"><span class="tag">Adventuring Age: '+esc(c.age)+'</span><span class="tag">Languages: '+esc(c.languages)+'</span><span class="tag">Standard of Living: '+esc(c.living)+'</span></div>'+
         '<p style="margin:10px 0 0"><strong>Cultural Traits:</strong> '+c.traits.map(function(t){return esc(t.title)+" — "+esc(t.desc);}).join(" · ")+'</p></div>';
 
       if(c.subcultures.length>1){
-        html+='<h3 style="margin:18px 0 4px">Choose Subculture</h3><div class="choice-grid">'+c.subcultures.map(function(sub){
+        html+='<h3 style="margin:18px 0 4px">Choose Subculture</h3><p class="muted" style="margin:0 0 8px">Your subculture represents the specific branch of your people and grants extra ability bonuses or training.</p><div class="choice-grid">'+c.subcultures.map(function(sub){
           return '<button type="button" class="choice-card" data-sub="'+sub.id+'" aria-pressed="'+(sc&&sub.id===sc.id)+'"><div class="choice-body"><strong>'+esc(sub.name)+'</strong><span class="muted">'+esc(sub.desc)+'</span></div></button>';
         }).join("")+'</div>';
         if(sc&&sc.lore)html+='<div class="lore-box"><p class="lore-quote">'+esc(sc.quote||"")+'</p><p style="margin:0">'+esc(sc.lore)+'</p></div>';
@@ -390,13 +443,24 @@
       document.getElementById("stepIntro").textContent="Each background grants two skill proficiencies, a starting tool, and two distinctive features.";
       let html='<div class="choice-grid">'+c.backgrounds.map(function(item,idx){
         return '<button type="button" class="choice-card" data-bg-idx="'+idx+'" aria-pressed="'+(idx===draft.backgroundIdx)+'"><div class="choice-body">'+
-          '<strong>'+esc(item.name)+'</strong><span class="muted">Skills: '+item.skills.map(function(s){return DATA.SKILLS.find(function(x){return x[0]===s;})[2];}).join(", ")+'</span>'+
-          '<span class="muted">Tool: '+esc(item.tools.join(" or "))+'</span><div class="tags"><span class="tag">'+esc(item.features)+'</span></div></div></button>';
+          '<strong>'+esc(item.name)+'</strong>'+
+          (item.goodAt?'<span class="muted"><strong>Good for:</strong> '+esc(item.goodAt)+'</span>':'')+
+          '<span class="muted">Skills: '+item.skills.map(function(s){return DATA.SKILLS.find(function(x){return x[0]===s;})[2];}).join(", ")+' · Tool: '+esc(item.tools.join(" or "))+'</span>'+
+          '<div class="tags"><span class="tag">'+esc(item.features)+'</span></div></div></button>';
       }).join("")+'</div>';
-      html+='<div class="lore-box"><strong class="serif" style="font-size:18px">'+esc(bg.name)+'</strong><p style="margin:6px 0">'+esc(bg.lore||"")+'</p>'+
-        '<div class="tags"><span class="tag">Distinctive Features: '+esc(bg.features)+'</span><span class="tag">Tool: '+esc(bg.tools.join(" or "))+'</span></div></div>';
+      const bgToolSelected=(bg.tools&&bg.tools.includes(draft.bgToolPick))?draft.bgToolPick:((bg.tools&&bg.tools[0])||"");
+      html+='<div class="lore-box"><strong class="serif" style="font-size:18px">'+esc(bg.name)+'</strong>'+
+        '<p style="margin:6px 0">'+esc(bg.lore||"")+'</p>'+
+        (bg.goodAt?'<p style="margin:6px 0"><strong>What this background is good at:</strong> '+esc(bg.goodAt)+'</p>':'')+
+        '<div class="inline-chip-row"><strong style="font-size:13px">Skills (click to inspect):</strong>'+
+        bg.skills.map(function(s){const meta=DATA.SKILLS.find(function(x){return x[0]===s;});return '<button type="button" class="inline-chip" data-inspect-skill="'+s+'">'+esc(meta?meta[2]:s)+' ⓘ</button>';}).join("")+
+        '</div>'+
+        '<div class="inline-chip-row"><strong style="font-size:13px">Tool:</strong>'+
+        bg.tools.map(function(t){return '<button type="button" class="inline-chip" data-inspect-tool="'+esc(t)+'">'+esc(t)+' ⓘ</button>';}).join("")+
+        '</div>'+
+        '<div class="tags" style="margin-top:10px"><span class="tag">Distinctive Features: '+esc(bg.features)+'</span></div></div>';
       if(bg.tools.length>1){
-        html+='<div class="form-grid"><label>Choose Background Tool<select id="bgToolSel">'+bg.tools.map(function(t){return '<option'+((draft.bgToolPick||bg.tools[0])===t?' selected':'')+'>'+esc(t)+'</option>';}).join("")+'</select></label></div>';
+        html+='<div class="form-grid"><label>Choose Background Tool<div class="tool-row"><select id="bgToolSel">'+bg.tools.map(function(t){return '<option'+((bgToolSelected)===t?' selected':'')+'>'+esc(t)+'</option>';}).join("")+'</select><button type="button" class="info-btn" data-inspect-tool-select="bgToolSel" title="Read what this tool does">ⓘ</button></div></label></div>';
       }
       body.innerHTML=html;
       body.querySelectorAll("[data-bg-idx]").forEach(function(b){b.addEventListener("click",function(){draft.backgroundIdx=Number(b.dataset.bgIdx);draft.bgToolPick="";renderStep();});});
@@ -412,6 +476,7 @@
           '<div class="tags"><span class="tag">d'+item.hitDie+' HD</span><span class="tag">'+item.saves.join("/").toUpperCase()+' Saves</span><span class="tag">'+item.skillCount+' Skills</span></div></div></button>';
       }).join("")+'</div>'+
       '<div class="lore-box"><p class="lore-quote">“'+esc(cal.quote)+'”</p><p style="margin:0 0 10px">'+esc(cal.lore)+'</p>'+
+        '<p style="margin:0 0 8px"><strong>Training:</strong> Armour: '+esc(cal.armorProfs)+' · Weapons: '+esc(cal.weaponProfs)+' · Saving Throws: '+esc(cal.saves.join(", ").toUpperCase())+'</p>'+
         '<p style="margin:0"><strong>Level 1 Features:</strong><br>'+cal.lvl1Features.map(function(f){return "• <strong>"+esc(f.title)+":</strong> "+esc(f.desc);}).join("<br>")+'</p></div>'+
       (cal.id==="scholar"?'<div class="form-grid"><label>Scholar Starting Craft<select id="craftSel">'+DATA.CRAFTS.map(function(cr){return '<option value="'+cr.id+'"'+(draft.scholarCraftId===cr.id?' selected':'')+'>'+esc(cr.name)+' — '+esc(cr.desc)+'</option>';}).join("")+'</select></label></div>':'');
       body.querySelectorAll("[data-call]").forEach(function(b){b.addEventListener("click",function(){draft.callingId=b.dataset.call;draft.callingSkillPicks=[];draft.callingToolPick1="";draft.callingToolPick2="";draft.equipChoices={};renderStep();});});
@@ -478,48 +543,53 @@
 
     else if(step===4){
       document.getElementById("stepTitle").textContent="5. Skills, Tool Proficiency, and Starting Virtues";
-      document.getElementById("stepIntro").textContent="Each skill lists its governing ability and your live modifier so you can match your strengths.";
+      document.getElementById("stepIntro").textContent="Each skill shows its governing ability and your live modifier. Click ⓘ on any skill or tool to see what it does before choosing.";
       const fixed=new Set([].concat(c.skills||[],(sc&&sc.skills)||[],bg.skills||[]));
-      let html='<p class="muted"><strong>Granted by Culture &amp; Background:</strong> '+Array.from(fixed).map(skillLabelWithStat).join(", ")+'</p>';
+      let html='<div class="inline-chip-row"><strong style="font-size:13.5px">Already Granted by Culture &amp; Background:</strong>'+
+        Array.from(fixed).map(function(sk){return '<button type="button" class="inline-chip" data-inspect-skill="'+sk+'">'+skillLabelWithStat(sk)+' ⓘ</button>';}).join("")+'</div>';
 
       if(c.skillChoices){
-        html+='<h3>Culture Skill Picks ('+draft.cultureSkillPicks.length+' / '+c.skillChoices.count+')</h3><div class="check-grid">'+
+        html+='<h3 style="margin-top:16px">Culture Skill Picks ('+draft.cultureSkillPicks.length+' / '+c.skillChoices.count+')</h3><div class="check-grid">'+
           c.skillChoices.pool.map(function(sk){
             const isFixed=fixed.has(sk), checked=isFixed||draft.cultureSkillPicks.includes(sk);
-            return '<label class="check-pill'+(isFixed?' locked':'')+'"><input type="checkbox" data-c-skill="'+sk+'" '+(checked?'checked':'')+' '+(isFixed?'disabled':'')+'><span>'+skillLabelWithStat(sk)+'</span></label>';
+            return renderSkillCheckPill(sk,"data-c-skill",checked,isFixed);
           }).join("")+'</div>';
       }
 
       html+='<h3 style="margin-top:16px">'+cal.name+' Skill Picks ('+draft.callingSkillPicks.length+' / '+cal.skillCount+')</h3><div class="check-grid">'+
         cal.skillPool.map(function(sk){
           const isFixed=fixed.has(sk)||draft.cultureSkillPicks.includes(sk), checked=isFixed||draft.callingSkillPicks.includes(sk);
-          return '<label class="check-pill'+(isFixed?' locked':'')+'"><input type="checkbox" data-k-skill="'+sk+'" '+(checked?'checked':'')+' '+(isFixed?'disabled':'')+'><span>'+skillLabelWithStat(sk)+'</span></label>';
+          return renderSkillCheckPill(sk,"data-k-skill",checked,isFixed);
         }).join("")+'</div>';
 
       if(cal.id==="treasure-hunter"){
         const allProfs=Array.from(grantedSkillsSet());
-        html+='<h3 style="margin-top:16px">Expertise ('+draft.expertisePicks.length+' / 2)</h3><div class="check-grid">'+
-          allProfs.map(function(sk){return '<label class="check-pill"><input type="checkbox" data-exp-skill="'+sk+'" '+(draft.expertisePicks.includes(sk)?'checked':'')+'><span>'+skillLabelWithStat(sk)+'</span></label>';}).join("")+'</div>';
+        html+='<h3 style="margin-top:16px">Expertise ('+draft.expertisePicks.length+' / 2)</h3>'+
+          '<p class="muted" style="margin:0 0 8px"><strong>What Expertise means:</strong> Pick 2 skills you are already proficient in to <strong>double your Proficiency Bonus</strong> (+4 instead of +2 at Level 1).</p>'+
+          '<div class="check-grid">'+
+          allProfs.map(function(sk){return renderSkillCheckPill(sk,"data-exp-skill",draft.expertisePicks.includes(sk),false);}).join("")+'</div>';
       }
 
       const toolOpts=c.toolChoice||(sc&&sc.toolChoice)||null;
       let toolPickHtml="";
       if(toolOpts){
-        toolPickHtml+='<label>Cultural Tool Proficiency<select id="cToolSel">'+toolOpts.map(function(t){return '<option'+((draft.cultureToolPick||toolOpts[0])===t?' selected':'')+'>'+esc(t)+'</option>';}).join("")+'</select></label>';
+        toolPickHtml+='<label>Cultural Tool Proficiency<div class="tool-row"><select id="cToolSel">'+toolOpts.map(function(t){return '<option'+((draft.cultureToolPick||toolOpts[0])===t?' selected':'')+'>'+esc(t)+'</option>';}).join("")+'</select><button type="button" class="info-btn" data-inspect-tool-select="cToolSel" title="What does this tool do?">ⓘ</button></div></label>';
       }
       if(cal.toolCount>=1){
-        toolPickHtml+='<label>'+cal.name+' Tool'+(cal.toolCount>1?' 1':'')+'<select id="calTool1Sel">'+cal.toolPool.map(function(t){return '<option'+((draft.callingToolPick1||cal.toolPool[0])===t?' selected':'')+'>'+esc(t)+'</option>';}).join("")+'</select></label>';
+        toolPickHtml+='<label>'+cal.name+' Tool'+(cal.toolCount>1?' 1':'')+'<div class="tool-row"><select id="calTool1Sel">'+cal.toolPool.map(function(t){return '<option'+((draft.callingToolPick1||cal.toolPool[0])===t?' selected':'')+'>'+esc(t)+'</option>';}).join("")+'</select><button type="button" class="info-btn" data-inspect-tool-select="calTool1Sel" title="What does this tool do?">ⓘ</button></div></label>';
       }
       if(cal.toolCount>=2){
-        toolPickHtml+='<label>'+cal.name+' Tool 2<select id="calTool2Sel">'+cal.toolPool.map(function(t){return '<option'+((draft.callingToolPick2||cal.toolPool[1])===t?' selected':'')+'>'+esc(t)+'</option>';}).join("")+'</select></label>';
+        toolPickHtml+='<label>'+cal.name+' Tool 2<div class="tool-row"><select id="calTool2Sel">'+cal.toolPool.map(function(t){return '<option'+((draft.callingToolPick2||cal.toolPool[1])===t?' selected':'')+'>'+esc(t)+'</option>';}).join("")+'</select><button type="button" class="info-btn" data-inspect-tool-select="calTool2Sel" title="What does this tool do?">ⓘ</button></div></label>';
       }
       if(needsInstrumentPicker()){
-        toolPickHtml+='<label>Choose Specific Musical Instrument<select id="instSel">'+DATA.INSTRUMENTS.map(function(i){return '<option'+(draft.instrumentPick===i?' selected':'')+'>'+esc(i)+'</option>';}).join("")+'</select></label>';
+        toolPickHtml+='<label>Choose Specific Musical Instrument<div class="tool-row"><select id="instSel">'+DATA.INSTRUMENTS.map(function(i){return '<option'+(draft.instrumentPick===i?' selected':'')+'>'+esc(i)+'</option>';}).join("")+'</select><button type="button" class="info-btn" data-inspect-tool-select="instSel" title="What does this instrument do?">ⓘ</button></div></label>';
       }
       if(needsGamingPicker()){
-        toolPickHtml+='<label>Choose Specific Gaming Set<select id="gameSel">'+DATA.GAMING_SETS.map(function(g){return '<option'+(draft.gamingSetPick===g?' selected':'')+'>'+esc(g)+'</option>';}).join("")+'</select></label>';
+        toolPickHtml+='<label>Choose Specific Gaming Set<div class="tool-row"><select id="gameSel">'+DATA.GAMING_SETS.map(function(g){return '<option'+(draft.gamingSetPick===g?' selected':'')+'>'+esc(g)+'</option>';}).join("")+'</select><button type="button" class="info-btn" data-inspect-tool-select="gameSel" title="What does this gaming set do?">ⓘ</button></div></label>';
       }
-      if(toolPickHtml)html+='<h3 style="margin-top:16px">Tool Proficiencies</h3><div class="form-grid">'+toolPickHtml+'</div>';
+      if(toolPickHtml){
+        html+='<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-top:18px"><h3 style="margin:0">Tool Proficiencies</h3><button type="button" id="browseToolsBtn" class="info-btn">Browse All Tools ⓘ</button></div><div class="form-grid">'+toolPickHtml+'</div>';
+      }
 
       if(c.startingVirtue){
         const vList=getAllVirtuesForCulture(), v=getChosenVirtue();
@@ -539,6 +609,12 @@
       const ct2=document.getElementById("calTool2Sel"); if(ct2)ct2.addEventListener("change",function(){draft.callingToolPick2=this.value;renderStep();});
       const ins=document.getElementById("instSel"); if(ins)ins.addEventListener("change",function(){draft.instrumentPick=this.value;scheduleDraftSave();});
       const gms=document.getElementById("gameSel"); if(gms)gms.addEventListener("change",function(){draft.gamingSetPick=this.value;scheduleDraftSave();});
+      const brw=document.getElementById("browseToolsBtn");
+      if(brw)brw.addEventListener("click",function(){
+        openInfoModal("All Tools in LOTR 5E",
+          '<p class="muted">Tool proficiencies let you add your Proficiency Bonus (+2 at Levels 1–4) when using that craft or kit:</p><ul>'+
+          DATA.ALL_TOOLS.map(function(t){return '<li><strong>'+esc(t)+':</strong> '+esc((DATA.TOOL_DESCS&&DATA.TOOL_DESCS[t])||"")+'</li>';}).join("")+'</ul>');
+      });
       const vs=document.getElementById("virtueSel"); if(vs)vs.addEventListener("change",function(){draft.virtueId=this.value;renderStep();});
       const va1=document.getElementById("vAsi1"); if(va1)va1.addEventListener("change",function(){draft.virtueAsiPick=this.value;scheduleDraftSave();});
       const va2=document.getElementById("vAsi2"); if(va2)va2.addEventListener("change",function(){draft.virtueAsiPick2=this.value;scheduleDraftSave();});
@@ -547,7 +623,12 @@
     else if(step===5){
       document.getElementById("stepTitle").textContent="6. Starting Equipment ("+c.living+")";
       document.getElementById("stepIntro").textContent="Choose your Calling gear below. Your Standard of Living pack and chosen Tools are included automatically with full rules descriptions.";
-      let html=cal.equipGroups.map(function(grp,gi){
+      let html='<div class="lore-box" style="margin-top:4px;margin-bottom:10px"><strong>Quick Guide to Equipment Choices:</strong><br>'+
+        '• Click <strong>one option</strong> in each group below—this sets your starting armour and weapons.<br>'+
+        '• <strong>Finesse</strong> weapons (Dagger, Short Sword, Sword) let you use Dexterity instead of Strength for attack &amp; damage.<br>'+
+        '• <strong>Heavy</strong> armour (like Ring-mail) gives high AC but imposes Disadvantage on Stealth and Journey fatigue saves (unless Dwarven <em>Make Light of Burdens</em> applies).<br>'+
+        '• Everything can still be swapped or expanded later in your Character Sheet’s <strong>Inventory</strong> tab.</div>';
+      html+=cal.equipGroups.map(function(grp,gi){
         const chosen=draft.equipChoices[gi]||0;
         return '<h3 style="margin:14px 0 4px">'+esc(grp.label)+'</h3><div class="choice-grid">'+
           grp.options.map(function(opt,oi){
@@ -583,7 +664,7 @@
             '<label>Zoom<input type="range" id="cZoom" min="1" max="2.5" step="0.05" value="'+draft.portraitCrop.scale+'"></label>'+
             '<label>Left / Right<input type="range" id="cPanX" min="0" max="100" value="'+draft.portraitCrop.x+'"></label>'+
             '<label>Up / Down<input type="range" id="cPanY" min="0" max="100" value="'+draft.portraitCrop.y+'"></label></div></div></div>'+
-        '<label class="check-pill" style="margin-top:14px;width:fit-content"><input type="checkbox" id="cJoinComp" '+(draft.joinCompany?'checked':'')+'> Mark as <strong>Active Company</strong> (participates in tabletop play)</label>'+
+        '<div class="check-pill" style="margin-top:14px;width:fit-content"><label class="check-main"><input type="checkbox" id="cJoinComp" '+(draft.joinCompany?'checked':'')+'> <span>Mark as <strong>Active Company</strong> (participates in tabletop play)</span></label></div>'+
         '<label style="display:block;margin-top:12px;font-size:13px;color:var(--muted)">Backstory &amp; Notes<textarea id="cNotesIn" rows="3" style="margin-top:4px">'+esc(draft.notes)+'</textarea></label>';
 
       document.getElementById("cBgSel").value=draft.bgTheme; document.getElementById("cOutSel").value=draft.outlineTheme; document.getElementById("cFrameSel").value=draft.portraitFrame;
@@ -628,6 +709,23 @@
           '<div class="review-card"><h3>Starting Inventory ('+Math.round(totalLoad*10)/10+' lb)</h3>'+st.inv.map(function(i){return '• <strong>'+esc(i.name)+(i.qty>1?' ×'+i.qty:'')+'</strong>'+(i.desc?' — <span class="muted" style="font-size:12.5px">'+esc(i.desc)+'</span>':'');}).join('<br>')+(draft.notes?'<br><br><strong>Notes:</strong> '+esc(draft.notes):'')+'</div></div>';
     }
   }
+
+  document.getElementById("stepBody").addEventListener("click",function(e){
+    const skBtn=e.target.closest("[data-inspect-skill]");
+    if(skBtn){e.preventDefault();e.stopPropagation();inspectSkill(skBtn.dataset.inspectSkill);return;}
+    const tlBtn=e.target.closest("[data-inspect-tool]");
+    if(tlBtn){e.preventDefault();e.stopPropagation();inspectTool(tlBtn.dataset.inspectTool);return;}
+    const selBtn=e.target.closest("[data-inspect-tool-select]");
+    if(selBtn){
+      e.preventDefault();e.stopPropagation();
+      const sel=document.getElementById(selBtn.dataset.inspectToolSelect);
+      if(sel)inspectTool(sel.value);
+    }
+  });
+
+  document.getElementById("cModalCloseBtn").addEventListener("click",closeInfoModal);
+  document.getElementById("createModal").addEventListener("click",function(e){if(e.target===this)closeInfoModal();});
+  document.addEventListener("keydown",function(e){if(e.key==="Escape"&&!document.getElementById("createModal").hidden)closeInfoModal();});
 
   document.getElementById("prevBtn").addEventListener("click",function(){if(step>0){step--;renderStep();}});
   document.getElementById("nextBtn").addEventListener("click",async function(){
