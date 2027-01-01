@@ -243,7 +243,7 @@
   }
   function closeModal(){document.getElementById("sheetModal").hidden=true;}
 
-  /* GUIDED LEVEL-UP WIZARD (LEVEL 1 -> 10) */
+  /* GUIDED LEVEL-UP WIZARD WITH UNCLIPPED PREVIEWS */
   function openLevelUpWizard(){
     if(!canEdit)return;
     const curLvl=Number(currentChar.level||1);
@@ -281,51 +281,53 @@
     if(ch.includes("subclass")&&RULES.SUBCLASSES[cal]){
       const scObj=RULES.SUBCLASSES[cal];
       html+='<div class="lvl-box"><strong>Choose '+esc(scObj.label)+'</strong>'+
-        '<select id="wizSubclassSel" style="margin-top:6px">'+scObj.options.map(function(o){return '<option value="'+o.id+'">'+esc(o.name)+'</option>';}).join("")+'</select>'+
-        '<div id="wizSubPreview" class="muted" style="margin-top:6px"></div></div>';
+        '<select id="wizSubclassSel">'+scObj.options.map(function(o){return '<option value="'+o.id+'">'+esc(o.name)+'</option>';}).join("")+'</select>'+
+        '<div id="wizSubPreview" class="muted" style="margin-top:8px"></div></div>';
     }
     if(ch.includes("subclassFeature")&&RULES.SUBCLASSES[cal]&&s.subclass){
       const picked=RULES.SUBCLASSES[cal].options.find(function(o){return o.id===s.subclass;});
       if(picked&&picked.lvl7)html+='<div class="lvl-box"><strong>'+esc(picked.name)+' Feature (Level 7)</strong>'+picked.lvl7.map(function(f){return '<div class="muted" style="margin-top:4px"><strong>'+esc(f.title)+':</strong> '+esc(f.desc)+'</div>';}).join("")+'</div>';
     }
     if(ch.includes("fightingStyle")){
-      html+='<div class="lvl-box"><strong>Choose Fighting Style</strong><select id="wizStyleSel" style="margin-top:6px">'+
-        (RULES.FIGHTING_STYLES||[]).map(function(fs){return '<option value="'+fs.id+'">'+esc(fs.name)+' — '+esc(fs.desc)+'</option>';}).join("")+'</select></div>';
+      html+='<div class="lvl-box"><strong>Choose Fighting Style</strong>'+
+        '<select id="wizStyleSel">'+(RULES.FIGHTING_STYLES||[]).map(function(fs){return '<option value="'+fs.id+'">'+esc(fs.name)+'</option>';}).join("")+'</select>'+
+        '<div id="wizStyleDesc" class="muted" style="margin-top:8px"></div></div>';
     }
     if(cal==="warden"&&[6,10].includes(nextLvl)){
-      html+='<div class="lvl-box"><strong>Additional Favoured Foe</strong><select id="wizFoeSel" style="margin-top:6px"><option>Orcs</option><option>Evil Men</option><option>Beasts</option><option>Spiders / Monstrosities</option><option>Trolls / Giants</option><option>Undead</option></select></div>';
+      html+='<div class="lvl-box"><strong>Additional Favoured Foe</strong><select id="wizFoeSel"><option>Orcs</option><option>Evil Men</option><option>Beasts</option><option>Spiders / Monstrosities</option><option>Trolls / Giants</option><option>Undead</option></select></div>';
     }
     if(cal==="warden"&&[4,6,8,10].includes(nextLvl)){
-      html+='<div class="lvl-box"><strong>Additional Warded Land</strong><input id="wizLandIn" style="margin-top:6px" placeholder="e.g. Cardolan, Eregion, Rhudaur, Rohan"></div>';
+      html+='<div class="lvl-box"><strong>Additional Warded Land</strong><input id="wizLandIn" placeholder="e.g. Cardolan, Eregion, Rhudaur, Rohan"></div>';
     }
     if(ch.includes("craftOrVirtue")){
       html+='<div class="lvl-box"><strong>Choose Virtue OR Craft (+1 Craft Slot)</strong>'+
-        '<select id="wizCvMode" style="margin-top:6px"><option value="virtue">Take a Virtue</option><option value="craft">Learn a Craft (+1 Craft Slot)</option></select></div>';
+        '<select id="wizCvMode"><option value="virtue">Take a Virtue</option><option value="craft">Learn a Craft (+1 Craft Slot)</option></select></div>';
     }
     if(ch.includes("virtue")||ch.includes("craftOrVirtue")){
       html+='<div class="lvl-box" id="wizVirtueBox"><strong>Select Virtue</strong>'+
-        '<select id="wizVirtueSel" style="margin-top:6px">'+availVirtues.map(function(v){return '<option value="'+v.id+'">'+esc(v.name)+'</option>';}).join("")+'</select>'+
-        '<div id="wizVirtueDesc" class="muted" style="margin-top:5px"></div>'+
+        '<select id="wizVirtueSel">'+availVirtues.map(function(v){return '<option value="'+v.id+'">'+esc(v.name)+'</option>';}).join("")+'</select>'+
+        '<div id="wizVirtueDesc" class="muted" style="margin-top:8px"></div>'+
         '<div class="manage-grid" style="margin-top:8px"><label>Ability +1<select id="wizVAbi1"></select></label><label id="wizVAbi2Wrap" hidden>2nd Ability +1<select id="wizVAbi2"></select></label></div>'+
         '<div id="wizVirtueExtra" style="margin-top:8px"></div></div>';
     }
     if((ch.includes("craft")||ch.includes("craftOrVirtue"))&&availCrafts.length){
-      html+='<div class="lvl-box" id="wizCraftBox" '+(ch.includes("craftOrVirtue")?'hidden':'')+'><strong>Learn a Craft</strong>'+
-        '<select id="wizCraftSel" style="margin-top:6px">'+availCrafts.map(function(cr){return '<option value="'+cr.id+'">'+esc(cr.name)+' — '+esc(cr.desc)+'</option>';}).join("")+'</select></div>';
+      html+='<div class="lvl-box" id="wizCraftBox" '+(ch.includes("craftOrVirtue")?'hidden':'')+'><strong>Learn a Craft (+1 Craft Slot)</strong>'+
+        '<select id="wizCraftSel">'+availCrafts.map(function(cr){return '<option value="'+cr.id+'">'+esc(cr.name)+'</option>';}).join("")+'</select>'+
+        '<div id="wizCraftDesc" class="muted" style="margin-top:8px"></div></div>';
     }
     if(ch.includes("expertise2")){
       const profSkills=(DATA.SKILLS||[]).filter(function(sk){return s.skills[sk[0]]&&!s.expertise.includes(sk[0]);});
-      html+='<div class="lvl-box"><strong>Choose 2 Expertise Skills</strong><div class="manage-grid" style="margin-top:6px">'+
+      html+='<div class="lvl-box"><strong>Choose 2 Expertise Skills</strong><div class="manage-grid">'+
         '<select id="wizExp1">'+profSkills.map(function(sk){return '<option value="'+sk[0]+'">'+sk[2]+'</option>';}).join("")+'</select>'+
         '<select id="wizExp2">'+profSkills.map(function(sk,i){return '<option value="'+sk[0]+'"'+(i===1?' selected':'')+'>'+sk[2]+'</option>';}).join("")+'</select></div></div>';
     }
     if(ch.includes("reward")){
       const gear=s.inventory.filter(function(i){return ["Weapon","Armor","Shield"].includes(i.category);});
-      html+='<div class="lvl-box"><strong>Choose a Reward (Level '+nextLvl+')</strong>'+
-        '<p class="muted" style="margin:3px 0">Upgrade a piece of war gear in your inventory.</p>'+
-        '<div class="manage-grid" style="margin-top:6px"><label>Reward<select id="wizRewardSel">'+(RULES.REWARDS||[]).map(function(r){return '<option value="'+r.id+'">'+esc(r.name)+' ('+r.target+')</option>';}).join("")+'</select></label>'+
+      html+='<div class="lvl-box"><strong>Choose a Reward (War Gear Upgrade)</strong>'+
+        '<p class="muted" style="margin:3px 0 6px">Pick a piece of war gear in your inventory to upgrade permanently.</p>'+
+        '<div class="manage-grid"><label>Reward<select id="wizRewardSel">'+(RULES.REWARDS||[]).map(function(r){return '<option value="'+r.id+'">'+esc(r.name)+' ('+r.target+')</option>';}).join("")+'</select></label>'+
         '<label>Apply to Item<select id="wizRewardItemSel">'+(gear.length?gear.map(function(g){return '<option value="'+esc(g.id)+'">'+esc(g.name)+' ('+g.category+')</option>';}).join(""):'<option value="">No eligible item yet</option>')+'</select></label></div>'+
-        '<div id="wizRewardDesc" class="muted" style="margin-top:5px"></div></div>';
+        '<div id="wizRewardDesc" class="muted" style="margin-top:8px"></div></div>';
     }
 
     openModal("Level Up — "+currentChar.name+" (Level "+nextLvl+")", html, [
@@ -379,7 +381,12 @@
           }
         }else if((ch.includes("craft")||ch.includes("craftOrVirtue"))&&document.getElementById("wizCraftSel")){
           const crId=document.getElementById("wizCraftSel").value, cr=DATA.CRAFTS.find(function(x){return x.id===crId;});
-          if(cr){s.craftSlots=Number(s.craftSlots||0)+1;s.crafts.push({id:cr.id,name:cr.name,desc:cr.desc});s.features.push({title:"Craft: "+cr.name,kind:"calling",desc:cr.desc});}
+          if(cr){
+            s.craftSlots=Number(s.craftSlots||0)+1;
+            const fullDesc=(RULES.CRAFTS_FULL&&RULES.CRAFTS_FULL[cr.id])||cr.desc;
+            s.crafts.push({id:cr.id,name:cr.name,desc:fullDesc});
+            s.features.push({title:"Craft: "+cr.name,kind:"calling",desc:fullDesc});
+          }
         }
         if(ch.includes("expertise2")){
           const e1=document.getElementById("wizExp1").value, e2=document.getElementById("wizExp2").value;
@@ -407,8 +414,13 @@
     });
     const subSel=document.getElementById("wizSubclassSel");
     if(subSel){
-      const updSub=function(){const o=RULES.SUBCLASSES[cal].options.find(function(x){return x.id===subSel.value;});document.getElementById("wizSubPreview").innerHTML=o&&o.lvl3?o.lvl3.map(function(f){return "<strong>"+esc(f.title)+":</strong> "+esc(f.desc);}).join("<br>"):"";};
+      const updSub=function(){const o=RULES.SUBCLASSES[cal].options.find(function(x){return x.id===subSel.value;});document.getElementById("wizSubPreview").innerHTML=o&&o.lvl3?o.lvl3.map(function(f){return "• <strong>"+esc(f.title)+":</strong> "+esc(f.desc);}).join("<br>"):"";};
       subSel.addEventListener("change",updSub); updSub();
+    }
+    const stSel=document.getElementById("wizStyleSel");
+    if(stSel){
+      const updStyle=function(){const fs=RULES.FIGHTING_STYLES.find(function(x){return x.id===stSel.value;});document.getElementById("wizStyleDesc").textContent=fs?fs.desc:"";};
+      stSel.addEventListener("change",updStyle); updStyle();
     }
     const cvMode=document.getElementById("wizCvMode");
     if(cvMode){
@@ -437,157 +449,13 @@
       };
       vSel.addEventListener("change",updV); updV();
     }
+    const crSel=document.getElementById("wizCraftSel");
+    if(crSel){
+      const updCraft=function(){const full=(RULES.CRAFTS_FULL&&RULES.CRAFTS_FULL[crSel.value])||"";document.getElementById("wizCraftDesc").textContent=full;};
+      crSel.addEventListener("change",updCraft); updCraft();
+    }
     const rSel=document.getElementById("wizRewardSel");
     if(rSel){const updR=function(){const rw=RULES.REWARDS.find(function(x){return x.id===rSel.value;});document.getElementById("wizRewardDesc").textContent=rw?rw.desc:"";};rSel.addEventListener("change",updR);updR();}
-  }
-
-  function inspectStat(what){
-    const s=currentChar.sheet, pb=profBonus(), exh=Number(s.exhaustion||0);
-    if(what==="origin"){
-      openModal(currentChar.name+" — Origin & Standing",
-        "<p><strong>Culture:</strong> "+esc(currentChar.culture||"—")+(currentChar.subculture?" ("+esc(currentChar.subculture)+")":"")+"</p>"+
-        "<p><strong>Background & Calling:</strong> "+esc(currentChar.background||"—")+" · "+esc(currentChar.calling||"—")+(s.subclass?" ("+esc(s.subclass)+")":"")+"</p>"+
-        "<p><strong>Standard of Living:</strong> "+esc(currentChar.standard_of_living||"Common")+" (determines starting gear and out-of-pocket inn/meal expenses).</p>");
-    }else if(what==="ac"){
-      const ac=computeAc(); openModal("Armor Class ("+ac.ac+")","<p><strong>What it is:</strong> How hard you are to hit in combat.</p><p><strong>Calculation:</strong> "+esc(ac.breakdown)+"</p>");
-    }else if(what==="initiative"){
-      const dex=modOf(s.abilities.dex); openModal("Initiative ("+fmtMod(dex)+")","<p><strong>What it is:</strong> Added to your d20 at the start of combat to determine turn order.</p><p><strong>Calculation:</strong> Dexterity modifier ("+fmtMod(dex)+").</p>");
-    }else if(what==="speed"){
-      const sp=computeSpeed(); openModal("Walking Speed ("+sp.eff+" ft.)","<p><strong>What it is:</strong> Combat movement and overland Journey pace.</p><p><strong>Calculation:</strong> "+sp.base+" ft. (Culture + Calling)"+(exh>=5?" → 0 ft. (Exhaustion 5)":exh>=2?" ÷ 2 = "+sp.eff+" ft. (Exhaustion 2+)":"")+".</p>");
-    }else if(what==="proficiency"){
-      openModal("Proficiency Bonus ("+fmtMod(pb)+")","<p>Added to proficient Skills, Saving Throws, Weapons, and Tools (doubled for Expertise).</p><p><strong>Calculation:</strong> Level "+Number(currentChar.level||1)+" grants "+fmtMod(pb)+".</p>");
-    }else if(what==="inspiration"){
-      openModal("Heroic Inspiration","<p>Spend Inspiration before making an Ability Check, Attack roll, or Saving Throw to gain <strong>Advantage</strong> (or grant it to an ally).</p>");
-    }else if(what==="hp"){
-      const rawMax=Number(s.maxHp||9), effMax=exh>=4?Math.max(1,Math.floor(rawMax/2)):rawMax;
-      openModal("Hit Points ("+Number(s.currentHp??effMax)+" / "+effMax+")","<p>At 0 HP you fall Unconscious and make Death Saving Throws. Temporary HP absorbs damage first.</p>");
-    }else if(what==="exhaustion"){
-      openModal("Exhaustion ("+exh+" / 6)","<p>Accumulated from Journey fatigue and forced marches. A Long Rest removes 1 level.</p><ul>"+EXHAUSTION_NOTES.slice(1).map(function(l,i){return '<li style="'+(i+1<=exh?'color:var(--accent-ink);font-weight:600':'')+'">'+esc(l)+'</li>';}).join("")+"</ul>");
-    }else if(what==="shadow"){
-      openModal("Shadow ("+Number(s.shadow||0)+")","<p><strong>Shadow Path:</strong> "+esc(s.shadowPath||"None")+"</p><p>If Shadow equals or exceeds your Wisdom score (<strong>"+Number(s.abilities.wis)+"</strong>), you become <strong>Miserable</strong>.</p>");
-    }else if(what==="shadowAdv"){
-      openModal("Advantage Against Shadow","<p>Roll two d20s and keep the higher on Saving Throws against Shadow and Corruption for the listed abilities.</p>");
-    }else if(what==="savingThrows"){
-      openModal("Saving Throws","<p>Click any save name (like STR or WIS) to see what it resists, or click its number button to roll.</p>");
-    }else if(what.startsWith("save:")){
-      const k=what.slice(5), pair=ABILITIES.find(function(a){return a[0]===k;});
-      const prof=Boolean(s.savingThrows[k]), valiant=(callingSlug()==="captain"&&Number(currentChar.level||1)>=3&&!prof)?Math.floor(pb/2):0;
-      const abMod=modOf(s.abilities[k]), src=s.proficiencySources["save:"+k]||(prof?"Calling / Virtue":"Not proficient");
-      openModal(pair[1]+" Saving Throw","<p><strong>Resists:</strong> "+esc(pair[3])+"</p><p><strong>Source:</strong> "+esc(src)+"</p><p><strong>Calculation:</strong> "+fmtMod(abMod)+" ("+k.toUpperCase()+") + "+(prof?fmtMod(pb)+" (Proficiency)":valiant?fmtMod(valiant)+" (Valiant)":"0")+" = <strong>"+fmtMod(abMod+(prof?pb:valiant))+"</strong>.</p>");
-    }else if(what==="sensesOverview"){
-      openModal("Passive Senses","<p>10 + Skill Bonus. Used automatically when you aren’t actively searching—especially for noticing threats on Journeys.</p>");
-    }else if(what==="proficiencies"){
-      openModal("Proficiencies & Training","<p>Click any individual Armour, Weapon, Tool, or Language badge to see exactly how your character gained it.</p>");
-    }else if(what.startsWith("profchip:")){
-      const item=what.slice(9), src=s.proficiencySources[item]||"Granted by Culture, Background, or Calling";
-      openModal("Proficiency: "+item,"<p><strong>Granted by:</strong> "+esc(src)+"</p><p>Having proficiency means you add your Proficiency Bonus (<strong>"+fmtMod(pb)+"</strong>) when using this item or training, and suffer no penalties when wearing this armour.</p>");
-    }else if(what==="skillsOverview"){
-      openModal("Lord of the Rings 5e Skills","<p>Click any skill name for rules, source, and math. Filled dot = Proficient (+"+pb+"); double ring = Expertise (+"+(pb*2)+").</p>");
-    }else if(what==="load"){
-      const str=Number(s.abilities.str||10), mult=/dwarves/i.test(currentChar.culture||"")?30:15;
-      openModal("Equipment Load & Capacity","<p>Carrying Capacity: Strength ("+str+") × "+mult+" = <strong>"+(str*mult)+" lb</strong>"+(mult===30?" (doubled by Make Light of Burdens!)":"")+".</p>");
-    }else if(what.startsWith("sense:")||what.startsWith("skill:")){
-      const sk=what.split(":")[1], meta=DATA.SKILLS.find(function(x){return x[0]===sk;});
-      const isExp=s.expertise.includes(sk), isProf=Boolean(s.skills[sk])||isExp;
-      const abMod=modOf(s.abilities[meta[1]]), pPart=isExp?pb*2:isProf?pb:0, src=s.proficiencySources["skill:"+sk];
-      openModal((what.startsWith("sense:")?"Passive ":"")+meta[2]+" ("+meta[1].toUpperCase()+")",
-        "<p>"+esc(SKILL_DESCS[sk]||"")+"</p>"+
-        (src?"<p><strong>Trained via:</strong> "+esc(src)+"</p>":"")+
-        "<p><strong>Calculation:</strong> "+(what.startsWith("sense:")?"10 + ":"")+meta[1].toUpperCase()+" ("+fmtMod(abMod)+") + "+(isExp?"Expertise ("+fmtMod(pb*2)+")":isProf?"Proficiency ("+fmtMod(pb)+")":"0")+" = <strong>"+fmtMod((what.startsWith("sense:")?10:0)+abMod+pPart)+"</strong>.</p>");
-    }else if(what.startsWith("ab:")){
-      const k=what.slice(3), pair=ABILITIES.find(function(a){return a[0]===k;}), sc=Number(s.abilities[k]||10);
-      openModal(pair[1]+" ("+sc+" · "+fmtMod(modOf(sc))+")","<p>"+esc(pair[2])+"</p><p><strong>Modifier Formula:</strong> ("+sc+" − 10) ÷ 2 rounded down = <strong>"+fmtMod(modOf(sc))+"</strong>.</p>");
-    }else if(what.startsWith("combat:")){
-      const act=what.slice(7); openModal("Combat Action: "+act,"<p>"+esc(COMBAT_ACTIONS[act]||"")+"</p>");
-    }else if(what.startsWith("props:")){
-      const raw=what.slice(6).split(",").map(function(x){return x.trim();}).filter(Boolean);
-      const html=raw.map(function(p){
-        const k=Object.keys(WEAPON_PROPS).find(function(x){return p.toLowerCase().includes(x);});
-        return "<p><strong>"+esc(p)+":</strong> "+esc(k?WEAPON_PROPS[k]:"Weapon property.")+"</p>";
-      }).join("");
-      openModal("Weapon Properties",html||"<p>Standard weapon.</p>");
-    }
-  }
-
-  function compressImageFile(file){
-    return new Promise(function(resolve,reject){
-      if(!file||!file.type.startsWith("image/")){reject(new Error("Drop a valid image file."));return;}
-      const r=new FileReader();
-      r.onload=function(){
-        const img=new Image();
-        img.onload=function(){
-          const max=420, sc=Math.min(1,max/Math.max(img.naturalWidth,img.naturalHeight));
-          const c=document.createElement("canvas"); c.width=Math.max(1,Math.round(img.naturalWidth*sc)); c.height=Math.max(1,Math.round(img.naturalHeight*sc));
-          c.getContext("2d").drawImage(img,0,0,c.width,c.height);
-          resolve(c.toDataURL("image/jpeg",0.84));
-        };
-        img.src=String(r.result);
-      };
-      r.readAsDataURL(file);
-    });
-  }
-  function portraitStyleAttr(crop){
-    const sc=Number(crop&&crop.scale||1), tx=(50-Number(crop&&crop.x!=null?crop.x:50))*0.7, ty=(50-Number(crop&&crop.y!=null?crop.y:50))*0.7;
-    return "transform:translate("+tx+"%,"+ty+"%) scale("+sc+")";
-  }
-
-  function openPortraitModal(){
-    if(!canEdit)return;
-    const s=currentChar.sheet, crop=Object.assign({scale:1,x:50,y:50},s.portraitCrop||{});
-    let tempUrl=currentChar.portrait_url||"";
-    openModal("Customize Portrait & Frame",
-      '<div style="display:flex;gap:16px;align-items:center;flex-wrap:wrap;margin-bottom:12px">'+
-        '<div class="portrait-wrap" id="cropPreviewWrap" data-frame="'+esc(s.portraitFrame)+'" style="width:96px;height:96px;flex:0 0 96px"><div class="portrait-inner" id="cropPreviewBox"></div></div>'+
-        '<div style="flex:1;min-width:210px"><label style="display:block;font-size:12px;margin-bottom:6px">Upload image:<input type="file" id="pFileInput" accept="image/*" style="width:100%;margin-top:4px"></label>'+
-        '<label style="display:block;font-size:12px">Or paste URL:<input type="url" id="pUrlInput" value="'+esc(/^https?:\/\//i.test(tempUrl)?tempUrl:"")+'" placeholder="https://…" style="width:100%;margin-top:4px"></label></div>'+
-      '</div><div class="manage-grid">'+
-        '<label>Zoom (<span id="pZoomVal">'+Math.round(crop.scale*100)+'%</span>)<input type="range" id="pZoom" min="1" max="2.6" step="0.05" value="'+crop.scale+'"></label>'+
-        '<label>Left / Right<input type="range" id="pX" min="0" max="100" value="'+crop.x+'"></label>'+
-        '<label>Up / Down<input type="range" id="pY" min="0" max="100" value="'+crop.y+'"></label>'+
-        '<label>Portrait Frame<select id="pFrame"><option value="silver-ring">Ring of Silver</option><option value="elven-leaf">Elven Leaf</option><option value="dwarven-knot">Dwarven Stone</option><option value="ranger-crest">Ranger Crest</option></select></label>'+
-      '</div>',
-      [
-        {label:"Remove Portrait",danger:true,onClick:function(){currentChar.portrait_url="";queueSave();renderAll();}},
-        {label:"Cancel"},
-        {label:"Save Portrait",primary:true,onClick:function(){
-          currentChar.portrait_url=tempUrl; s.portraitFrame=document.getElementById("pFrame").value;
-          s.portraitCrop={scale:Number(document.getElementById("pZoom").value),x:Number(document.getElementById("pX").value),y:Number(document.getElementById("pY").value)};
-          queueSave(); renderAll();
-        }}
-      ]
-    );
-    document.getElementById("pFrame").value=s.portraitFrame||"silver-ring";
-    function updatePreview(){
-      const box=document.getElementById("cropPreviewBox");
-      const nc={scale:Number(document.getElementById("pZoom").value),x:Number(document.getElementById("pX").value),y:Number(document.getElementById("pY").value)};
-      document.getElementById("pZoomVal").textContent=Math.round(nc.scale*100)+"%";
-      document.getElementById("cropPreviewWrap").setAttribute("data-frame",document.getElementById("pFrame").value);
-      if(tempUrl)box.innerHTML='<img src="'+esc(tempUrl)+'" style="'+portraitStyleAttr(nc)+'">';
-      else box.textContent=(currentChar.name||"?").trim().charAt(0).toUpperCase();
-    }
-    updatePreview();
-    document.getElementById("pFileInput").addEventListener("change",async function(){if(this.files&&this.files[0]){tempUrl=await compressImageFile(this.files[0]);updatePreview();}});
-    document.getElementById("pUrlInput").addEventListener("change",function(){tempUrl=this.value.trim();updatePreview();});
-    ["pZoom","pX","pY","pFrame"].forEach(function(id){document.getElementById(id).addEventListener("input",updatePreview);});
-  }
-
-  function openItemModal(itemId){
-    const item=currentChar.sheet.inventory.find(function(i){return i.id===itemId;});
-    if(!item)return;
-    const baseDesc=item.desc||(DATA.WEAPONS[item.name]&&DATA.WEAPONS[item.name].desc)||(DATA.ARMOURS[item.name]&&DATA.ARMOURS[item.name].desc)||(DATA.EXTRA_GEAR[item.name]&&DATA.EXTRA_GEAR[item.name].desc)||"";
-    openModal(item.name,
-      '<p><strong>Category:</strong> '+esc(item.category)+' · <strong>Load:</strong> '+Number(item.load||0)+' lb each</p>'+
-      (baseDesc?'<p>'+esc(baseDesc)+'</p>':'')+
-      (item.damage?'<p><strong>Damage:</strong> '+esc(item.damage)+'</p>':'')+
-      (item.acBase?'<p><strong>Base AC:</strong> '+Number(item.acBase)+'</p>':'')+
-      (item.properties?'<p><strong>Properties:</strong> '+esc(item.properties)+'</p>':'')+
-      (canEdit?'<label style="display:block;font-size:12px;margin-top:10px">Quantity:<input id="itemQtyEdit" type="number" min="0" value="'+Number(item.qty||1)+'" style="width:90px;margin-left:8px"></label>':''),
-      canEdit?[
-        {label:"Delete Item",danger:true,onClick:function(){currentChar.sheet.inventory=currentChar.sheet.inventory.filter(function(i){return i.id!==item.id;});queueSave();renderAll();}},
-        {label:"Cancel"},
-        {label:"Save Quantity",primary:true,onClick:function(){item.qty=Math.max(0,Number(document.getElementById("itemQtyEdit").value||0));queueSave();renderAll();}}
-      ]:[{label:"Close",primary:true}]
-    );
   }
 
   function renderCraftsAndAbilities(){
@@ -655,7 +523,8 @@
       html+='<p class="muted">No Crafts learned yet. Scholars start with Crafts at Level 1; other Callings can take Crafts at Levels 2, 6, or 10.</p>';
     }else{
       s.crafts.forEach(function(cr){
-        html+='<div class="resource-row"><div><strong>'+esc(cr.name)+'</strong><small class="muted" style="display:block">'+esc(cr.desc)+'</small></div>'+
+        const fullDesc=(RULES.CRAFTS_FULL&&RULES.CRAFTS_FULL[cr.id])||cr.desc;
+        html+='<div class="resource-row"><div><strong>'+esc(cr.name)+'</strong><small class="muted" style="display:block">'+esc(fullDesc)+'</small></div>'+
           (cr.id==="leech-craft"?'<button type="button" class="primary" id="useLeechBtn">Spend Slot &amp; Heal</button>':'')+'</div>';
       });
     }
@@ -686,7 +555,7 @@
         '<label>Background<select data-s="bgTheme">'+bgs.map(function(b){return '<option value="'+b[0]+'"'+(s.bgTheme===b[0]?" selected":"")+'>'+b[1]+'</option>';}).join("")+'</select></label>'+
         '<label>Outline Color<select data-s="outlineTheme">'+outs.map(function(o){return '<option value="'+o[0]+'"'+(s.outlineTheme===o[0]?" selected":"")+'>'+o[1]+'</option>';}).join("")+'</select></label>'+
         '<label>Portrait Frame<select data-s="portraitFrame"><option value="silver-ring">Ring of Silver</option><option value="elven-leaf">Elven Leaf</option><option value="dwarven-knot">Dwarven Stone</option><option value="ranger-crest">Ranger Crest</option></select></label>'+
-      '</div><p class="muted" style="margin-top:12px">Each Background subtly shifts card geometry &amp; filigree, and your 3D dice match your Background &amp; Outline Color.</p>';
+      '</div><p class="muted" style="margin-top:12px">Every box outline, filigree mark, and 3D dice set dynamically matches your chosen Background &amp; Outline Color.</p>';
       document.querySelector('#manageBody [data-s="portraitFrame"]').value=s.portraitFrame||"silver-ring";
     }else if(manageTab==="levels"){
       box.innerHTML=
@@ -694,11 +563,11 @@
           '<div><strong>Level '+Number(currentChar.level||1)+'</strong><div class="muted">Proficiency '+fmtMod(profBonus())+' · Hit Die '+esc(s.hitDie)+'</div></div>'+
           '<button type="button" class="primary" id="drawerLevelUpBtn">Open Level-Up Wizard</button></div>'+
         '<div class="manage-grid">'+
-          '<label>Level (Manual)<input data-m="level" type="number" min="1" max="10" value="'+Number(currentChar.level||1)+'"></label>'+
+          '<label>Level (Manual)<input data-m="level" type="number" min="1" max="10" value="' + Number(currentChar.level || 1) + '"></label>' +
           '<label>Hit Die<select data-s="hitDie">'+["1d6","1d8","1d10","1d12"].map(function(v){return '<option'+(s.hitDie===v?' selected':'')+'>'+v+'</option>';}).join("")+'</select></label>'+
-          '<label>Max HP<input data-s="maxHp" type="number" min="1" value="'+Number(s.maxHp||9)+'"></label>'+
-          '<label>Base Speed (ft)<input data-s="speed" type="number" min="5" step="5" value="'+Number(s.speed||25)+'"></label>'+
-          '<label>AC Override<input data-s="acOverride" type="number" placeholder="Auto" value="'+esc(s.acOverride==null?"":s.acOverride)+'"></label>'+
+          '<label>Max HP<input data-s="maxHp" type="number" min="1" value="' + Number(s.maxHp || 9) + '"></label>' +
+          '<label>Base Speed (ft)<input data-s="speed" type="number" min="5" step="5" value="' + Number(s.speed || 25) + '"></label>' +
+          '<label>AC Override<input data-s="acOverride" type="number" placeholder="Auto" value="' + esc(s.acOverride == null ? "" : s.acOverride) + '"></label>' +
           ABILITIES.map(function(p){return '<label>'+p[1]+'<input data-ab="'+p[0]+'" type="number" min="1" max="30" value="'+Number(s.abilities[p[0]]||10)+'"></label>';}).join("")+
         '</div><p class="muted" style="margin-top:10px">While Manage Character is open, click any Saving Throw or Skill circle on the sheet to toggle Proficiency or Expertise.</p>';
       document.getElementById("drawerLevelUpBtn").addEventListener("click",function(){document.getElementById("manageDrawer").hidden=true;openLevelUpWizard();});
@@ -893,7 +762,7 @@
       const canEquip=["Weapon","Armor","Shield"].includes(item.category);
       row.innerHTML='<div class="inv-item-info" data-item-info="'+esc(item.id)+'"><strong>'+esc(item.name)+(Number(item.qty||1)>1?' ×'+Number(item.qty):'')+'</strong>'+
         '<small>'+esc(item.category)+' · Load '+Number(item.load||0)+(item.damage?' · '+esc(item.damage):'')+(item.acBase?' · AC '+Number(item.acBase):'')+(item.properties?' · '+esc(item.properties):'')+(item.desc?'<br>'+esc(item.desc):'')+'</small></div>'+
-        '<div>'+(canEquip?'<button type="button" class="'+(item.equipped?'primary':'')+'" data-equip-id="'+esc(item.id)+'" '+(!canEdit?'disabled':'')+'>'+(item.equipped?'Equipped':'Equip')+'</button>':'')+'</div>';
+        '<div>'+(canEquip?'<button type="button" class="'+(item.equipped?'primary':'')+'" data-equip-id="' + esc(item.id) + '" ' + (!canEdit ? 'disabled' : '') + '>' + (item.equipped ? 'Equipped' : 'Equip') + '</button>' : '') + '</div>';
       invBox.appendChild(row);
     });
     document.getElementById("totalLoadVal").textContent=String(Math.round(totalLoad*10)/10)+" lb";
