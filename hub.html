@@ -217,6 +217,7 @@
         '<div style="display:grid;gap:4px;justify-items:end">' +
           (char.is_active_company ? '<span class="badge">Active Company</span>' : '') +
           (isDraft ? '<span class="badge" style="border-color:var(--danger);color:#f0b8a8">Incomplete Draft</span>' : '') +
+          (sheet.pendingChange ? '<span class="badge" style="border-color:var(--danger)">Awaiting Approval</span>' : '') +
         '</div>' +
       '</div>' +
       '<div class="muted">HP ' + Number(sheet.currentHp ?? 9) + '/' + Number(sheet.maxHp ?? 9) +
@@ -282,7 +283,7 @@
     if (isLm) {
       const activeBox = document.getElementById("activeCompanyList");
       activeBox.replaceChildren();
-      const active = allChars.filter(function (c) { return c.is_active_company; });
+      const active = allChars.filter(function (c) { return c.is_active_company || (c.sheet || {}).pendingChange; });
       if (!active.length) {
         activeBox.innerHTML = '<p class="muted">No heroes are marked Active Company yet.</p>';
       } else {

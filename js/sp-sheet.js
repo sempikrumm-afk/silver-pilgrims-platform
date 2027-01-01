@@ -319,12 +319,63 @@
     if(fallen)showFallen(fallen);
   }
 
+  // ----- Loremaster approval -----
+  function isLoremaster(){return Boolean(session&&session.role==="lorekeeper");}
+  async function freshCharacter(){return (await SPStore.listCharacters()).find(function(c){return c.id===currentChar.id;});}
+  function requestChange(patch,kind){
+    currentChar.sheet.pendingChange={at:new Date().toISOString(),kind:kind,patch:patch,lines:SPChanges.summary(patch)};
+    currentChar.sheet.lastDecision="";
+    queueSave(); renderAll();
+    openModal("Sent to your Loremaster","<p>Your change is saved as a request. Your sheet stays as it is until the Loremaster approves it.</p>");
+  }
+  function changeIsWaiting(){
+    if(!currentChar.sheet.pendingChange)return false;
+    openModal("Waiting for Approval","<p>One change is already waiting for the Loremaster. It needs an answer, or you can withdraw it, before you make another.</p>");
+    return true;
+  }
+  function renderApproval(){
+    const box=document.getElementById("approvalBanner"), pending=currentChar.sheet.pendingChange, note=currentChar.sheet.lastDecision||"";
+    box.hidden=!pending&&!note;
+    if(pending){
+      box.innerHTML='<div><strong>'+esc(pending.kind)+' waiting for the Loremaster</strong><small class="muted">'+pending.lines.map(esc).join(" · ")+'</small></div>'+
+        (isLoremaster()?'<button type="button" class="primary" data-approval="approve">Approve</button><button type="button" class="danger" data-approval="decline">Decline</button>':
+          canEdit?'<button type="button" data-approval="withdraw">Withdraw request</button>':'');
+    }else if(note){
+      box.innerHTML='<strong>'+esc(note)+'</strong>'+(canEdit?'<button type="button" data-approval="dismiss">Dismiss</button>':'');
+    }
+  }
+  async function answerChange(action){
+    if(action!=="dismiss"){
+      // Work from the newest copy so play since the request is kept.
+      const fresh=await freshCharacter();
+      if(fresh){currentChar=fresh;ensureSheetDefaults(currentChar);}
+    }
+    const pending=currentChar.sheet.pendingChange;
+    if(action==="approve"&&isLoremaster()&&pending){SPChanges.apply(currentChar,pending.patch);currentChar.sheet.lastDecision="The Loremaster approved your "+pending.kind.toLowerCase()+".";}
+    else if(action==="decline"&&isLoremaster()&&pending)currentChar.sheet.lastDecision="The Loremaster declined your "+pending.kind.toLowerCase()+".";
+    else if(action==="dismiss")currentChar.sheet.lastDecision="";
+    else if(action!=="withdraw")return renderAll();
+    if(action!=="dismiss")delete currentChar.sheet.pendingChange;
+    queueSave(); renderAll();
+  }
+
+  let savedRequest=""; // the request already stored on the server, if any
   function queueSave(){
     if(!canEdit)return;
     document.getElementById("saveStatus").textContent="Saving…";
     clearTimeout(saveTimer);
     saveTimer=setTimeout(async function(){
-      try{currentChar.sheet.ac=computeAc().ac;await SPStore.saveCharacter(currentChar);document.getElementById("saveStatus").textContent="Saved";}
+      try{
+        // Don't overwrite the Loremaster's answer with an old copy of the sheet.
+        const waiting=(currentChar.sheet.pendingChange||{}).at;
+        if(waiting&&waiting===savedRequest&&!isLoremaster()){
+          const fresh=await freshCharacter();
+          if(fresh&&!(fresh.sheet||{}).pendingChange){
+            currentChar=fresh;renderAll();document.getElementById("saveStatus").textContent="Updated";
+            openModal("Your Loremaster Answered","<p>Your sheet has been refreshed. Please repeat the last thing you did.</p>");return;
+          }
+        }
+        currentChar.sheet.ac=computeAc().ac;await SPStore.saveCharacter(currentChar);savedRequest=waiting||"";document.getElementById("saveStatus").textContent="Saved";}
       catch(_){document.getElementById("saveStatus").textContent="Save error";}
     },350);
   }
@@ -620,7 +671,7 @@
 
   /* GUIDED LEVEL-UP WIZARD WITH UNCLIPPED PREVIEWS */
   function openLevelUpWizard(){
-    if(!canEdit)return;
+    if(!canEdit||changeIsWaiting())return;
     const curLvl=Number(currentChar.level||1);
     if(curLvl>=10){openModal("Maximum Heroic Level (10)","<p>Callings in <em>The Lord of the Rings Roleplaying</em> cap at Level 10.</p>");return;}
     const nextLvl=curLvl+1, cal=callingSlug(), s=currentChar.sheet;
@@ -707,7 +758,8 @@
 
     openModal("Level Up — "+currentChar.name+" (Level "+nextLvl+")", html, [
       {label:"Cancel"},
-      {label:"Confirm Level "+nextLvl, primary:true, onClick:function(){
+      {label:isLoremaster()?"Confirm Level "+nextLvl:"Ask Loremaster for Level "+nextLvl, primary:true, onClick:function(){
+        const before=JSON.parse(JSON.stringify(currentChar));
         const hpGain=Math.max(1,Number(document.getElementById("wizHpGain").value||1));
         currentChar.level=nextLvl;
         s.maxHp=Number(s.maxHp||9)+hpGain; s.currentHp=Number(s.currentHp||0)+hpGain;
@@ -823,6 +875,14 @@
           }
         }
         if(cal==="scholar"&&[3,5,7,9].includes(nextLvl)){s.craftSlots=Math.max(Number(s.craftSlots||1),nextLvl===3?2:nextLvl===5?3:nextLvl===7?4:5);}
+        if(!isLoremaster()){
+          // Keep the sheet as it was and send only the differences for approval.
+          const patch=SPChanges.diff(before,currentChar);
+          currentChar.level=before.level;
+          Object.keys(s).forEach(function(k){delete s[k];}); Object.assign(s,before.sheet);
+          setTimeout(function(){requestChange(patch,"Level "+nextLvl);},0);
+          return;
+        }
         queueSave(); renderAll();
       }}
     ]);
@@ -1164,7 +1224,33 @@
 
   function renderManageDrawerBody(){
     const box=document.getElementById("manageBody"), s=currentChar.sheet;
-    if(manageTab==="appearance"){
+    document.getElementById("manageBackBtn").hidden=manageTab==="home";
+    const row=function(action,label,help){return '<button type="button" class="menu-row" data-manage="'+action+'"><span>'+label+'</span><small class="muted">'+help+'</small></button>';};
+    if(manageTab==="home"){
+      const portrait=currentChar.portrait_url&&/^(https?:\/\/|data:image\/)/i.test(currentChar.portrait_url)?'<img src="'+esc(currentChar.portrait_url)+'" alt="" style="'+portraitStyleAttr(s.portraitCrop)+'">':esc((currentChar.name||"?").charAt(0).toUpperCase());
+      box.innerHTML='<div class="menu-hero"><button type="button" class="menu-portrait" data-manage="portrait" title="Change portrait">'+portrait+'</button>'+
+          '<div class="serif" style="font-size:22px">'+esc(currentChar.name)+' <button type="button" class="subtle-link" data-manage="settings" aria-label="Edit name">&#9998;</button></div>'+
+          '<div class="muted">'+esc([currentChar.culture,currentChar.subculture].filter(Boolean).join(" · "))+'<br>Level '+Number(currentChar.level||1)+'</div></div>'+
+        '<div class="menu-calling"><span class="menu-level">'+Number(currentChar.level||1)+'</span><div><strong>'+esc(currentChar.calling)+'</strong><div class="muted">'+esc(s.subclass?s.subclass.replace(/(^|-)(\w)/g,function(m,a,b){return (a?" ":"")+b.toUpperCase();}):currentChar.background||"")+'</div></div></div>'+
+        '<button type="button" class="menu-wide" data-manage="appearance">Change Sheet Appearance</button>'+
+        '<div class="menu-title">My Character</div>'+
+        row("character","Manage Character &amp; Levels","Level up or change your choices")+
+        row("settings","Character Settings","Name, portrait and Active Company")+
+        '<div class="menu-title">Play</div>'+
+        row("short","Short Rest",hitDiceLeft()+" of "+hitDiceTotal()+" Hit Dice left")+
+        row("long","Long Rest","Only somewhere safe and sheltered")+
+        row("gear","Add Equipment","Buy or add gear")+
+        (isLoremaster()?'<div class="menu-title">Loremaster</div>'+row("override","Manual Changes","Level, HP, scores and proficiencies"):"");
+    }else if(manageTab==="character"){
+      const waiting=Boolean(s.pendingChange);
+      box.innerHTML='<p class="muted">'+(isLoremaster()?"Your changes apply straight away.":"Level-ups and changes to choices go to your Loremaster for approval.")+(waiting?" <strong>One request is waiting now.</strong>":"")+'</p>'+
+        (Number(currentChar.level||1)<10?row("level","Level Up","Go to level "+(Number(currentChar.level||1)+1)):'<p class="muted">Level 10 is the highest level.</p>')+
+        (s.draftSnapshot?row("choices","Change My Choices","The same steps you used to create this hero"):'<p class="muted">This hero was not built in the character creator, so ask your Loremaster to change its choices.</p>');
+    }else if(manageTab==="settings"){
+      box.innerHTML='<div class="manage-grid"><label style="grid-column:1 / -1">Name<input data-m="name" value="'+esc(currentChar.name)+'"></label></div>'+
+        '<button type="button" class="menu-wide" data-manage="portrait">Change Portrait</button>'+
+        '<label style="display:block;margin-top:12px"><input type="checkbox" data-company'+(currentChar.is_active_company?" checked":"")+'> Active Company (joins the table roster)</label>';
+    }else if(manageTab==="appearance"){
       const bgs=[["mirkwood-night","Mirkwood Night"],["fangorn-moss","Fangorn Moss"],["shire-hearth","Shire Hearth"],["bag-end-hearth","Bag End Hearth"],["rivendell-dusk","Rivendell Dusk"],["lothlorien-silverwood","Lothlórien Silverwood"],["moria-slate","Mines of Moria"],["pelargir-sea","Pelargir Sea"],["edoras-meadow","Edoras Meadow"],["citadel-marble","Citadel Marble"],["erebor-basalt","Erebor Basalt"],["mount-doom","Mount Doom Ember"]];
       const outs=[["lorien-gold","Lórien Gold"],["mithril-silver","Mithril Silver"],["elven-emerald","Elven Emerald"],["rohan-copper","Rohan Copper"],["numenorean-azure","Númenórean Azure"],["gondor-crimson","Gondor Crimson"],["shire-sage","Shire Sage"],["evenstar-lavender","Evenstar Lavender"],["sunlit-amber","Sunlit Amber"],["belfalas-teal","Belfalas Teal"],["mallorn-bronze","Mallorn Bronze"],["arnor-rosegold","Arnor Rose-Gold"],["ithilien-moss","Ithilien Moss"],["starlight-ivory","Starlight Ivory"]];
       box.innerHTML='<div class="manage-grid">'+
@@ -1173,11 +1259,11 @@
         '<label>Portrait Frame<select data-s="portraitFrame"><option value="silver-ring">Ring of Silver</option><option value="elven-leaf">Elven Leaf</option><option value="dwarven-knot">Dwarven Stone</option><option value="ranger-crest">Ranger Crest</option></select></label>'+
       '</div><p class="muted" style="margin-top:12px">Every box outline, filigree mark, and 3D dice set dynamically matches your chosen Background &amp; Outline Color.</p>';
       document.querySelector('#manageBody [data-s="portraitFrame"]').value=s.portraitFrame||"silver-ring";
-    }else if(manageTab==="levels"){
+    }else if(manageTab==="override"&&isLoremaster()){
       box.innerHTML=
         '<div class="lvl-box" style="display:flex;justify-content:space-between;align-items:center;gap:8px">'+
           '<div><strong>Level '+Number(currentChar.level||1)+'</strong><div class="muted">Proficiency '+fmtMod(profBonus())+' · Hit Die '+esc(s.hitDie)+'</div></div>'+
-          '<button type="button" class="primary" id="drawerLevelUpBtn">Open Level-Up Wizard</button></div>'+
+          '</div>'+
         '<div class="manage-grid">'+
           '<label>Level (Manual)<input data-m="level" type="number" min="1" max="10" value="' + Number(currentChar.level || 1) + '"></label>' +
           '<label>Hit Die<select data-s="hitDie">'+["1d6","1d8","1d10","1d12"].map(function(v){return '<option'+(s.hitDie===v?' selected':'')+'>'+v+'</option>';}).join("")+'</select></label>'+
@@ -1185,11 +1271,7 @@
           '<label>Base Speed (ft)<input data-s="speed" type="number" min="5" step="5" value="' + Number(s.speed || 25) + '"></label>' +
           '<label>AC Override<input data-s="acOverride" type="number" placeholder="Auto" value="' + esc(s.acOverride == null ? "" : s.acOverride) + '"></label>' +
           ABILITIES.map(function(p){return '<label>'+p[1]+'<input data-ab="'+p[0]+'" type="number" min="1" max="30" value="'+Number(s.abilities[p[0]]||10)+'"></label>';}).join("")+
-        '</div><p class="muted" style="margin-top:10px">While Manage Character is open, click any Saving Throw or Skill circle on the sheet to toggle Proficiency or Expertise.</p>';
-      document.getElementById("drawerLevelUpBtn").addEventListener("click",function(){document.getElementById("manageDrawer").hidden=true;openLevelUpWizard();});
-    }else{
-      box.innerHTML='<div class="manage-grid">'+
-        '<label>Name<input data-m="name" value="'+esc(currentChar.name)+'"></label>'+
+        '</div><div class="menu-title">Origin &amp; Choices</div><div class="manage-grid">'+
         '<label>Heroic Culture<input data-m="culture" value="'+esc(currentChar.culture)+'"></label>'+
         '<label>Subculture<input data-m="subculture" value="'+esc(currentChar.subculture)+'"></label>'+
         '<label>Background<input data-m="background" value="'+esc(currentChar.background)+'"></label>'+
@@ -1415,6 +1497,7 @@
 
     renderDeathSaves();
     renderSituations();
+    renderApproval();
 
     const body=document.getElementById("actionsBody"); body.replaceChildren();
     const equippedWeapons=s.inventory.filter(function(i){return i.equipped&&i.category==="Weapon";});
@@ -1490,7 +1573,7 @@
     s.features.forEach(function(f,idx){
       const fk=f.kind||"calling"; if(featFilter!=="all"&&fk!==featFilter)return;
       const box=document.createElement("div"); box.className="inv-item";
-      box.innerHTML='<div><strong>'+esc(f.title)+'</strong><small>'+esc(fk.toUpperCase())+' · '+esc(f.desc)+'</small></div>'+(canEdit?'<button type="button" class="danger" data-del-feat="'+idx+'">✕</button>':'');
+      box.innerHTML='<div><strong>'+esc(f.title)+'</strong><small>'+esc(fk.toUpperCase())+' · '+esc(f.desc)+'</small></div>'+(isLoremaster()?'<button type="button" class="danger" data-del-feat="'+idx+'">✕</button>':'');
       fBox.appendChild(box);
     });
 
@@ -1505,6 +1588,7 @@
     document.getElementById("dutyHunterInput").value=Number(s.dutyBonuses.hunter||0);
     document.getElementById("charNotesInput").value=s.notes||"";
     document.getElementById("manageToggleBtn").hidden=!canEdit;
+    document.getElementById("addFeatBox").hidden=!isLoremaster();
   }
 
   function compressImageFile(file){
@@ -1772,16 +1856,29 @@
   document.getElementById("levelUpHeaderBtn").addEventListener("click",openLevelUpWizard);
 
   const drawer=document.getElementById("manageDrawer");
-  document.getElementById("manageToggleBtn").addEventListener("click",function(){drawer.hidden=false;renderManageDrawerBody();});
+  document.getElementById("manageToggleBtn").addEventListener("click",function(){manageTab="home";drawer.hidden=false;renderManageDrawerBody();});
   document.getElementById("closeManageBtn").addEventListener("click",function(){drawer.hidden=true;});
+  document.getElementById("manageBackBtn").addEventListener("click",function(){manageTab="home";renderManageDrawerBody();});
   drawer.addEventListener("click",function(e){if(e.target===drawer)drawer.hidden=true;});
-  document.getElementById("manageTabs").addEventListener("click",function(e){
-    const btn=e.target.closest("[data-mtab]"); if(!btn)return; manageTab=btn.dataset.mtab;
-    document.querySelectorAll("#manageTabs button").forEach(function(b){b.setAttribute("aria-pressed",String(b===btn));});
-    renderManageDrawerBody();
+  document.getElementById("manageBody").addEventListener("click",function(e){
+    const btn=e.target.closest("[data-manage]"); if(!btn||!canEdit)return;
+    const go=btn.dataset.manage, click=function(id){drawer.hidden=true;document.getElementById(id).click();};
+    if(go==="portrait"){drawer.hidden=true;openPortraitModal();}
+    else if(go==="short")click("shortRestBtn");
+    else if(go==="long")click("longRestBtn");
+    else if(go==="level"){drawer.hidden=true;openLevelUpWizard();}
+    else if(go==="choices"){if(!changeIsWaiting())window.location.href="create.html?edit=1&id="+encodeURIComponent(currentChar.id);else drawer.hidden=true;}
+    else if(go==="gear"){drawer.hidden=true;document.querySelector('[data-tab="inventory"]').click();if(!manageGearOpen)document.getElementById("manageGearToggleBtn").click();document.getElementById("manageGearDrawer").scrollIntoView({block:"nearest"});}
+    else{manageTab=go;renderManageDrawerBody();}
+  });
+  document.getElementById("approvalBanner").addEventListener("click",function(e){
+    const btn=e.target.closest("[data-approval]"); if(!btn||!canEdit)return;
+    btn.disabled=true;
+    answerChange(btn.dataset.approval).catch(function(err){openModal("Could Not Answer","<p>"+esc(err.message)+"</p>");renderAll();});
   });
   document.getElementById("manageBody").addEventListener("change",function(e){
     if(!canEdit)return;
+    if(e.target.hasAttribute("data-company"))currentChar.is_active_company=e.target.checked;
     if(e.target.dataset.m)currentChar[e.target.dataset.m]=e.target.dataset.m==="level"?Number(e.target.value):e.target.value;
     if(e.target.dataset.s){
       const k=e.target.dataset.s, strKeys=["bgTheme","outlineTheme","portraitFrame","hitDie","armorProfs","weaponProfs","toolLangs","subclass","fightingStyle"];
@@ -1939,9 +2036,9 @@
     const manageOpenNow=!drawer.hidden;
     if(e.target.id==="initiativeBtn"){executeRoll(initiativeSpec(),"auto");return;}
     const saveLbl=e.target.closest("[data-save-key]");
-    if(saveLbl&&manageOpenNow&&canEdit){const k=saveLbl.dataset.saveKey;currentChar.sheet.savingThrows[k]=!currentChar.sheet.savingThrows[k];queueSave();renderAll();return;}
+    if(saveLbl&&manageOpenNow&&isLoremaster()){const k=saveLbl.dataset.saveKey;currentChar.sheet.savingThrows[k]=!currentChar.sheet.savingThrows[k];queueSave();renderAll();return;}
     const togSkill=e.target.closest("[data-toggle-skill]");
-    if(togSkill&&manageOpenNow&&canEdit){
+    if(togSkill&&manageOpenNow&&isLoremaster()){
       const k=togSkill.dataset.toggleSkill, isExp=currentChar.sheet.expertise.includes(k), isProf=Boolean(currentChar.sheet.skills[k]);
       if(!isProf&&!isExp)currentChar.sheet.skills[k]=true;
       else if(isProf&&!isExp)currentChar.sheet.expertise.push(k);
@@ -1963,7 +2060,7 @@
       if(item){if(!item.equipped&&item.category==="Armor")currentChar.sheet.inventory.forEach(function(i){if(i.category==="Armor")i.equipped=false;});item.equipped=!item.equipped;queueSave();renderAll();}
       return;
     }
-    const delFeat=e.target.closest("[data-del-feat]"); if(delFeat&&canEdit){currentChar.sheet.features.splice(Number(delFeat.dataset.delFeat),1);queueSave();renderAll();}
+    const delFeat=e.target.closest("[data-del-feat]"); if(delFeat&&isLoremaster()){currentChar.sheet.features.splice(Number(delFeat.dataset.delFeat),1);queueSave();renderAll();}
   });
 
   document.getElementById("sheetMain").addEventListener("contextmenu",function(e){
@@ -1988,7 +2085,7 @@
   });
 
   document.getElementById("addFeatBtn").addEventListener("click",function(){
-    if(!canEdit)return;
+    if(!isLoremaster())return;
     const t=document.getElementById("newFeatTitle").value.trim(), d=document.getElementById("newFeatDesc").value.trim(), k=document.getElementById("newFeatKind").value;
     if(!t)return;
     currentChar.sheet.features.push({title:t,kind:k,desc:d});
@@ -2016,6 +2113,7 @@
     currentChar=(wantedId&&list.find(function(c){return c.id===wantedId;}))||list.find(function(c){return c.owner_id===session.userId;})||list[0]||null;
     if(!currentChar){document.getElementById("loadingBox").innerHTML='<div class="panel carved">No character found yet. <a class="nav-btn primary" href="hub.html">Return to Campaign Hub</a> to create one.</div>';return;}
     canEdit=currentChar.owner_id===session.userId||session.role==="lorekeeper";
+    savedRequest=((currentChar.sheet||{}).pendingChange||{}).at||"";
     document.getElementById("loadingBox").hidden=true; document.getElementById("sheetMain").hidden=false;
     renderAll();
   }

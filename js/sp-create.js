@@ -52,6 +52,7 @@
   };
 
   let step = 0, session = null, saveTimer = null;
+  let editing = null, originalDraft = null; // set when changing an existing hero
 
   const draft = {
     savedId: null,
@@ -399,7 +400,7 @@
   }
 
   async function saveDraftNow(isFinal){
-    if(!session)return null;
+    if(!session||editing)return null;
     const badge=document.getElementById("draftBadge");
     if(badge)badge.textContent="Saving Draft…";
     const saved=await SPStore.saveCharacter(buildCharacterPayload(isFinal));
@@ -411,6 +412,7 @@
   }
 
   function scheduleDraftSave(){
+    if(editing)return;
     clearTimeout(saveTimer);
     saveTimer=setTimeout(function(){saveDraftNow(false).catch(function(){});},600);
   }
@@ -469,7 +471,7 @@
   function renderStep(){
     applyLiveTheme(); renderTabs(); showError(""); scheduleDraftSave();
     document.getElementById("prevBtn").disabled=step===0;
-    document.getElementById("nextBtn").textContent=step===7?"Save & Open Character Sheet →":"Continue →";
+    document.getElementById("nextBtn").textContent=step<7?"Continue →":!editing?"Save & Open Character Sheet →":session.role==="lorekeeper"?"Save Changes →":"Send to Loremaster →";
     document.getElementById("stepProgress").textContent="Step "+(step+1)+" of 8";
 
     const guideEl=document.getElementById("stepGuide");
@@ -873,10 +875,50 @@
   document.getElementById("createModal").addEventListener("click",function(e){if(e.target===this)closeInfoModal();});
   document.addEventListener("keydown",function(e){if(e.key==="Escape"&&!document.getElementById("createModal").hidden)closeInfoModal();});
 
+  function tokens(v){return String(v||"").split(/\s*[,·]\s*/).filter(Boolean);}
+  function sheetUrl(){return "sheet.html?id="+encodeURIComponent(editing.id);}
+  // Only what differs from the hero's original choices is changed, so levels,
+  // equipment, coins and current health stay as they are.
+  async function submitEdit(){
+    const after=buildCharacterPayload(true), chosen=Object.assign({},draft);
+    Object.assign(draft,JSON.parse(JSON.stringify(originalDraft)));
+    const before=buildCharacterPayload(true);
+    Object.assign(draft,chosen);
+    const fresh=(await SPStore.listCharacters()).find(function(c){return c.id===editing.id;});
+    if(!fresh)throw new Error("That hero could not be found.");
+    if(fresh.sheet.pendingChange)throw new Error("A change is already waiting for the Loremaster.");
+    const level=Number(fresh.level||1);
+    if(level>1&&before.calling!==after.calling)throw new Error("You can't change Calling after level 1. Talk to your Loremaster.");
+    const patch=SPChanges.diff(before,after);
+    const conNow=Number(fresh.sheet.abilities.con||10);
+    patch.maxHp+=(mod(conNow+(patch.abilities.con||0))-mod(conNow))*(level-1);
+    // Keep proficiencies gained since level 1.
+    ["armorProfs","weaponProfs","toolLangs"].forEach(function(key){
+      if(patch.values[key]===undefined)return;
+      const extra=tokens(fresh.sheet[key]).filter(function(x){return !tokens(before.sheet[key]).includes(x);});
+      patch.values[key]=[patch.values[key]].concat(extra.filter(function(x){return !tokens(patch.values[key]).includes(x);})).join(", ");
+    });
+    // Looks and notes never need approval.
+    ["bgTheme","outlineTheme","portraitFrame","portraitCrop","notes"].forEach(function(key){
+      if(JSON.stringify(before.sheet[key])!==JSON.stringify(after.sheet[key]))fresh.sheet[key]=after.sheet[key];
+    });
+    fresh.is_active_company=after.is_active_company;
+    if(!SPChanges.isEmpty(patch)){
+      if(session.role==="lorekeeper")SPChanges.apply(fresh,patch);
+      else{fresh.sheet.pendingChange={at:new Date().toISOString(),kind:"Change of choices",patch:patch,lines:SPChanges.summary(patch)};fresh.sheet.lastDecision="";}
+    }
+    await SPStore.saveCharacter(fresh);
+  }
+
   document.getElementById("prevBtn").addEventListener("click",function(){if(step>0){step--;renderStep();}});
   document.getElementById("nextBtn").addEventListener("click",async function(){
     if(!validateStep(step))return;
     if(step<7){step++;renderStep();}
+    else if(editing){
+      const btn=document.getElementById("nextBtn"); btn.disabled=true;
+      try{await submitEdit();window.location.href=sheetUrl();}
+      catch(err){btn.disabled=false;showError(err.message||"Could not save.");}
+    }
     else{
       const btn=document.getElementById("nextBtn"); btn.disabled=true; btn.textContent="Saving hero…";
       try{const saved=await saveDraftNow(true);window.location.href="sheet.html?id="+encodeURIComponent(saved.id);}
@@ -885,6 +927,7 @@
   });
   document.getElementById("backToHubBtn").addEventListener("click",async function(e){
     e.preventDefault();
+    if(editing){window.location.href=sheetUrl();return;}
     try{await saveDraftNow(false);}catch(_){}
     window.location.href="hub.html";
   });
@@ -895,9 +938,23 @@
     const params=new URLSearchParams(window.location.search), resumeId=params.get("id");
     const list=await SPStore.listCharacters();
     if(resumeId){
-      const existing=list.find(function(c){return c.id===resumeId&&c.owner_id===session.userId;});
+      const existing=list.find(function(c){return c.id===resumeId&&(c.owner_id===session.userId||session.role==="lorekeeper");});
+      const finished=existing&&existing.sheet&&!existing.sheet.isDraft;
+      if(finished&&(!existing.sheet.draftSnapshot||existing.sheet.pendingChange)){
+        document.getElementById("wizardPanel").innerHTML='<h2>Not Available Right Now</h2><p class="muted">'+(existing.sheet.pendingChange?"A change is already waiting for the Loremaster.":"This hero was not built in the character creator.")+'</p><a class="nav-btn primary" href="sheet.html?id='+encodeURIComponent(existing.id)+'">Back to the Sheet</a>';return;
+      }
       if(existing&&existing.sheet&&existing.sheet.draftSnapshot){
-        Object.assign(draft,existing.sheet.draftSnapshot); draft.savedId=existing.id;
+        Object.assign(draft,JSON.parse(JSON.stringify(existing.sheet.draftSnapshot))); draft.savedId=existing.id;
+        if(finished){
+          editing=existing; draft.name=existing.name; draft.portraitUrl=existing.portrait_url||""; draft.joinCompany=Boolean(existing.is_active_company);
+          ["bgTheme","outlineTheme","portraitFrame","portraitCrop","notes"].forEach(function(k){if(existing.sheet[k]!==undefined)draft[k]=existing.sheet[k];});
+          originalDraft=JSON.parse(JSON.stringify(draft));
+          Object.assign(originalDraft,existing.sheet.draftSnapshot,{savedId:existing.id,name:existing.name,portraitUrl:existing.portrait_url||""});
+          document.getElementById("backToHubBtn").textContent="← Cancel and return to sheet";
+          document.getElementById("editNotice").hidden=false;
+        }
+      }else if(!existing){
+        document.getElementById("wizardPanel").innerHTML='<h2>Hero Not Found</h2><a class="nav-btn primary" href="hub.html">Back to My Characters</a>';return;
       }
     }else{
       const mine=list.filter(function(c){return c.owner_id===session.userId;});
