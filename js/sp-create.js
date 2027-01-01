@@ -82,10 +82,25 @@
     return{dice:dice,droppedIdx:minIdx,total:total};
   }
   function rollColvilleArray(){
-    const entries=[0,1,2,3,4,5].map(roll4d6DropLowestEntry).sort(function(a,b){return b.total-a.total;});
+    let discards=0, entries=null;
+    for(let a=0;a<2000;a++){
+      const set=[0,1,2,3,4,5].map(roll4d6DropLowestEntry).sort(function(x,y){return y.total-x.total;});
+      if(set.filter(function(x){return x.total>=16;}).length>=2){entries=set;break;}
+      discards++;
+    }
+    if(!entries){
+      entries=[
+        {dice:[6,6,5,2],droppedIdx:3,total:17},
+        {dice:[6,5,5,1],droppedIdx:3,total:16},
+        {dice:[5,4,4,2],droppedIdx:3,total:13},
+        {dice:[4,4,4,1],droppedIdx:3,total:12},
+        {dice:[4,3,3,2],droppedIdx:3,total:10},
+        {dice:[3,3,3,1],droppedIdx:3,total:9}
+      ];
+    }
     draft.colvilleDice=entries;
     draft.colvillePool=entries.map(function(e){return e.total;});
-    draft.colvilleDiscards=0;
+    draft.colvilleDiscards=discards;
     if(window.SPDice&&entries[0]){
       SPDice.rollVisual(entries[0].dice.map(function(val,idx){
         return{sides:6,value:val,kept:idx!==entries[0].droppedIdx,crit:val===6&&idx!==entries[0].droppedIdx};
@@ -425,8 +440,8 @@
                 return i===entry.droppedIdx?'<span style="opacity:.45;text-decoration:line-through">'+d+'</span>':'<span>'+d+'</span>';
               }).join(" + ");
               return '<span class="tag" style="text-transform:none;letter-spacing:0;font-size:12px">['+parts+'] = <strong>'+entry.total+'</strong></span>';
-            }).join("")+'</div>'
-          : (draft.colvillePool?'<div class="muted" style="font-size:12px;margin-top:4px">Rolled: <strong>['+draft.colvillePool.join(", ")+']</strong></div>':'');
+            }).join("")+'</div><div class="muted" style="font-size:12px;margin-top:4px">'+draft.colvilleDiscards+' set(s) rerolled to get at least two 16+ scores.</div>'
+          : (draft.colvillePool?'<div class="muted" style="font-size:12px;margin-top:4px">Rolled: <strong>['+draft.colvillePool.join(", ")+']</strong> ('+draft.colvilleDiscards+' set(s) discarded)</div>':'');
         html+='<div><button type="button" class="primary" id="rollColvilleBtn">Roll 4d6 Drop Lowest</button>'+diceSummary+'</div>';
       }
       html+='</div><div class="ab-grid">';
