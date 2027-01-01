@@ -555,7 +555,18 @@
       '<div class="lore-box"><p class="lore-quote">“'+esc(cal.quote)+'”</p><p style="margin:0 0 10px">'+esc(cal.lore)+'</p>'+
         '<p style="margin:0 0 8px"><strong>Training:</strong> Armour: '+esc(cal.armorProfs)+' · Weapons: '+esc(cal.weaponProfs)+' · Saving Throws: '+esc(cal.saves.join(", ").toUpperCase())+'</p>'+
         '<p style="margin:0"><strong>Level 1 Features:</strong><br>'+cal.lvl1Features.map(function(f){return "• <strong>"+esc(f.title)+":</strong> "+esc(f.desc);}).join("<br>")+'</p></div>'+
-      (cal.id==="scholar"?'<div class="form-grid"><label>Scholar Starting Craft<select id="craftSel">'+DATA.CRAFTS.map(function(cr){return '<option value="'+cr.id+'"'+(chosenCraft.id===cr.id?' selected':'')+'>'+esc(cr.name)+'</option>';}).join("")+'</select></label></div><div class="lore-box" id="craftPreviewBox"><strong>'+esc(chosenCraft.name)+':</strong> '+esc(chosenCraft.desc)+'</div>':'');
+      (cal.id==="scholar"
+        ? '<div class="lore-box" style="margin-top:16px">'+
+            '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px">'+
+              '<strong class="serif" style="font-size:18px;color:var(--accent-ink)">Scholar Crafts &amp; Craft Slots</strong>'+
+              '<button type="button" id="browseCraftsBtn" class="info-btn">Browse All 8 Crafts ⓘ</button>'+
+            '</div>'+
+            '<p style="margin:0 0 8px">Crafts replace D&amp;D spellcasting in LOTR 5E—they are ancient, almost-magical techniques passed down through song, runes, herbs, and lore.</p>'+
+            '<p class="muted" style="margin:0 0 10px"><strong>How Craft Slots work:</strong> You start at Level 1 with <strong>1 Craft Slot</strong> and learn <strong>1 Craft</strong> (gaining another slot &amp; Craft at Levels 3, 5, 7, and 9). Passive perks work anytime; active effects spend 1 Craft Slot and <strong>refresh on a Short or Long Rest</strong>.</p>'+
+            '<label style="display:block;font-size:13px;color:var(--muted)">Choose Your Starting Craft<select id="craftSel" style="margin-top:5px">'+DATA.CRAFTS.map(function(cr){return '<option value="'+cr.id+'"'+(chosenCraft.id===cr.id?' selected':'')+'>'+esc(cr.name)+'</option>';}).join("")+'</select></label>'+
+            '<div id="craftPreviewBox" style="margin-top:10px;padding:10px 12px;border:1px solid var(--line);border-radius:5px;background:var(--card)"><strong>'+esc(chosenCraft.name)+':</strong> '+esc(chosenCraft.desc)+'</div>'+
+          '</div>'
+        : '');
       body.querySelectorAll("[data-call]").forEach(function(b){b.addEventListener("click",function(){draft.callingId=b.dataset.call;draft.callingSkillPicks=[];draft.callingToolPick1="";draft.callingToolPick2="";draft.equipChoices={};renderStep();});});
       const crSel=document.getElementById("craftSel");
       if(crSel)crSel.addEventListener("change",function(){
@@ -564,6 +575,12 @@
         const box=document.getElementById("craftPreviewBox");
         if(box&&picked)box.innerHTML='<strong>'+esc(picked.name)+':</strong> '+esc(picked.desc);
         scheduleDraftSave();
+      });
+      const bCrafts=document.getElementById("browseCraftsBtn");
+      if(bCrafts)bCrafts.addEventListener("click",function(){
+        openInfoModal("All 8 Crafts (LOTR 5E)",
+          '<p class="muted">Scholars learn 1 Craft at Levels 1, 3, 5, 7, and 9 (up to 5). Other Callings can pick a Craft instead of a Virtue at Levels 2, 6, or 10. Active Craft uses spend 1 Craft Slot (restored on a Short or Long Rest; Fellowship-Phase item upgrades remain active until the next Fellowship Phase).</p><ul>'+
+          DATA.CRAFTS.map(function(cr){return '<li style="margin-bottom:8px"><strong>'+esc(cr.name)+':</strong> '+esc(cr.desc)+'</li>';}).join("")+'</ul>');
       });
     }
 
