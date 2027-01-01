@@ -1,0 +1,1 @@
+- [Push every change to GitHub](github-push.md) — the user wants all changes pushed and verified, without asking each time
