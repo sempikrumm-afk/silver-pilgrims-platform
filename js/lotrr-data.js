@@ -42,9 +42,9 @@
     "Carpenter’s tools":"Used to build, reinforce, or repair timber structures, doors, carts, and wooden boats.",
     "Cartographer’s tools":"Used to read and draw maps; a Guide may also use Cartographer’s tools for Journey Pathfinding checks.",
     "Cobbler’s tools":"Used to mend boots and leather footwear for long marches—keeping travellers moving comfortably.",
-    "Cook’s utensils":"Used to prepare hearty camp meals from road rations and judge whether unfamiliar food is safe.",
+    "Cook’s utensils":"Used to prepare hearty camp meals from road rations and judge whether unfamiliar food is safe. Bardings can prepare Cram rations during a Fellowship Phase.",
     "Glassblower’s tools":"Used to shape glass and inspect lenses, bottles, or fragile relics.",
-    "Herbalism kit":"Used to identify healing plants, prepare remedies and poultices, and tend sickness or poison.",
+    "Herbalism kit":"Used to identify healing plants, prepare remedies and poultices, and tend sickness or poison. Create Prof Bonus herbal remedies each Fellowship Phase.",
     "Jeweller’s tools":"Used to appraise gems, spot flaws or secret settings, and work gold, silver, and precious stones.",
     "Land vehicles":"Proficiency with driving, hitching, and steering carts, wagons, and pack-sleds over rough roads.",
     "Leatherworker’s tools":"Used to craft and repair hides, harnesses, quivers, scabbards, and leather armour.",
@@ -52,7 +52,7 @@
     "Musical instrument of choice":"Used to play music (with Performance) to lift spirits in camp, earn hospitality, or pass tidings in song.",
     "Navigator’s tools":"Used to chart courses by stars and landmarks; a Guide may also use Navigator’s tools for Journey Pathfinding checks.",
     "Painter’s supplies":"Used to sketch landmarks, paint banners or shields, and capture likenesses from memory.",
-    "Pipes":"Proficiency with smoking-pipes and Pipe-weed lore—knowing Southfarthing leaf and caring for carved pipes.",
+    "Pipes":"Proficiency with smoking-pipes and Pipe-weed lore—spend 1 pipe-weed use and 1 hour smoking to gain Inspiration (1/Long Rest).",
     "Potter’s tools":"Used to shape clay vessels and identify the age and origin of pottery shards in ruins.",
     "Smith’s tools":"Used to forge, sharpen, and repair metal weapons, armour, horseshoes, and iron locks.",
     "Thieves’ tools":"Used to pick locks, disarm traps, and open delicate catches quietly without forcing them.",
@@ -73,58 +73,164 @@
   ];
 
   const WEAPONS = {
-    "Axe":{name:"Axe",category:"Weapon",qty:1,load:3,damage:"1d6",ability:"str",range:"5 ft.",properties:"Simple, Versatile (1d8)",desc:"A stout single-bladed woodman’s or traveller’s axe; deals 1d8 slashing when gripped in two hands."},
-    "Club":{name:"Club",category:"Weapon",qty:1,load:2,damage:"1d4",ability:"str",range:"5 ft.",properties:"Simple, Light",desc:"A sturdy oaken cudgel or stout branch; light enough to wield in an off-hand."},
-    "Great Club":{name:"Great Club",category:"Weapon",qty:1,load:10,damage:"1d8",ability:"str",range:"5 ft.",properties:"Simple, Two-Handed",desc:"A heavy two-handed bludgeon."},
-    "Dagger":{name:"Dagger",category:"Weapon",qty:1,load:1,damage:"1d4",ability:"dex",range:"20/60",properties:"Simple, Finesse, Light, Thrown",desc:"A keen short blade suited for concealed carry, nimble thrusting, or throwing up to 60 ft."},
-    "Hammer":{name:"Hammer",category:"Weapon",qty:1,load:3,damage:"1d6",ability:"str",range:"5 ft.",properties:"Simple",desc:"A balanced war-hammer or smith’s heavy mallet."},
-    "Hatchet":{name:"Hatchet",category:"Weapon",qty:1,load:2,damage:"1d6",ability:"str",range:"20/60",properties:"Simple, Light, Thrown",desc:"A light hand-axe equally useful for clearing campwood or hurling at foes."},
-    "Spear":{name:"Spear",category:"Weapon",qty:1,load:3,damage:"1d6",ability:"str",range:"20/60",properties:"Simple, Thrown, Versatile (1d8)",desc:"An ash-shafted spear; can be thrown or thrust with two hands for 1d8 piercing damage."},
-    "Short Spear":{name:"Short Spear",category:"Weapon",qty:1,load:2,damage:"1d6",ability:"str",range:"30/120",properties:"Simple, Thrown",desc:"A lighter throwing javelin or hunting spear balanced for longer range."},
-    "Staff":{name:"Staff",category:"Weapon",qty:1,load:2,damage:"1d4",ability:"str",range:"5 ft.",properties:"Simple, Versatile (1d6)",desc:"A shod walking-staff of seasoned ash; doubles as a traveller’s support and defensive quarterstaff."},
-    "Bow":{name:"Bow",category:"Weapon",qty:1,load:2,damage:"1d6",ability:"dex",range:"80/320",properties:"Simple, Ammunition, Two-Handed",desc:"A trusty hunting bow carved of yew or horn, effective up to 320 ft."},
-    "Sling":{name:"Sling",category:"Weapon",qty:1,load:0.5,damage:"1d4",ability:"dex",range:"30/120",properties:"Simple, Ammunition",desc:"A braided leather sling used by Hobbits and shepherds for stone-casting."},
-    "Battle Axe":{name:"Battle Axe",category:"Weapon",qty:1,load:4,damage:"1d8",ability:"str",range:"5 ft.",properties:"Martial, Heavy, Versatile (1d10)",desc:"A broad-bladed Dwarven or Northman war-axe; deals 1d10 slashing when swung two-handed."},
-    "Great Axe":{name:"Great Axe",category:"Weapon",qty:1,load:7,damage:"1d12",ability:"str",range:"5 ft.",properties:"Martial, Heavy, Two-Handed",desc:"A massive two-handed battle axe capable of cleaving Orc-shields in twain."},
-    "Heavy Hammer":{name:"Heavy Hammer",category:"Weapon",qty:1,load:4,damage:"1d8",ability:"str",range:"5 ft.",properties:"Martial, Heavy, Versatile (1d10)",desc:"A crushing iron warhammer built to dent heavy mail."},
-    "Mattock":{name:"Mattock",category:"Weapon",qty:1,load:10,damage:"1d12",ability:"str",range:"5 ft.",properties:"Martial, Heavy, Two-Handed",desc:"A fearsome Dwarven two-handed pick-headed war mattock."},
-    "Great Spear":{name:"Great Spear",category:"Weapon",qty:1,load:6,damage:"1d10",ability:"str",range:"10 ft.",properties:"Martial, Heavy, Reach, Two-Handed",desc:"A long war-spear with 10 ft. reach, favoured by Elves and Gondorian guards."},
-    "Sword":{name:"Sword",category:"Weapon",qty:1,load:2,damage:"1d6",ability:"dex",range:"5 ft.",properties:"Martial, Finesse, Versatile (1d8)",desc:"A well-balanced straight blade; nimble enough for Finesse or gripped two-handed for 1d8."},
-    "Long Sword":{name:"Long Sword",category:"Weapon",qty:1,load:3,damage:"1d8",ability:"str",range:"5 ft.",properties:"Martial, Heavy, Versatile (1d10)",desc:"A knightly broadsword of Gondor or Arnor; deals 1d10 slashing in two hands."},
-    "Short Sword":{name:"Short Sword",category:"Weapon",qty:1,load:2,damage:"1d6",ability:"dex",range:"5 ft.",properties:"Martial, Finesse, Light",desc:"A quick, close-quarters blade—Hobbits often carry one as a full sword of their measure."},
-    "Great Bow":{name:"Great Bow",category:"Weapon",qty:1,load:3,damage:"1d8",ability:"dex",range:"150/600",properties:"Martial, Ammunition, Heavy, Two-Handed",desc:"A tall longbow of Dale, Lindon, or Gondor reaching up to 600 ft."}
+    "Axe":{name:"Axe",category:"Weapon",cost:"5 s",qty:1,load:3,damage:"1d6",ability:"str",range:"5 ft.",properties:"Simple, Versatile (1d8)",desc:"A stout single-bladed woodman’s or traveller’s axe; deals 1d8 slashing when gripped in two hands."},
+    "Club":{name:"Club",category:"Weapon",cost:"1 c",qty:1,load:2,damage:"1d4",ability:"str",range:"5 ft.",properties:"Simple, Light",desc:"A sturdy oaken cudgel or stout branch; light enough to wield in an off-hand."},
+    "Great Club":{name:"Great Club",category:"Weapon",cost:"2 c",qty:1,load:10,damage:"1d8",ability:"str",range:"5 ft.",properties:"Simple, Two-Handed",desc:"A heavy two-handed bludgeon."},
+    "Dagger":{name:"Dagger",category:"Weapon",cost:"2 s",qty:1,load:1,damage:"1d4",ability:"dex",range:"20/60",properties:"Simple, Finesse, Light, Thrown",desc:"A keen short blade suited for concealed carry, nimble thrusting, or throwing up to 60 ft."},
+    "Hammer":{name:"Hammer",category:"Weapon",cost:"2 s",qty:1,load:3,damage:"1d6",ability:"str",range:"5 ft.",properties:"Simple",desc:"A balanced war-hammer or smith’s heavy mallet."},
+    "Hatchet":{name:"Hatchet",category:"Weapon",cost:"5 s",qty:1,load:2,damage:"1d6",ability:"str",range:"20/60",properties:"Simple, Light, Thrown",desc:"A light hand-axe equally useful for clearing campwood or hurling at foes."},
+    "Spear":{name:"Spear",category:"Weapon",cost:"1 s",qty:1,load:3,damage:"1d6",ability:"str",range:"20/60",properties:"Simple, Thrown, Versatile (1d8)",desc:"An ash-shafted spear; can be thrown or thrust with two hands for 1d8 piercing damage."},
+    "Short Spear":{name:"Short Spear",category:"Weapon",cost:"5 c",qty:1,load:2,damage:"1d6",ability:"str",range:"30/120",properties:"Simple, Thrown",desc:"A lighter throwing javelin or hunting spear balanced for longer range."},
+    "Staff":{name:"Staff",category:"Weapon",cost:"2 c",qty:1,load:2,damage:"1d4",ability:"str",range:"5 ft.",properties:"Simple, Versatile (1d6)",desc:"A shod walking-staff of seasoned ash; doubles as a traveller’s support and defensive quarterstaff."},
+    "Bow":{name:"Bow",category:"Weapon",cost:"25 s",qty:1,load:2,damage:"1d6",ability:"dex",range:"80/320",properties:"Simple, Ammunition, Two-Handed",desc:"A trusty hunting bow carved of yew or horn, effective up to 320 ft."},
+    "Sling":{name:"Sling",category:"Weapon",cost:"1 c",qty:1,load:0.5,damage:"1d4",ability:"dex",range:"30/120",properties:"Simple, Ammunition",desc:"A braided leather sling used by Hobbits and shepherds for stone-casting."},
+    "Battle Axe":{name:"Battle Axe",category:"Weapon",cost:"10 s",qty:1,load:4,damage:"1d8",ability:"str",range:"5 ft.",properties:"Martial, Heavy, Versatile (1d10)",desc:"A broad-bladed Dwarven or Northman war-axe; deals 1d10 slashing when swung two-handed."},
+    "Great Axe":{name:"Great Axe",category:"Weapon",cost:"30 s",qty:1,load:7,damage:"1d12",ability:"str",range:"5 ft.",properties:"Martial, Heavy, Two-Handed",desc:"A massive two-handed battle axe capable of cleaving Orc-shields in twain."},
+    "Heavy Hammer":{name:"Heavy Hammer",category:"Weapon",cost:"10 s",qty:1,load:4,damage:"1d8",ability:"str",range:"5 ft.",properties:"Martial, Heavy, Versatile (1d10)",desc:"A crushing iron warhammer built to dent heavy mail."},
+    "Mattock":{name:"Mattock",category:"Weapon",cost:"10 s",qty:1,load:10,damage:"1d12",ability:"str",range:"5 ft.",properties:"Martial, Heavy, Two-Handed",desc:"A fearsome Dwarven two-handed pick-headed war mattock."},
+    "Great Spear":{name:"Great Spear",category:"Weapon",cost:"20 s",qty:1,load:6,damage:"1d10",ability:"str",range:"10 ft.",properties:"Martial, Heavy, Reach, Two-Handed",desc:"A long war-spear with 10 ft. reach, favoured by Elves and Gondorian guards."},
+    "Sword":{name:"Sword",category:"Weapon",cost:"15 s",qty:1,load:2,damage:"1d6",ability:"dex",range:"5 ft.",properties:"Martial, Finesse, Versatile (1d8)",desc:"A well-balanced straight blade; nimble enough for Finesse or gripped two-handed for 1d8."},
+    "Long Sword":{name:"Long Sword",category:"Weapon",cost:"20 s",qty:1,load:3,damage:"1d8",ability:"str",range:"5 ft.",properties:"Martial, Heavy, Versatile (1d10)",desc:"A knightly broadsword of Gondor or Arnor; deals 1d10 slashing in two hands."},
+    "Short Sword":{name:"Short Sword",category:"Weapon",cost:"10 s",qty:1,load:2,damage:"1d6",ability:"dex",range:"5 ft.",properties:"Martial, Finesse, Light",desc:"A quick, close-quarters blade—Hobbits often carry one as a full sword of their measure."},
+    "Great Bow":{name:"Great Bow",category:"Weapon",cost:"50 s",qty:1,load:3,damage:"1d8",ability:"dex",range:"150/600",properties:"Martial, Ammunition, Heavy, Two-Handed",desc:"A tall longbow of Dale, Lindon, or Gondor reaching up to 600 ft."}
   };
 
   const ARMOURS = {
-    "Leather shirt":{name:"Leather shirt",category:"Armor",qty:1,load:8,acBase:11,maxDex:4,properties:"Light Armour",desc:"Supple cured hide offering light protection (AC 11 + DEX, max +4) without impeding stealth."},
-    "Leather corslet":{name:"Leather corslet",category:"Armor",qty:1,load:10,acBase:12,maxDex:3,properties:"Light Armour",desc:"Reinforced boiled-leather jerkin (AC 12 + DEX, max +3)."},
-    "Hide armour":{name:"Hide armour",category:"Armor",qty:1,load:12,acBase:12,maxDex:2,properties:"Medium Armour",desc:"Thick layered pelts and leather (AC 12 + DEX, max +2)."},
-    "Mail-shirt":{name:"Mail-shirt",category:"Armor",qty:1,load:20,acBase:13,maxDex:2,properties:"Medium Armour",desc:"A flexible shirt of interlocking iron rings (AC 13 + DEX, max +2)."},
-    "Scale Armour":{name:"Scale Armour",category:"Armor",qty:1,load:40,acBase:14,maxDex:2,properties:"Medium Armour, Stealth/Fatigue Disadvantage",desc:"Overlapping metal scales (AC 14 + DEX, max +2). Imposes Disadvantage on Stealth and Journey fatigue saves."},
-    "Ring-mail":{name:"Ring-mail",category:"Armor",qty:1,load:50,acBase:15,maxDex:0,properties:"Heavy Armour, Stealth/Fatigue Disadvantage",desc:"Heavy leather sewn with thick iron rings (AC 15). Imposes Disadvantage on Stealth and Journey fatigue saves."},
-    "Coat of Mail":{name:"Coat of Mail",category:"Armor",qty:1,load:55,acBase:16,maxDex:0,properties:"Heavy Armour, Stealth/Fatigue Disadvantage",desc:"A long knee-length hauberk of fine chain links (AC 16)."},
-    "Mail Hauberk":{name:"Mail Hauberk",category:"Armor",qty:1,load:60,acBase:17,maxDex:0,properties:"Heavy Armour, Stealth/Fatigue Disadvantage",desc:"Masterwork full mail (AC 17) forged in the armouries of Erebor or Minas Tirith."},
-    "Shield":{name:"Shield",category:"Shield",qty:1,load:6,acBase:2,properties:"+2 AC",desc:"A stout wood-and-iron shield granting +2 to Armour Class while held."}
+    "Leather shirt":{name:"Leather shirt",category:"Armor",cost:"10 s",qty:1,load:8,acBase:11,maxDex:4,properties:"Light Armour",desc:"Supple cured hide offering light protection (AC 11 + DEX, max +4) without impeding stealth."},
+    "Leather corslet":{name:"Leather corslet",category:"Armor",cost:"45 s",qty:1,load:10,acBase:12,maxDex:3,properties:"Light Armour",desc:"Reinforced boiled-leather jerkin (AC 12 + DEX, max +3)."},
+    "Hide armour":{name:"Hide armour",category:"Armor",cost:"10 s",qty:1,load:12,acBase:12,maxDex:2,properties:"Medium Armour",desc:"Thick layered pelts and leather (AC 12 + DEX, max +2)."},
+    "Mail-shirt":{name:"Mail-shirt",category:"Armor",cost:"50 s",qty:1,load:20,acBase:13,maxDex:2,properties:"Medium Armour",desc:"A flexible shirt of interlocking iron rings (AC 13 + DEX, max +2)."},
+    "Scale Armour":{name:"Scale Armour",category:"Armor",cost:"50 s",qty:1,load:40,acBase:14,maxDex:2,properties:"Medium Armour, Stealth/Fatigue Disadvantage",desc:"Overlapping metal scales (AC 14 + DEX, max +2). Imposes Disadvantage on Stealth and Journey fatigue saves."},
+    "Ring-mail":{name:"Ring-mail",category:"Armor",cost:"50 s",qty:1,load:50,acBase:15,maxDex:0,properties:"Heavy Armour, Stealth/Fatigue Disadvantage",desc:"Heavy leather sewn with thick iron rings (AC 15). Imposes Disadvantage on Stealth and Journey fatigue saves."},
+    "Coat of Mail":{name:"Coat of Mail",category:"Armor",cost:"75 s",qty:1,load:55,acBase:16,maxDex:0,properties:"Heavy Armour, Stealth/Fatigue Disadvantage",desc:"A long knee-length hauberk of fine chain links (AC 16)."},
+    "Mail Hauberk":{name:"Mail Hauberk",category:"Armor",cost:"20 g",qty:1,load:60,acBase:17,maxDex:0,properties:"Heavy Armour, Stealth/Fatigue Disadvantage",desc:"Masterwork full mail (AC 17) forged in the armouries of Erebor or Minas Tirith."},
+    "Shield":{name:"Shield",category:"Shield",cost:"10 s",qty:1,load:6,acBase:2,properties:"+2 AC",desc:"A stout wood-and-iron shield granting +2 to Armour Class while held."}
   };
 
   const EXTRA_GEAR = {
-    "Arrows (20)":{name:"Arrows (20)",category:"Consumable",qty:20,load:1,desc:"A quiver of 20 fletched war or hunting arrows."},
-    "Healer’s kit":{name:"Healer’s kit",category:"Gear",qty:1,load:3,desc:"10 uses: stabilize a dying companion at 0 HP without a Medicine check (or replace d20 with 10 on Leech-Craft)."},
-    "Herbal Remedy (Athelas)":{name:"Herbal Remedy (Athelas)",category:"Consumable",qty:1,load:0.5,desc:"Consume as an action for Advantage on saves vs disease/poison for 1 hr, or gain Advantage on a Medicine check."},
-    "Pipe-weed (Longbottom Leaf, 10)":{name:"Pipe-weed (Longbottom Leaf)",category:"Consumable",qty:10,load:0.5,desc:"Finest Southfarthing leaf; spend 1 use and 1 hr smoking with a pipe to gain Heroic Inspiration (1/Long Rest)."},
-    "Cram Rations":{name:"Cram Rations (1 day)",category:"Consumable",qty:1,load:1,desc:"Sustaining Dale biscuit that never spoils; counts as 2 lbs of normal food."},
-    "Lantern, hooded":{name:"Lantern, hooded",category:"Gear",qty:1,load:2,desc:"Casts bright light 30 ft (dim +30 ft) for 6 hours per pint of oil; shutter dims to 5 ft."},
-    "Rope, hempen (50 ft)":{name:"Rope, hempen (50 ft)",category:"Gear",qty:1,load:10,desc:"Sturdy hemp rope with 2 HP; requires DC 17 Strength check to burst."},
-    "Rope, silk (50 ft)":{name:"Rope, silk (50 ft)",category:"Gear",qty:1,load:5,desc:"Half the weight of hempen rope, woven strong for mountain passes."},
-    "Climber’s kit":{name:"Climber’s kit",category:"Gear",qty:1,load:12,desc:"Pitons, boot-tips, gloves, and harness; anchor yourself so you can’t fall more than 25 ft."},
-    "Tent, two-person":{name:"Tent, two-person",category:"Gear",qty:1,load:20,desc:"Canvas shelter protecting two travellers from rain and mountain wind."},
-    "Traveller’s Clothes":{name:"Traveller’s Clothes",category:"Gear",qty:1,load:4,desc:"Weatherproof cloak, sturdy boots, and woollen tunic suited for the Road."},
-    "Waterskin":{name:"Waterskin",category:"Gear",qty:1,load:5,desc:"Holds 4 pints of fresh water."},
-    "Torches (10)":{name:"Torches (10)",category:"Consumable",qty:10,load:1,desc:"Each torch burns for 1 hour (bright 20 ft, dim +20 ft) and deals 1 fire dmg as an improvised weapon."},
-    "Oil (flask)":{name:"Oil (flask)",category:"Consumable",qty:1,load:1,desc:"Fuels a lantern for 6 hours or coats a 5-ft square for 5 fire dmg when lit."},
-    "Crowbar":{name:"Crowbar",category:"Gear",qty:1,load:5,desc:"Grants Advantage on Strength checks where leverage can be applied."},
-    "Grappling Hook":{name:"Grappling Hook",category:"Gear",qty:1,load:4,desc:"Iron hook tied to rope for scaling walls and crags."},
-    "Spyglass / Magnifying Glass":{name:"Magnifying Glass",category:"Gear",qty:1,load:0,desc:"Grants Advantage on Investigation checks inspecting tiny inscriptions or runes."}
+    /* Core LOTR 5E Gear, Pipe-weeds, & Consumables */
+    "Arrows (20)":{name:"Arrows (20)",category:"Consumable",cost:"1 s",qty:20,load:1,desc:"A quiver of 20 fletched war or hunting arrows."},
+    "Backpack":{name:"Backpack",category:"Gear",cost:"2 s",qty:1,load:5,desc:"Sturdy leather-strapped travel pack."},
+    "Barrel":{name:"Barrel",category:"Gear",cost:"2 s",qty:1,load:70,desc:"Large wooden cask for ale, water, or dry stores."},
+    "Basket":{name:"Basket",category:"Gear",cost:"4 c",qty:1,load:2,desc:"Woven wicker basket for provisions or market wares."},
+    "Bedroll":{name:"Bedroll",category:"Gear",cost:"1 s",qty:1,load:7,desc:"Rolled woollen blanket and waxed groundsheet."},
+    "Bell":{name:"Bell",category:"Gear",cost:"1 s",qty:1,load:0,desc:"Small brass bell—useful for camp alarms or pony harness."},
+    "Blanket":{name:"Blanket",category:"Gear",cost:"5 c",qty:1,load:3,desc:"Heavy woollen travel blanket."},
+    "Block and tackle":{name:"Block and tackle",category:"Gear",cost:"1 s",qty:1,load:5,desc:"Set of pulleys allowing you to hoist four times the weight you can normally lift."},
+    "Book":{name:"Book",category:"Gear",cost:"25 s",qty:1,load:5,desc:"Bound tome of chronicles, travel notes, or blank parchment."},
+    "Bottle, glass":{name:"Bottle, glass",category:"Gear",cost:"2 s",qty:1,load:2,desc:"Thick blown-glass bottle with cork stopper."},
+    "Bucket":{name:"Bucket",category:"Gear",cost:"1 c",qty:1,load:2,desc:"Coopers’ wooden pail for water or camp chores."},
+    "Candles (10)":{name:"Candles (10)",category:"Consumable",cost:"1 c",qty:10,load:0,desc:"Each tallow candle sheds bright light 5 ft. (dim +5 ft.) for 1 hour."},
+    "Case, map or scroll":{name:"Case, map or scroll",category:"Gear",cost:"1 s",qty:1,load:1,desc:"Sealed leather tube protecting maps and parchments from rain."},
+    "Chain (10 ft)":{name:"Chain (10 ft)",category:"Gear",cost:"5 s",qty:1,load:10,desc:"Heavy iron chain with 10 HP; requires DC 20 Strength check to burst."},
+    "Chalk (10 pieces)":{name:"Chalk (10 pieces)",category:"Consumable",cost:"1 c",qty:10,load:0,desc:"For marking stone passages and cavern junctions."},
+    "Chest":{name:"Chest",category:"Gear",cost:"5 s",qty:1,load:25,desc:"Iron-bound wooden chest for valuables and stores."},
+    "Climber’s kit":{name:"Climber’s kit",category:"Gear",cost:"25 s",qty:1,load:12,desc:"Pitons, boot-tips, gloves, and harness; anchor yourself so you can’t fall more than 25 ft."},
+    "Clothes, common":{name:"Clothes, common",category:"Gear",cost:"5 c",qty:1,load:3,desc:"Simple tunic, trousers or skirt, and stout woollen hose."},
+    "Clothes, fine":{name:"Clothes, fine",category:"Gear",cost:"15 s",qty:1,load:6,desc:"Tailored noble attire suited for audiences and councils."},
+    "Traveller’s Clothes":{name:"Traveller’s Clothes",category:"Gear",cost:"2 s",qty:1,load:4,desc:"Weatherproof cloak, sturdy boots, and woollen tunic suited for the Road."},
+    "Cram Rations":{name:"Cram Rations (1 day)",category:"Consumable",cost:"1 s",qty:1,load:1,desc:"Sustaining Dale biscuit that never spoils; counts as 2 lbs of normal food."},
+    "Crowbar":{name:"Crowbar",category:"Gear",cost:"2 s",qty:1,load:5,desc:"Grants Advantage on Strength checks where leverage can be applied."},
+    "Fishing tackle":{name:"Fishing tackle",category:"Gear",cost:"1 s",qty:1,load:4,desc:"Wooden rod, linen line, bone hooks, and lead sinkers."},
+    "Flask or tankard":{name:"Flask or tankard",category:"Gear",cost:"1 c",qty:1,load:1,desc:"Pewter or horn drinking vessel."},
+    "Grappling Hook":{name:"Grappling Hook",category:"Gear",cost:"2 s",qty:1,load:4,desc:"Iron hook tied to rope for scaling walls and crags."},
+    "Healer’s kit":{name:"Healer’s kit",category:"Gear",cost:"5 s",qty:1,load:3,desc:"10 uses: stabilize a dying companion at 0 HP without a Medicine check (or replace d20 with 10 on Leech-Craft)."},
+    "Herbal Remedy (Athelas)":{name:"Herbal Remedy (Athelas)",category:"Consumable",cost:"—",qty:1,load:0.5,desc:"Consume as an action for Advantage on saves vs disease/poison for 1 hr, or gain Advantage on a Medicine check."},
+    "Hourglass":{name:"Hourglass",category:"Gear",cost:"25 s",qty:1,load:1,desc:"Fine sand-glass for measuring watches and time underground."},
+    "Ink (1 oz bottle)":{name:"Ink (1 oz bottle)",category:"Consumable",cost:"10 s",qty:1,load:0,desc:"Dark lampblack ink for maps, letters, and journals."},
+    "Ink pen":{name:"Ink pen",category:"Gear",cost:"1 c",qty:1,load:0,desc:"Cut goose-quill or reed pen."},
+    "Jug or pitcher":{name:"Jug or pitcher",category:"Gear",cost:"1 c",qty:1,load:4,desc:"Glazed stoneware jug."},
+    "Ladder (10 ft)":{name:"Ladder (10 ft)",category:"Gear",cost:"1 c",qty:1,load:25,desc:"Sturdy wooden ladder."},
+    "Lamp":{name:"Lamp",category:"Gear",cost:"5 c",qty:1,load:1,desc:"Open oil lamp (bright light 15 ft, dim +30 ft) for 6 hours per pint of oil."},
+    "Lantern, bullseye":{name:"Lantern, bullseye",category:"Gear",cost:"10 s",qty:1,load:2,desc:"Casts bright light in a 60-ft cone (dim +60 ft) for 6 hours per pint of oil."},
+    "Lantern, hooded":{name:"Lantern, hooded",category:"Gear",cost:"5 s",qty:1,load:2,desc:"Casts bright light 30 ft (dim +30 ft) for 6 hours per pint of oil; shutter dims to 5 ft."},
+    "Lock":{name:"Lock",category:"Gear",cost:"10 s",qty:1,load:1,desc:"Iron padlock and key (DC 15 Thieves’ tools to pick)."},
+    "Spyglass / Magnifying Glass":{name:"Magnifying Glass",category:"Gear",cost:"10 g",qty:1,load:0,desc:"Grants Advantage on Investigation checks inspecting tiny inscriptions or runes."},
+    "Manacles":{name:"Manacles",category:"Gear",cost:"2 s",qty:1,load:6,desc:"Iron shackles and key (DC 20 STR or DC 15 Thieves’ tools/Dexterity to escape)."},
+    "Mess kit":{name:"Mess kit",category:"Gear",cost:"2 c",qty:1,load:1,desc:"Tin bowl, spoon, knife, and small pan that nest together."},
+    "Mirror, steel":{name:"Mirror, steel",category:"Gear",cost:"5 s",qty:1,load:0.5,desc:"Polished steel hand-mirror for peeking round corners."},
+    "Oil (flask)":{name:"Oil (flask)",category:"Consumable",cost:"1 c",qty:1,load:1,desc:"Fuels a lantern for 6 hours or coats a 5-ft square for 5 fire dmg when lit."},
+    "Parchment (1 sheet)":{name:"Parchment (1 sheet)",category:"Consumable",cost:"1 c",qty:1,load:0,desc:"Prepared sheepskin sheet for writing or sketching."},
+    "Pick, miner’s":{name:"Pick, miner’s",category:"Gear",cost:"2 s",qty:1,load:10,desc:"Two-handed iron pick for breaking stone and clearing rubble."},
+    "Pipe-weed (Longbottom Leaf, 10)":{name:"Pipe-weed (Longbottom Leaf)",category:"Consumable",cost:"3 s",qty:10,load:0.5,desc:"Finest Southfarthing leaf; spend 1 use and 1 hr smoking with a pipe to gain Heroic Inspiration (1/Long Rest)."},
+    "Pipe-weed (Old Toby, 10)":{name:"Pipe-weed (Old Toby)",category:"Consumable",cost:"2 s",qty:10,load:0.5,desc:"Sweet Southfarthing leaf; spend 1 use and 1 hr smoking with a pipe to gain Heroic Inspiration (1/Long Rest)."},
+    "Pipe-weed (Southern Star, 10)":{name:"Pipe-weed (Southern Star)",category:"Consumable",cost:"2 s",qty:10,load:0.5,desc:"Fragrant Southfarthing leaf; spend 1 use and 1 hr smoking with a pipe to gain Heroic Inspiration (1/Long Rest)."},
+    "Pipe-weed (Southlinch, 10)":{name:"Pipe-weed (Southlinch)",category:"Consumable",cost:"1 s",qty:10,load:0.5,desc:"Bree-land pipe-weed; spend 1 use and 1 hr smoking with a pipe to gain Heroic Inspiration (1/Long Rest)."},
+    "Pocket-handkerchief":{name:"Pocket-handkerchief",category:"Gear",cost:"1 c",qty:1,load:0,desc:"Essential Hobbit travelling comfort—never leave Bag End without one."},
+    "Pole (10 ft)":{name:"Pole (10 ft)",category:"Gear",cost:"1 c",qty:1,load:7,desc:"Ash pole for testing traps, depths, and unstable floors."},
+    "Pot or pan, iron":{name:"Pot or pan, iron",category:"Gear",cost:"2 s",qty:1,load:10,desc:"Cast-iron cooking pot for campfires."},
+    "Pouch":{name:"Pouch",category:"Gear",cost:"5 c",qty:1,load:1,desc:"Leather belt pouch holding up to 300 coins or small gear."},
+    "Quiver":{name:"Quiver",category:"Gear",cost:"1 s",qty:1,load:1,desc:"Leather quiver holding up to 20 arrows."},
+    "Rations (1 day)":{name:"Rations (1 day)",category:"Consumable",cost:"5 c",qty:1,load:2,desc:"Dried meat, hard cheese, and travel bread for one day."},
+    "Robes":{name:"Robes",category:"Gear",cost:"1 s",qty:1,load:4,desc:"Long woollen or linen scholar’s robes."},
+    "Rope, hempen (50 ft)":{name:"Rope, hempen (50 ft)",category:"Gear",cost:"1 s",qty:1,load:10,desc:"Sturdy hemp rope with 2 HP; requires DC 17 Strength check to burst."},
+    "Rope, silk (50 ft)":{name:"Rope, silk (50 ft)",category:"Gear",cost:"10 s",qty:1,load:5,desc:"Half the weight of hempen rope, woven strong for mountain passes."},
+    "Sack":{name:"Sack",category:"Gear",cost:"1 c",qty:1,load:0.5,desc:"Coarse burlap sack holding up to 30 lb."},
+    "Saddle":{name:"Saddle",category:"Gear",cost:"5 s",qty:1,load:15,desc:"Riding saddle and stirrups for pony or horse."},
+    "Saddlebags":{name:"Saddlebags",category:"Gear",cost:"4 s",qty:1,load:8,desc:"Twin leather packs strapped behind the saddle."},
+    "Scale, merchant’s":{name:"Scale, merchant’s",category:"Gear",cost:"5 s",qty:1,load:3,desc:"Small brass balance and weights for weighing coins and gems."},
+    "Sealing wax":{name:"Sealing wax",category:"Consumable",cost:"5 c",qty:1,load:0,desc:"Red or green wax stick for sealing dispatches."},
+    "Shovel":{name:"Shovel",category:"Gear",cost:"2 s",qty:1,load:5,desc:"Iron-bladed spade for trenching camps or clearing snow."},
+    "Signal whistle":{name:"Signal whistle",category:"Gear",cost:"1 c",qty:1,load:0,desc:"Carries sharply across wind and hills."},
+    "Signet ring":{name:"Signet ring",category:"Gear",cost:"5 s",qty:1,load:0,desc:"Carved metal ring bearing a personal or family mark."},
+    "Soap":{name:"Soap",category:"Gear",cost:"1 c",qty:1,load:0,desc:"Cake of tallow-and-herb soap."},
+    "Tent, two-person":{name:"Tent, two-person",category:"Gear",cost:"2 s",qty:1,load:20,desc:"Canvas shelter protecting two travellers from rain and mountain wind."},
+    "Tinderbox":{name:"Tinderbox",category:"Gear",cost:"5 c",qty:1,load:1,desc:"Flint, steel, and charcloth for lighting fires and lanterns."},
+    "Torches (10)":{name:"Torches (10)",category:"Consumable",cost:"1 c",qty:10,load:1,desc:"Each torch burns for 1 hour (bright 20 ft, dim +20 ft) and deals 1 fire dmg as an improvised weapon."},
+    "Vial":{name:"Vial",category:"Gear",cost:"1 s",qty:1,load:0,desc:"Small glass or horn vial holding 4 oz."},
+    "Waterskin":{name:"Waterskin",category:"Gear",cost:"2 c",qty:1,load:5,desc:"Holds 4 pints of fresh water."},
+    "Whetstone":{name:"Whetstone",category:"Gear",cost:"1 c",qty:1,load:1,desc:"Fine honing stone for keeping blades keen."},
+
+    /* Grounded 2014 5e Mundane Gear (priced in LOTR 5E silver/copper/gold) */
+    "Ball bearings (1,000)":{name:"Ball bearings (1,000)",category:"Gear",cost:"1 s",qty:1,load:2,desc:"Action: scatter in a 10-ft square; creatures moving across must pass DC 10 DEX save or fall prone."},
+    "Bit and bridle":{name:"Bit and bridle",category:"Gear",cost:"2 s",qty:1,load:1,desc:"Leather headgear and iron bit for guiding a mount."},
+    "Caltrops (20)":{name:"Caltrops (20)",category:"Gear",cost:"1 s",qty:1,load:2,desc:"Action: cover a 5-ft square; DC 15 DEX save or stop moving, take 1 piercing dmg, and lose 10 ft speed until healed."},
+    "Cart":{name:"Cart",category:"Gear",cost:"15 s",qty:1,load:200,desc:"Two-wheeled wooden cart drawn by a pony or draught horse."},
+    "Feed (1 day, per mount)":{name:"Feed (1 day, per mount)",category:"Consumable",cost:"5 c",qty:1,load:10,desc:"Oats and hay for one pony or horse for a day."},
+    "Hammer, utility":{name:"Hammer, utility",category:"Gear",cost:"1 s",qty:1,load:3,desc:"Stout iron mallet for driving pitons and tent stakes."},
+    "Hunting trap":{name:"Hunting trap",category:"Gear",cost:"5 s",qty:1,load:25,desc:"Steel-jawed snare on a chain (DC 13 DEX save or 1d4 piercing + immobilized)."},
+    "Pitons (10)":{name:"Pitons (10)",category:"Gear",cost:"5 c",qty:10,load:2.5,desc:"Iron climbing spikes driven into rock or timber."},
+    "Portable ram":{name:"Portable ram",category:"Gear",cost:"4 s",qty:1,load:35,desc:"+4 bonus on STR checks to break down doors (and Advantage if an ally helps)."},
+    "Sled":{name:"Sled",category:"Gear",cost:"20 s",qty:1,load:300,desc:"Wooden runner-sled for hauling heavy supplies across snow or mud."},
+    "Spyglass (brass)":{name:"Spyglass (brass)",category:"Gear",cost:"50 g",qty:1,load:1,desc:"Rare polished-lens telescope magnifying distant sights to twice their size."},
+    "Wagon":{name:"Wagon",category:"Gear",cost:"35 s",qty:1,load:400,desc:"Four-wheeled covered merchant wagon for long trade roads."},
+
+    /* Mounts (Chapter 3) */
+    "Pony":{name:"Pony",category:"Mount",cost:"12 s",qty:1,load:0,desc:"Sturdy Shire or Bree pony (Speed 40 ft., Capacity 225 lb, CON 13 [+1] for Journey fatigue saves)."},
+    "Horse, draught":{name:"Horse, draught",category:"Mount",cost:"50 s",qty:1,load:0,desc:"Heavy pack/draught horse (Speed 40 ft., Capacity 540 lb, CON 13 [+1] for Journey fatigue saves)."},
+    "Horse, riding":{name:"Horse, riding",category:"Mount",cost:"75 s",qty:1,load:0,desc:"Swift riding horse (Speed 60 ft., Capacity 480 lb, CON 12 [+1] for Journey fatigue saves)."},
+
+    /* Tools, Instruments & Gaming Sets (Chapter 3 costs & weights) */
+    "Brewer’s supplies":{name:"Brewer’s supplies",category:"Tool",cost:"20 s",qty:1,load:9,desc:TOOL_DESCS["Brewer’s supplies"]},
+    "Calligrapher’s supplies":{name:"Calligrapher’s supplies",category:"Tool",cost:"10 s",qty:1,load:5,desc:TOOL_DESCS["Calligrapher’s supplies"]},
+    "Carpenter’s tools":{name:"Carpenter’s tools",category:"Tool",cost:"8 s",qty:1,load:6,desc:TOOL_DESCS["Carpenter’s tools"]},
+    "Cartographer’s tools":{name:"Cartographer’s tools",category:"Tool",cost:"15 s",qty:1,load:6,desc:TOOL_DESCS["Cartographer’s tools"]},
+    "Cobbler’s tools":{name:"Cobbler’s tools",category:"Tool",cost:"5 s",qty:1,load:5,desc:TOOL_DESCS["Cobbler’s tools"]},
+    "Cook’s utensils":{name:"Cook’s utensils",category:"Tool",cost:"1 s",qty:1,load:8,desc:TOOL_DESCS["Cook’s utensils"]},
+    "Glassblower’s tools":{name:"Glassblower’s tools",category:"Tool",cost:"30 s",qty:1,load:5,desc:TOOL_DESCS["Glassblower’s tools"]},
+    "Jeweller’s tools":{name:"Jeweller’s tools",category:"Tool",cost:"25 s",qty:1,load:2,desc:TOOL_DESCS["Jeweller’s tools"]},
+    "Leatherworker’s tools":{name:"Leatherworker’s tools",category:"Tool",cost:"5 s",qty:1,load:5,desc:TOOL_DESCS["Leatherworker’s tools"]},
+    "Mason’s tools":{name:"Mason’s tools",category:"Tool",cost:"10 s",qty:1,load:8,desc:TOOL_DESCS["Mason’s tools"]},
+    "Navigator’s tools":{name:"Navigator’s tools",category:"Tool",cost:"25 s",qty:1,load:2,desc:TOOL_DESCS["Navigator’s tools"]},
+    "Painter’s supplies":{name:"Painter’s supplies",category:"Tool",cost:"10 s",qty:1,load:5,desc:TOOL_DESCS["Painter’s supplies"]},
+    "Pipe":{name:"Pipe (clay or wood)",category:"Tool",cost:"1 s",qty:1,load:0.5,desc:TOOL_DESCS["Pipes"]},
+    "Potter’s tools":{name:"Potter’s tools",category:"Tool",cost:"10 s",qty:1,load:3,desc:TOOL_DESCS["Potter’s tools"]},
+    "Smith’s tools":{name:"Smith’s tools",category:"Tool",cost:"20 s",qty:1,load:8,desc:TOOL_DESCS["Smith’s tools"]},
+    "Thieves’ tools":{name:"Thieves’ tools",category:"Tool",cost:"25 s",qty:1,load:1,desc:TOOL_DESCS["Thieves’ tools"]},
+    "Weaver’s tools":{name:"Weaver’s tools",category:"Tool",cost:"1 s",qty:1,load:5,desc:TOOL_DESCS["Weaver’s tools"]},
+    "Woodcarver’s tools":{name:"Woodcarver’s tools",category:"Tool",cost:"1 s",qty:1,load:5,desc:TOOL_DESCS["Woodcarver’s tools"]},
+    "Chess":{name:"Chess set",category:"Tool",cost:"1 s",qty:1,load:0.5,desc:"Traditional strategy board game."},
+    "Bowls":{name:"Bowls set",category:"Tool",cost:"1 c",qty:1,load:8,desc:"Weighted wooden lawn bowls."},
+    "Darts":{name:"Darts set",category:"Tool",cost:"3 c",qty:1,load:1.5,desc:"Tavern dartboard and feathered darts."},
+    "Quoits":{name:"Quoits set",category:"Tool",cost:"2 c",qty:1,load:4,desc:"Iron-ring tossing game."},
+    "Clarinet":{name:"Clarinet",category:"Tool",cost:"12 s",qty:1,load:2,desc:"Woodwind musical instrument."},
+    "Drum":{name:"Drum",category:"Tool",cost:"6 s",qty:1,load:3,desc:"Hand or marching drum."},
+    "Fiddle":{name:"Fiddle",category:"Tool",cost:"25 s",qty:1,load:1,desc:"Stringed folk fiddle favoured in Shire and Bree taverns."},
+    "Flute":{name:"Flute",category:"Tool",cost:"2 s",qty:1,load:1,desc:"Carved wooden or bone flute."},
+    "Harp":{name:"Harp",category:"Tool",cost:"30 s",qty:1,load:2,desc:"Graceful stringed harp of Elves or Dale."},
+    "Horn":{name:"Horn",category:"Tool",cost:"3 s",qty:1,load:2,desc:"Curved blowing-horn for signals and marches."},
+    "Trumpet":{name:"Trumpet",category:"Tool",cost:"35 s",qty:1,load:2,desc:"Brass clarion for muster and heraldry."},
+    "Viol":{name:"Viol",category:"Tool",cost:"30 s",qty:1,load:1,desc:"Bowed six-string instrument."}
   };
 
   const STARTING_PACKS = {
@@ -215,7 +321,7 @@
       ],
       subcultures:[{id:"lindon",name:"Elves of Lindon",asi:{dex:1,int:1},desc:"+1 DEX, +1 INT, Elven-lore skill choice, Shipwrights & Singers tool.",skills:[]}],
       backgrounds:[
-        {name:"The Call of the Sea",skills:["nature","oldLore"],tools:["Musical instrument of choice"],features:"Patient, Subtle",goodAt:"Lore of the natural world and Elder Days, and enchanting listeners with song.",lore:"The crashing of waves is a second heartbeat to you, yet you stay in Middle-earth until your purpose is fulfilled."},
+        {name:"The Call of the Sea",skills:["nature","oldLore"],skillChoices:{count:2,pool:["nature","oldLore","performance"]},tools:["Musical instrument of choice"],features:"Patient, Subtle",goodAt:"Lore of the natural world and Elder Days, and enchanting listeners with song (choose 2 of Nature, Old Lore, Performance).",lore:"The crashing of waves is a second heartbeat to you, yet you stay in Middle-earth until your purpose is fulfilled."},
         {name:"Maker of Ships",skills:["acrobatics","athletics"],tools:["Carpenter’s tools"],features:"Eager, Lordly",goodAt:"Nimble balance on rigging or narrow ledges, feats of strength, and building or repairing timber and boats.",lore:"Trained under Círdan’s shipbuilders, you now long to travel where no swan-ship can take you."},
         {name:"A Merchant Family",skills:["persuasion","travel"],tools:["Water vehicles"],features:"Fair-spoken, Lordly",goodAt:"Diplomatic trade, plotting long routes, and handling ships and river-craft.",lore:"Having traded with Dol Amroth and Pelargir, you now turn inland along the ancient roads."},
         {name:"Sky-Watcher",skills:["explore","nature"],tools:["Navigator’s tools"],features:"Patient, Wary",goodAt:"Pathfinding under open skies, reading weather and stars, and scouting ahead.",lore:"You studied the skies aboard Elven ships and now sense dark storms gathering in the south-east."},
@@ -472,15 +578,68 @@
   };
 
   const CRAFTS = [
-    {id:"beast-craft",name:"Beast-Craft",desc:"Speak with beasts; spend 1 craft slot to charm a beast via Animal Handling."},
-    {id:"hand-craft",name:"Hand-Craft",desc:"Upgrade non-magical gear with a Reward or Blessing die during a Fellowship Phase."},
-    {id:"leech-craft",name:"Leech-Craft",desc:"Spend 1 craft slot (DC 10 Medicine) to heal (check − 10) HP, or cure disease/poison at 5th level."},
-    {id:"rune-craft",name:"Rune-Craft",desc:"Read/write runes, identify magic items, or inscribe +1 save / Bane runes in Fellowship Phase."},
-    {id:"song-craft",name:"Song-Craft",desc:"Use Performance vs Riddle within 30 ft to suppress fear/charm, pacify foes, or grant ±1d4."},
-    {id:"speech-craft",name:"Speech-Craft",desc:"Advantage interacting with Elves; frighten or issue a 1-word command via Intimidation/Persuasion."},
-    {id:"weapon-craft",name:"Weapon-Craft",desc:"Use INT/WIS/CHA on a finesse/ranged weapon; spend 1 craft slot on a hit for +Prof bonus damage dice."},
-    {id:"wood-craft",name:"Wood-Craft",desc:"Use Nature for Explore/Hunting; spend 1 hr + slot for +5 Stealth, +5 Passive Perception, or foraging."}
+    {id:"beast-craft",name:"Beast-Craft",desc:"Speak with beasts; spend 1 craft slot (Action, 30 ft) to contest Animal Handling vs Insight to charm a beast for 24 hr (permanently on magical success vs CR ≤ 1/8; Int ≥ 4 immune; +1 beast at 5th, +2 at 9th)."},
+    {id:"hand-craft",name:"Hand-Craft",desc:"Fellowship Phase: spend 1 craft slot (while proficient with related tool; 2 items if Expertise) to upgrade armour/shield with a Reward (+1 AC at 5th), weapon with a Reward (+1 hit/dmg at 5th, magical on magical success), or other item with a Blessing die (Marvellous Artefact on magical success)."},
+    {id:"leech-craft",name:"Leech-Craft",desc:"Action: spend 1 craft slot (5 ft) for DC 10 Medicine (Healer’s kit use = 10 on d20) to heal (check − 10, min 1) HP, or at 5th level cure 1 disease or neutralise 1 poison."},
+    {id:"rune-craft",name:"Rune-Craft",desc:"Read/write runes; spend 1 slot at rest end (Old Lore DC 10/15/20) to identify magical items. Fellowship Phase: spend 1 slot (2 items at 5th) to inscribe +1 saving throw runes or Bane on a weapon/shield (doubles reward effects vs Bane)."},
+    {id:"song-craft",name:"Song-Craft",desc:"Action: spend 1 slot (30 ft), Performance vs Riddle: suppress charmed/frightened, make foes indifferent, or apply ±1d4 to attacks & saves until end of next turn (extend up to 1 min via bonus action at 5th)."},
+    {id:"speech-craft",name:"Speech-Craft",desc:"Advantage on CHA checks with Elves. Action: spend 1 slot (30 ft, non-Elf/Wizard) to frighten for 1 min (Intimidation contest) or issue a 1-word command like Fall/Flee/Halt (Intimidation/Persuasion vs Insight; +1 target at 5th, +2 at 9th)."},
+    {id:"weapon-craft",name:"Weapon-Craft",desc:"Gain proficiency in a chosen weapon; if finesse or ranged, use INT, WIS, or CHA for attack and damage. On hit, spend 1 craft slot for extra weapon damage dice equal to Proficiency Bonus."},
+    {id:"wood-craft",name:"Wood-Craft",desc:"Use INT (Nature) in place of WIS (Explore/Hunting). Spend 1 hr + 1 slot vs terrain DC (disadvantage in autumn/winter): grant (check − DC, min 1) creatures +5 Stealth (1 hr; +10 at 5th), +5 Passive Perception (8 hr; +10 at 5th), or forage food & water."}
   ];
 
-  window.LOTRR_DATA = {SKILLS,SKILL_DESCS,TOOL_DESCS,INSTRUMENTS,GAMING_SETS,ALL_TOOLS,WEAPONS,ARMOURS,EXTRA_GEAR,STARTING_PACKS,CULTURES,CALLINGS,COMMON_VIRTUES,CULTURAL_VIRTUES,CRAFTS};
+  const SHADOW_PATHS = {
+    "Curse of Vengeance":[
+      {step:1,name:"Spiteful",desc:"You often repay real or imagined wrongs with vicious rudeness."},
+      {step:2,name:"Brutal",desc:"You react violently to provocations and show little restraint."},
+      {step:3,name:"Cruel",desc:"You don’t care if your actions cause pain and suffering, and are needlessly savage."},
+      {step:4,name:"Murderous",desc:"You consider killing a natural way to achieve a goal or get your way."}
+    ],
+    "Dragon-Sickness":[
+      {step:1,name:"Grasping",desc:"You seek to accumulate gold and precious items above all else."},
+      {step:2,name:"Mistrustful",desc:"Even the good advice of friends appears to mask dubious intentions toward your hoard."},
+      {step:3,name:"Deceitful",desc:"You feel no shame in misleading others with lies and stratagems for gain."},
+      {step:4,name:"Thieving",desc:"Anything you desire can be yours—you just have to take it."}
+    ],
+    "Lure of Power":[
+      {step:1,name:"Resentful",desc:"You become bitter and angry with those you ought to lead."},
+      {step:2,name:"Arrogant",desc:"You underline your own importance, often belittling companions."},
+      {step:3,name:"Overconfident",desc:"Overweening pride blinds you to your own limits and risks others."},
+      {step:4,name:"Tyrannical",desc:"You go to any lengths to enforce your will; dissent is seen as betrayal."}
+    ],
+    "Lure of Secrets":[
+      {step:1,name:"Haughty",desc:"You turn aside advice and offers of help from others."},
+      {step:2,name:"Scornful",desc:"You treat others’ proposals with disdain and mock presumed inadequacy."},
+      {step:3,name:"Scheming",desc:"You keep thoughts secret and only pretend to agree while following your own plans."},
+      {step:4,name:"Traitorous",desc:"You cannot be trusted to keep your word and may betray friends for advantage."}
+    ],
+    "Path of Despair":[
+      {step:1,name:"Troubled",desc:"A sense of disquiet makes it hard to read situations clearly or counsel others."},
+      {step:2,name:"Wavering",desc:"Caution undermines action; you vacillate between choices."},
+      {step:3,name:"Guilt-ridden",desc:"Remorse for past failures pushes you to refuse daring courses of action."},
+      {step:4,name:"Fearful",desc:"Beset by dread, you cannot bring yourself to risk yourself or those you care for."}
+    ],
+    "Wandering-Madness":[
+      {step:1,name:"Idle",desc:"Easily distracted, it takes a lot to stir you into action."},
+      {step:2,name:"Forgetful",desc:"Often daydreaming and absent-minded, forgetting important things."},
+      {step:3,name:"Uncaring",desc:"You lose touch with the world and struggle to feel compassion."},
+      {step:4,name:"Cowardly",desc:"You care only for your own safety and flee when threats arise."}
+    ]
+  };
+
+  const PATRONS = [
+    {id:"prince-imrahil",name:"Prince Imrahil (Campaign Patron)",points:1,favours:["Captain","Champion"],benefit:"Spend 1 Fellowship point to roll an additional d20 after an attack roll (before the outcome is determined), and choose which d20 is used."},
+    {id:"balin",name:"Balin, son of Fundin",points:1,favours:["Captain","Champion"],benefit:"Balin’s Counsel: spend 1 Fellowship point to roll an extra d20 after an attack roll (before outcome) and choose."},
+    {id:"bilbo",name:"Bilbo Baggins",points:2,favours:["Scholar","Treasure Hunter"],benefit:"Bilbo’s Hospitality: Meet Patron raises Fellowship rating by +1 until the next Fellowship Phase."},
+    {id:"cirdan",name:"Círdan the Shipwright",points:1,favours:["Messenger","Scholar"],benefit:"The Shipwright’s Foresight: spend 1 Fellowship point for an extra d20 after an ability check (before outcome); Meet Patron grants a rumour."},
+    {id:"gandalf",name:"Gandalf the Grey",points:2,favours:["Captain","Messenger"],benefit:"Wisdom of the Grey Pilgrim: spend 1 Fellowship point for an extra d20 after a saving throw (before outcome) and choose."},
+    {id:"gilraen",name:"Gilraen, daughter of Dírhael",points:0,favours:["Champion","Warden"],benefit:"Gilraen’s Folk: spend 1 Fellowship at journey start for a second d20 on Journey Events in old Arnor; Meet Patron grants a rumour."},
+    {id:"goldberry-bombadil",name:"Lady Goldberry and Tom Bombadil",points:2,favours:["Treasure Hunter","Warden"],benefit:"Master of Wood, Water and Hill: spend all remaining Fellowship to call Tom or Goldberry’s aid in Tom’s country."}
+  ];
+
+  window.LOTRR_DATA = {
+    SKILLS,SKILL_DESCS,TOOL_DESCS,INSTRUMENTS,GAMING_SETS,ALL_TOOLS,
+    WEAPONS,ARMOURS,EXTRA_GEAR,STARTING_PACKS,CULTURES,CALLINGS,
+    COMMON_VIRTUES,CULTURAL_VIRTUES,CRAFTS,SHADOW_PATHS,PATRONS
+  };
 })();
