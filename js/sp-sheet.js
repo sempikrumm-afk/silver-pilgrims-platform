@@ -381,28 +381,33 @@
       if(hpControls)hpControls.hidden=false; if(hpNumbers)hpNumbers.hidden=false;
       return;
     }
-    if(hpControls)hpControls.hidden=true; if(hpNumbers)hpNumbers.hidden=!(ds.stable||ds.successes>=3);
-    panel.hidden=false;
     const highDest=hasFeature("high destiny");
+    if(ds.successes>=3&&!ds.stable){
+      ds.stable=true;
+      if(highDest)s.currentHp=Math.min(Number(s.maxHp||9),Number(s.currentHp||0)+1);
+      queueSave();
+    }
+    if(ds.stable){
+      if(Number(s.currentHp||0)>0){
+        ds.successes=0; ds.failures=0; ds.stable=false;
+        queueSave();
+      }
+      panel.hidden=true; panel.innerHTML="";
+      if(hpControls)hpControls.hidden=false; if(hpNumbers)hpNumbers.hidden=false;
+      return;
+    }
+    if(hpControls)hpControls.hidden=true; if(hpNumbers)hpNumbers.hidden=true;
+    panel.hidden=false;
     let checksS=""; for(let i=0;i<3;i++)checksS+='<input type="checkbox" data-ds="successes" '+(i<ds.successes?'checked':'')+'>';
     let checksF=""; for(let i=0;i<3;i++)checksF+='<input type="checkbox" data-ds="failures" '+(i<ds.failures?'checked':'')+'>';
-    const stabilised=Boolean(ds.stable)||ds.successes>=3;
-    if(ds.successes>=3&&!ds.stable){ds.stable=true;if(highDest)s.currentHp=Math.min(Number(s.maxHp||9),Number(s.currentHp||0)+1);queueSave();}
-    if(stabilised){
-      if(hpNumbers)hpNumbers.hidden=false;
-      panel.innerHTML='<div style="margin-top:8px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">'+
-        '<strong style="color:#63c78d">Stabilised at 0 HP'+(highDest?' — High Destiny regained 1 HP':'')+'</strong>'+
-        (canEdit?'<button type="button" id="stoneHardDeathBtn"'+(hasFeature("stone-hard")&&!Number(s.resourceUses.stoneHard||0)?'':' hidden')+'>Stone-Hard: Rise at 1 HP</button>':'')+'</div>';
-    }else{
-      panel.innerHTML='<div style="margin-top:8px"><div class="block-head"><strong>Death Saving Throws</strong>'+(highDest?' · High Destiny: rolled with Advantage':'')+'</div>'+
-        '<div style="display:flex;gap:16px;flex-wrap:wrap;align-items:center;margin-top:6px">'+
-        '<div><small class="muted">Successes</small><div class="use-checks">'+checksS+'</div></div>'+
-        '<div><small class="muted">Failures</small><div class="use-checks">'+checksF+'</div></div>'+
-        (canEdit?'<button type="button" class="primary" id="rollDeathSaveBtn">Roll Death Save</button>'+
-          '<button type="button" id="stabilizeBtn">Stabilise</button>'+
-          (hasFeature("stone-hard")&&!Number(s.resourceUses.stoneHard||0)?'<button type="button" id="stoneHardDeathBtn">Stone-Hard: Drop to 1 HP</button>':''):'')+
-        '</div><p class="muted" style="margin-top:6px">At 0 HP, roll a d20 at the start of each turn: 10+ is a success, below 10 a failure; a Nat 20 regains 1 HP, a Nat 1 counts as 2 failures. 3 successes = stable; 3 failures = dead.</p></div>';
-    }
+    panel.innerHTML='<div style="margin-top:8px"><div class="block-head"><strong>Death Saving Throws</strong>'+(highDest?' · High Destiny: rolled with Advantage':'')+'</div>'+
+      '<div style="display:flex;gap:16px;flex-wrap:wrap;align-items:center;margin-top:6px">'+
+      '<div><small class="muted">Successes</small><div class="use-checks">'+checksS+'</div></div>'+
+      '<div><small class="muted">Failures</small><div class="use-checks">'+checksF+'</div></div>'+
+      (canEdit?'<button type="button" class="primary" id="rollDeathSaveBtn">Roll Death Save</button>'+
+        '<button type="button" id="stabilizeBtn">Stabilise</button>'+
+        (hasFeature("stone-hard")&&!Number(s.resourceUses.stoneHard||0)?'<button type="button" id="stoneHardDeathBtn">Stone-Hard: Drop to 1 HP</button>':''):'')+
+      '</div><p class="muted" style="margin-top:6px">At 0 HP, roll a d20 at the start of each turn: 10+ is a success, below 10 a failure; a Nat 20 regains 1 HP, a Nat 1 counts as 2 failures. 3 successes = stable; 3 failures = dead.</p></div>';
     if(!canEdit)return;
     panel.querySelectorAll("[data-ds]").forEach(function(cb){cb.addEventListener("change",function(){ds[cb.dataset.ds]=cb.parentElement.querySelectorAll("input:checked").length;queueSave();renderAll();});});
     const rollBtn=document.getElementById("rollDeathSaveBtn");
