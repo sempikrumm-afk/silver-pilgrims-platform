@@ -96,16 +96,16 @@
     "carpenter’s tools":"Artisan tool proficiency: building or repairing woodwork, carts, doors, and boats.",
     "cartographer’s tools":"Adventuring tool proficiency: reading and drafting maps; may be used for Journey Pathfinding checks.",
     "cobbler’s tools":"Artisan tool proficiency: repairing boots and travel-gear for long roads.",
-    "cook’s utensils":"Artisan tool proficiency: preparing hearty meals and identifying safe ingredients.",
+    "cook’s utensils":"Artisan tool proficiency: preparing hearty meals and preparing Cram rations (Bardings) during Fellowship Phases.",
     "glassblower’s tools":"Artisan tool proficiency: shaping and judging fine glasswork and lenses.",
-    "herbalism kit":"Tool proficiency: identifying healing herbs and preparing remedies.",
+    "herbalism kit":"Tool proficiency: identifying healing herbs and preparing Prof Bonus herbal remedies each Fellowship Phase.",
     "jeweller’s tools":"Artisan tool proficiency: appraising, cutting, and setting gems and precious metals.",
     "land vehicles":"Proficiency with driving and maintaining carts, wagons, and pack-sleds.",
     "leatherworker’s tools":"Artisan tool proficiency: crafting and repairing hides, harnesses, scabbards, and leather armour.",
     "mason’s tools":"Artisan tool proficiency: stonework, spotting hidden stonework joints, and judging ruins.",
     "navigator’s tools":"Adventuring tool proficiency: charting courses by stars and landmarks; may be used for Journey Pathfinding checks.",
     "painter’s supplies":"Artisan tool proficiency: painting, sketching landmarks, and heraldic emblems.",
-    "pipes":"Proficiency with smoking-pipes and pipe-weed lore.",
+    "pipes":"Proficiency with smoking-pipes and pipe-weed lore (spend 1 use + 1 hr to gain Inspiration, 1/Long Rest).",
     "potter’s tools":"Artisan tool proficiency: crafting clay vessels and identifying ancient pottery.",
     "smith’s tools":"Artisan tool proficiency: forging and repairing metalwork, weapons, and armour.",
     "thieves’ tools":"Tool proficiency: picking locks, disarming traps, and working delicate catches.",
@@ -140,6 +140,42 @@
   }
   function callingSlug(){return String(currentChar.calling||"").toLowerCase().replace(/\s+/g,"-");}
 
+  function parseCostCopper(costStr){
+    const m=String(costStr||"").trim().match(/^(\d+)\s*([gsc])$/i);
+    if(!m)return null;
+    const n=Number(m[1]), u=m[2].toLowerCase();
+    return u==="g"?n*100:u==="s"?n*10:n;
+  }
+  function formatCopper(total){
+    const t=Math.max(0,Math.floor(total));
+    const g=Math.floor(t/100), s=Math.floor((t%100)/10), c=t%10;
+    return [g?g+" g":"",s?s+" s":"",c?c+" c":""].filter(Boolean).join(" ")||"0 c";
+  }
+
+  function getShadowState(){
+    const s=currentChar.sheet, wis=Math.max(1,Number(s.abilities.wis||10));
+    const temp=Math.max(0,Number(s.shadow||0)), scars=Math.max(0,Number(s.shadowScars||0));
+    const total=Math.min(wis,temp+scars);
+    const misThreshold=Math.ceil(wis/2);
+    return{
+      temp:temp, scars:scars, total:total, wis:wis,
+      miserableThreshold:misThreshold,
+      isMiserable:total>=misThreshold,
+      isAnguished:total>=wis
+    };
+  }
+
+  function getEncumbranceState(){
+    const s=currentChar.sheet, strScore=Math.max(1,Number(s.abilities.str||10));
+    const isDwarf=/dwarves/i.test(currentChar.culture||"");
+    const mult=isDwarf?2:1, enc1=5*strScore*mult, enc2=10*strScore*mult;
+    const totalLoad=Math.round(s.inventory.reduce(function(sum,i){return sum+Number(i.load||0)*Number(i.qty||1);},0)*10)/10;
+    return{
+      totalLoad:totalLoad, strScore:strScore, isDwarf:isDwarf, enc1:enc1, enc2:enc2,
+      level:totalLoad>enc2?2:totalLoad>enc1?1:0
+    };
+  }
+
   function ensureSheetDefaults(char){
     const starter=SPStore.createStarterCharacter();
     char.sheet=Object.assign({},starter.sheet,char.sheet||{});
@@ -152,6 +188,14 @@
     char.sheet.customActions=Array.isArray(char.sheet.customActions)?char.sheet.customActions:[];
     char.sheet.features=Array.isArray(char.sheet.features)?char.sheet.features:[];
     char.sheet.crafts=Array.isArray(char.sheet.crafts)?char.sheet.crafts:[];
+    char.sheet.shadowFlaws=Array.isArray(char.sheet.shadowFlaws)?char.sheet.shadowFlaws:[];
+    char.sheet.shadowScars=Number(char.sheet.shadowScars||0);
+    if(!char.sheet.coins||typeof char.sheet.coins!=="object"){
+      const liv=char.standard_of_living||"Common";
+      char.sheet.coins={g:0,s:liv==="Prosperous"?20:liv==="Frugal"?10:15,c:0};
+    }else{
+      char.sheet.coins={g:Number(char.sheet.coins.g||0),s:Number(char.sheet.coins.s||0),c:Number(char.sheet.coins.c||0)};
+    }
     char.sheet.resourceUses=char.sheet.resourceUses&&typeof char.sheet.resourceUses==="object"?char.sheet.resourceUses:{};
     char.sheet.proficiencySources=char.sheet.proficiencySources&&typeof char.sheet.proficiencySources==="object"?char.sheet.proficiencySources:{};
     char.sheet.mount=Object.assign({name:"",conMod:0,daysMounted:0},char.sheet.mount||{});
@@ -212,8 +256,10 @@
     let base=Number(s.speed||25);
     if(cal==="messenger"&&!heavy)base+=(lvl>=10?15:lvl>=6?10:5);
     if(cal==="warden"&&lvl>=9&&!heavy)base+=10;
-    const eff=exh>=5?0:exh>=2?Math.floor(base/2):base;
-    return{base:base,eff:eff};
+    const enc=getEncumbranceState();
+    const afterEnc=Math.max(0,base-(enc.level===2?20:enc.level===1?10:0));
+    const eff=exh>=5?0:exh>=2?Math.floor(afterEnc/2):afterEnc;
+    return{base:base,eff:eff,encPenalty:enc.level===2?20:enc.level===1?10:0};
   }
 
   function queueSave(){
@@ -227,18 +273,22 @@
   }
 
   function executeRoll(spec,mode){
+    const shad=getShadowState();
     if(spec.kind==="d20"){
       const r1=Math.floor(Math.random()*20)+1, r2=Math.floor(Math.random()*20)+1;
       const kept=mode==="adv"?Math.max(r1,r2):mode==="dis"?Math.min(r1,r2):r1;
       const critMin=(spec.weapon&&spec.weapon.keen)?19:20;
-      const isCrit=Boolean(spec.weapon&&kept>=critMin), isFumble=kept===1;
+      const misFail=shad.isMiserable&&kept<=2;
+      const isCrit=Boolean(spec.weapon&&kept>=critMin)&&!misFail, isFumble=kept===1||misFail;
       const total=kept+Number(spec.bonus||0);
       const diceVis=mode==="normal"?[{sides:20,value:r1,kept:true,crit:isCrit}]:[{sides:20,value:r1,kept:r1===kept,crit:isCrit&&r1===kept},{sides:20,value:r2,kept:r2===kept,crit:isCrit&&r2===kept}];
       if(window.SPDice)SPDice.rollVisual(diceVis);
       pendingCritWeapon=isCrit?spec.weapon:null;
-      const detail=(mode==="normal"?"d20 ("+r1+")":(mode==="adv"?"Advantage ["+r1+", "+r2+"] → "+kept:"Disadvantage ["+r1+", "+r2+"] → "+kept))+" "+fmtMod(Number(spec.bonus||0));
+      let detail=(mode==="normal"?"d20 ("+r1+")":(mode==="adv"?"Advantage ["+r1+", "+r2+"] → "+kept:"Disadvantage ["+r1+", "+r2+"] → "+kept))+" "+fmtMod(Number(spec.bonus||0));
+      if(shad.isAnguished&&mode!=="dis")detail+=" · Anguished: roll with Disadvantage";
+      const tag=isCrit?"CRITICAL HIT!":misFail?"Miserable (1–2 Fail)":isFumble?"Nat 1":"";
       const extraHtml=isCrit&&spec.weapon?'<button type="button" class="primary" id="rollCritDmgBtn">Roll Critical Damage (2× Dice)</button>':"";
-      showRollToast(spec.label,total,detail,isCrit?"CRITICAL HIT!":isFumble?"Nat 1":"",extraHtml);
+      showRollToast(spec.label,total,detail,tag,extraHtml);
       if(isCrit&&spec.weapon){
         document.getElementById("rollCritDmgBtn").addEventListener("click",function(){
           executeRoll({kind:"damage",label:spec.weapon.name+" Critical Damage",dice:spec.weapon.damage,bonus:spec.weapon.dmgBonus,sneak:document.getElementById("sneakToggle").checked,crit:true,fell:spec.weapon.fell},"normal");
@@ -288,6 +338,11 @@
     document.getElementById("sheetModal").hidden=false;
   }
   function closeModal(){document.getElementById("sheetModal").hidden=true;}
+
+  function craftFullDesc(cr){
+    const rec=(DATA.CRAFTS||[]).find(function(x){return x.id===cr.id;});
+    return (rec&&rec.desc)||(RULES.CRAFTS_FULL&&RULES.CRAFTS_FULL[cr.id])||cr.desc||"";
+  }
 
   /* GUIDED LEVEL-UP WIZARD WITH UNCLIPPED PREVIEWS */
   function openLevelUpWizard(){
@@ -464,7 +519,7 @@
           const crId=document.getElementById("wizCraftSel").value, cr=DATA.CRAFTS.find(function(x){return x.id===crId;});
           if(cr){
             s.craftSlots=Number(s.craftSlots||0)+1;
-            const fullDesc=(RULES.CRAFTS_FULL&&RULES.CRAFTS_FULL[cr.id])||cr.desc;
+            const fullDesc=craftFullDesc(cr);
             s.crafts.push({id:cr.id,name:cr.name,desc:fullDesc});
             s.features.push({title:"Craft: "+cr.name,kind:"calling",desc:fullDesc});
           }
@@ -551,7 +606,7 @@
     }
     const crSel=document.getElementById("wizCraftSel");
     if(crSel){
-      const updCraft=function(){const full=(RULES.CRAFTS_FULL&&RULES.CRAFTS_FULL[crSel.value])||"";document.getElementById("wizCraftDesc").textContent=full;};
+      const updCraft=function(){const cr=(DATA.CRAFTS||[]).find(function(x){return x.id===crSel.value;});document.getElementById("wizCraftDesc").textContent=cr?craftFullDesc(cr):"";};
       crSel.addEventListener("change",updCraft); updCraft();
     }
     const rSel=document.getElementById("wizRewardSel");
@@ -560,6 +615,7 @@
 
   function renderCraftsAndAbilities(){
     const box=document.getElementById("craftsTabBody"), s=currentChar.sheet, cal=callingSlug(), lvl=Number(currentChar.level||1), pb=profBonus();
+    const shad=getShadowState();
     const craftSlots=Number(s.craftSlots||(cal==="scholar"?(lvl>=9?5:lvl>=7?4:lvl>=5?3:lvl>=3?2:1):0));
     const usedSlots=Number(s.resourceUses.craftSlots||0);
     let html="";
@@ -590,7 +646,7 @@
       }});
     }
     if(/elves/i.test(currentChar.culture||"")){
-      activeCards.push({id:"elvenSkill",title:"Elven-skill (Magical Success)",max:pb,desc:"When not miserable, turn a proficient ability check into a magical success ("+pb+"/Long Rest)."});
+      activeCards.push({id:"elvenSkill",title:"Elven-skill (Magical Success)",max:pb,desc:shad.isMiserable?"Disabled while Miserable!":"Turn a proficient ability check into a magical success ("+pb+"/Long Rest)."});
     }
     if(hasFeature("foresight")){
       const fMax=Math.max(1,modOf(s.abilities.wis));
@@ -621,7 +677,7 @@
       activeCards.push({id:"stoneHard",title:"Stone-Hard (1/Rest)",max:1,desc:"When reduced to 0 HP (not killed outright), drop to 1 HP instead."});
     }
     if(hasFeature("elbereth gilthoniel")){
-      activeCards.push({id:"elbereth",title:"Elbereth Gilthoniel!",max:pb,desc:"While not Miserable, gain Advantage on a check, attack, or save ("+pb+"/Long Rest)."});
+      activeCards.push({id:"elbereth",title:"Elbereth Gilthoniel!",max:pb,desc:shad.isMiserable?"Disabled while Miserable!":"Gain Advantage on a check, attack, or save ("+pb+"/Long Rest)."});
     }
     if(hasFeature("elvish spirit")){
       activeCards.push({id:"elvishSpirit",title:"Elvish Spirit (1/Long Rest)",max:1,desc:"Meditate 4+ hours to reduce Exhaustion by 1 and regain all HP (unless Long Rest in last 24h or 0 HP)."});
@@ -637,7 +693,7 @@
     }
     if(/pipe/i.test(s.toolLangs||"")){
       const pMax=hasFeature("art of smoking")?pb:1;
-      activeCards.push({id:"pipeInsp",title:"Smoke Pipe for Inspiration",max:pMax,desc:"Spend 1 use of pipe-weed & 1 hour smoking to gain Heroic Inspiration.",btnLabel:"Smoke Pipe",onRun:function(){
+      activeCards.push({id:"pipeInsp",title:"Smoke Pipe for Inspiration",max:pMax,desc:"Spend 1 use of pipe-weed & 1 hour smoking to gain Heroic Inspiration ("+pMax+"/Long Rest).",btnLabel:"Smoke Pipe",onRun:function(){
         s.inspiration=true; s.resourceUses.pipeInsp=Math.min(pMax,Number(s.resourceUses.pipeInsp||0)+1);
         queueSave(); renderAll();
       }});
@@ -662,8 +718,7 @@
       html+='<p class="muted">No Crafts learned yet. Scholars start with Crafts at Level 1; other Callings can take Crafts at Levels 2, 6, or 10.</p>';
     }else{
       s.crafts.forEach(function(cr){
-        const fullDesc=(RULES.CRAFTS_FULL&&RULES.CRAFTS_FULL[cr.id])||cr.desc;
-        html+='<div class="resource-row"><div><strong>'+esc(cr.name)+'</strong><small class="muted" style="display:block">'+esc(fullDesc)+'</small></div>'+
+        html+='<div class="resource-row"><div><strong>'+esc(cr.name)+'</strong><small class="muted" style="display:block">'+esc(craftFullDesc(cr))+'</small></div>'+
           (cr.id==="leech-craft"?'<button type="button" class="primary" id="useLeechBtn">Spend Slot &amp; Heal</button>':'')+'</div>';
       });
     }
@@ -730,10 +785,74 @@
   function populateQuickGear(){
     const sel=document.getElementById("quickGearSelect");
     if(!sel||sel.options.length>1)return;
-    sel.add(new Option("Choose LotRR / 5e gear…",""));
-    Object.values(DATA.WEAPONS||{}).forEach(function(w){sel.add(new Option("Weapon: "+w.name+" ("+w.damage+")","W:"+w.name));});
-    Object.values(DATA.ARMOURS||{}).forEach(function(a){sel.add(new Option((a.category==="Shield"?"Shield: ":"Armour: ")+a.name+" ("+(a.category==="Shield"?"+2 AC":"AC "+a.acBase)+")","A:"+a.name));});
-    Object.keys(DATA.EXTRA_GEAR||{}).forEach(function(k){sel.add(new Option("Gear: "+DATA.EXTRA_GEAR[k].name,"E:"+k));});
+    sel.add(new Option("Choose gear to buy or add…",""));
+    Object.values(DATA.WEAPONS||{}).forEach(function(w){sel.add(new Option("Weapon: "+w.name+" ("+w.damage+(w.cost?", "+w.cost:"")+")","W:"+w.name));});
+    Object.values(DATA.ARMOURS||{}).forEach(function(a){sel.add(new Option((a.category==="Shield"?"Shield: ":"Armour: ")+a.name+" ("+(a.category==="Shield"?"+2 AC":"AC "+a.acBase)+(a.cost?", "+a.cost:"")+")","A:"+a.name));});
+    Object.keys(DATA.EXTRA_GEAR||{}).forEach(function(k){
+      const it=DATA.EXTRA_GEAR[k];
+      sel.add(new Option(it.category+": "+it.name+(it.cost?" ("+it.cost+")":""),"E:"+k));
+    });
+  }
+
+  function ensureShopControls(){
+    if(!document.getElementById("coinPurseBar")){
+      const invTab=document.getElementById("tab-inventory"), filterTabs=document.getElementById("invFilterTabs");
+      const purse=document.createElement("div"); purse.id="coinPurseBar"; purse.className="lvl-box";
+      purse.style.cssText="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:0 0 10px;padding:9px 12px";
+      purse.innerHTML='<strong style="font-size:12px;letter-spacing:1px;text-transform:uppercase;color:var(--accent-ink)">Coin Purse (1g = 10s · 1s = 10c)</strong>'+
+        '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">'+
+        '<label style="display:flex;align-items:center;gap:4px;font-size:12px"><input id="coinG" type="number" min="0" style="width:62px;padding:4px 6px"> g</label>'+
+        '<label style="display:flex;align-items:center;gap:4px;font-size:12px"><input id="coinS" type="number" min="0" style="width:62px;padding:4px 6px"> s</label>'+
+        '<label style="display:flex;align-items:center;gap:4px;font-size:12px"><input id="coinC" type="number" min="0" style="width:62px;padding:4px 6px"> c</label></div>';
+      invTab.insertBefore(purse, filterTabs);
+      ["coinG","coinS","coinC"].forEach(function(id){
+        document.getElementById(id).addEventListener("change",function(){
+          if(!canEdit)return;
+          currentChar.sheet.coins={
+            g:Math.max(0,Math.floor(Number(document.getElementById("coinG").value||0))),
+            s:Math.max(0,Math.floor(Number(document.getElementById("coinS").value||0))),
+            c:Math.max(0,Math.floor(Number(document.getElementById("coinC").value||0)))
+          };
+          queueSave();
+        });
+      });
+    }
+    if(!document.getElementById("buyGearBtn")){
+      const addBtn=document.getElementById("quickAddGearBtn");
+      const buyBtn=document.createElement("button");
+      buyBtn.id="buyGearBtn"; buyBtn.type="button"; buyBtn.className="primary";
+      buyBtn.textContent="Buy (Spend Coins)";
+      addBtn.textContent="+ Add (Free)";
+      addBtn.className="";
+      addBtn.parentElement.insertBefore(buyBtn, addBtn);
+      buyBtn.addEventListener("click",function(){handleGearAdd(true);});
+    }
+  }
+
+  function handleGearAdd(spendCoins){
+    if(!canEdit)return;
+    const val=document.getElementById("quickGearSelect").value; if(!val)return;
+    const kind=val.slice(0,2), key=val.slice(2);
+    let rec=null;
+    if(kind==="W:"&&DATA.WEAPONS[key])rec=DATA.WEAPONS[key];
+    else if(kind==="A:"&&DATA.ARMOURS[key])rec=DATA.ARMOURS[key];
+    else if(kind==="E:"&&DATA.EXTRA_GEAR[key])rec=DATA.EXTRA_GEAR[key];
+    const item=rec?Object.assign({id:"itm-"+Date.now(),equipped:false},rec):{id:"itm-"+Date.now(),name:key,category:"Gear",qty:1,load:1,equipped:false};
+    if(spendCoins){
+      const costCopper=parseCostCopper(item.cost);
+      if(costCopper==null){openModal("Cannot Buy Item","<p><strong>"+esc(item.name)+"</strong> does not have a standard coin price (use <strong>+ Add (Free)</strong> if found or crafted).</p>");return;}
+      const cObj=currentChar.sheet.coins||{g:0,s:0,c:0};
+      const purse=Number(cObj.g||0)*100+Number(cObj.s||0)*10+Number(cObj.c||0);
+      if(purse<costCopper){
+        openModal("Not Enough Coins","<p><strong>"+esc(item.name)+"</strong> costs <strong>"+esc(item.cost)+"</strong>, and your purse holds <strong>"+formatCopper(purse)+"</strong>.</p>");
+        return;
+      }
+      const rem=purse-costCopper;
+      currentChar.sheet.coins={g:Math.floor(rem/100),s:Math.floor((rem%100)/10),c:rem%10};
+    }
+    currentChar.sheet.inventory.push(item);
+    document.getElementById("quickGearSelect").value="";
+    queueSave(); renderAll();
   }
 
   function renderProfChips(){
@@ -753,7 +872,9 @@
   function renderAll(){
     ensureSheetDefaults(currentChar);
     populateQuickGear();
+    ensureShopControls();
     const s=currentChar.sheet, pb=profBonus(), exh=Math.max(0,Math.min(6,Number(s.exhaustion||0)));
+    const shad=getShadowState(), enc=getEncumbranceState();
     document.body.setAttribute("data-bg",s.bgTheme||"mirkwood-night");
     document.body.setAttribute("data-outline",s.outlineTheme||"lorien-gold");
     document.getElementById("portraitWrap").setAttribute("data-frame",s.portraitFrame||"silver-ring");
@@ -785,8 +906,15 @@
     document.getElementById("maxHpVal").textContent=String(effMax);
     document.getElementById("tempHpVal").textContent=String(Number(s.tempHp||0));
     document.getElementById("exhaustionVal").textContent=exh+" / 6";
-    document.getElementById("shadowVal").textContent=String(Number(s.shadow||0));
-    document.getElementById("exhaustionEffectText").textContent=EXHAUSTION_NOTES[exh]||EXHAUSTION_NOTES[0];
+    document.getElementById("shadowVal").textContent=shad.total+(shad.scars?" ("+shad.scars+" scar)":"")+(shad.isAnguished?" · Anguished!":shad.isMiserable?" · Miserable":"");
+
+    const statusBits=[];
+    if(exh>0)statusBits.push(EXHAUSTION_NOTES[exh]||EXHAUSTION_NOTES[0]);
+    if(shad.isAnguished)statusBits.push("Anguished: Disadvantage on checks, attacks & saves; 1–2 fails.");
+    else if(shad.isMiserable)statusBits.push("Miserable: Fellowship −1; d20 rolls of 1–2 fail.");
+    if(enc.level===2)statusBits.push("Heavily Encumbered: −20 ft speed; Disadv on STR/DEX/CON.");
+    else if(enc.level===1)statusBits.push("Encumbered: −10 ft speed; Disadv on Athletics/Acrobatics/fatigue.");
+    document.getElementById("exhaustionEffectText").textContent=statusBits.length?statusBits.join(" "):EXHAUSTION_NOTES[0];
 
     const abBox=document.getElementById("abilityCards"); abBox.replaceChildren();
     ABILITIES.forEach(function(pair){
@@ -890,11 +1018,17 @@
 
     renderCraftsAndAbilities();
 
+    document.getElementById("coinG").value=String(Number(s.coins.g||0));
+    document.getElementById("coinS").value=String(Number(s.coins.s||0));
+    document.getElementById("coinC").value=String(Number(s.coins.c||0));
+    document.getElementById("coinG").disabled=!canEdit;
+    document.getElementById("coinS").disabled=!canEdit;
+    document.getElementById("coinC").disabled=!canEdit;
+
     document.getElementById("invCount").textContent=String(s.inventory.length);
     document.getElementById("livingVal").textContent=currentChar.standard_of_living||"Common";
-    let totalLoad=0; const invBox=document.getElementById("inventoryList"); invBox.replaceChildren();
+    const invBox=document.getElementById("inventoryList"); invBox.replaceChildren();
     s.inventory.forEach(function(item){
-      totalLoad+=Number(item.load||0)*Number(item.qty||1);
       if(invFilter==="equipped"&&!item.equipped)return;
       if(invFilter==="weapons"&&item.category!=="Weapon")return;
       if(invFilter==="armor"&&!["Armor","Shield"].includes(item.category))return;
@@ -902,11 +1036,11 @@
       const row=document.createElement("div"); row.className="inv-item";
       const canEquip=["Weapon","Armor","Shield"].includes(item.category);
       row.innerHTML='<div class="inv-item-info" data-item-info="'+esc(item.id)+'"><strong>'+esc(item.name)+(Number(item.qty||1)>1?' ×'+Number(item.qty):'')+'</strong>'+
-        '<small>'+esc(item.category)+' · Load '+Number(item.load||0)+(item.damage?' · '+esc(item.damage):'')+(item.acBase?' · AC '+Number(item.acBase):'')+(item.properties?' · '+esc(item.properties):'')+(item.desc?'<br>'+esc(item.desc):'')+'</small></div>'+
+        '<small>'+esc(item.category)+' · Load '+Number(item.load||0)+(item.cost?' · '+esc(item.cost):'')+(item.damage?' · '+esc(item.damage):'')+(item.acBase?' · AC '+Number(item.acBase):'')+(item.properties?' · '+esc(item.properties):'')+(item.desc?'<br>'+esc(item.desc):'')+'</small></div>'+
         '<div>'+(canEquip?'<button type="button" class="'+(item.equipped?'primary':'')+'" data-equip-id="' + esc(item.id) + '" ' + (!canEdit ? 'disabled' : '') + '>' + (item.equipped ? 'Equipped' : 'Equip') + '</button>' : '') + '</div>';
       invBox.appendChild(row);
     });
-    document.getElementById("totalLoadVal").textContent=String(Math.round(totalLoad*10)/10)+" lb";
+    document.getElementById("totalLoadVal").textContent=enc.totalLoad+" lb"+(enc.level===2?" (Heavily Encumbered!)":enc.level===1?" (Encumbered)":"");
 
     const fBox=document.getElementById("featuresList"); fBox.replaceChildren();
     s.features.forEach(function(f,idx){
@@ -976,7 +1110,7 @@
 
   function openItemModal(id){
     const item=currentChar.sheet.inventory.find(function(i){return i.id===id;}); if(!item)return;
-    const facts=[["Category",item.category],["Quantity",item.qty||1],["Load",item.load||0],["Damage",item.damage],["Armour class",item.acBase],["Properties",item.properties]]
+    const facts=[["Category",item.category],["Cost",item.cost],["Quantity",item.qty||1],["Load",item.load||0],["Damage",item.damage],["Armour class",item.acBase],["Properties",item.properties]]
       .filter(function(f){return f[1]!=null&&f[1]!=="";}).map(function(f){return '<div><strong>'+f[0]+':</strong> '+esc(f[1])+'</div>';}).join("");
     const actions=[{label:"Close",primary:true}];
     if(canEdit)actions.unshift({label:"Remove item",danger:true,onClick:function(){
@@ -1090,6 +1224,7 @@
       const sp=computeSpeed();
       title="Walking Speed";
       body='<p><strong>Base Speed:</strong> '+sp.base+' ft. · <strong>Current Effective Speed:</strong> '+sp.eff+' ft.</p>'+
+        (sp.encPenalty?'<p><strong>Encumbrance Penalty:</strong> −'+sp.encPenalty+' ft.</p>':'')+
         (exh>=2?'<p><strong>Exhaustion Penalty:</strong> '+(exh>=5?'Reduced to 0 ft. at Exhaustion 5+.':'Halved at Exhaustion 2+.')+'</p>':'')+
         '<p class="muted">Encumbrance over 5×STR reduces speed by 10 ft.; over 10×STR reduces speed by 20 ft. Difficult terrain costs extra movement.</p>';
     }else if(kind==="proficiency"){
@@ -1105,39 +1240,68 @@
         '<p><strong>Hit Die:</strong> '+esc(s.hitDie)+' (used on Short Rests to recover HP).</p>'+
         '<p class="muted">Click the Current or Temp number directly to edit it, or use HEAL / DMG. A <strong>Long Rest</strong> can only be taken in a sheltered safe place; on a journey, a <strong>Short Rest</strong> takes 8 hours (or 1 hour after 24 hours stopped).</p>';
     }else if(kind==="inspiration"){
-      title="Heroic Inspiration";
+      title="Heroic Inspiration & Patron";
       body='<p>Status: <strong>'+(s.inspiration?'Inspired ✦':'None')+'</strong>.</p>'+
-        '<p>The Lorekeeper may award Inspiration when you play your Distinctive Features or perform brave deeds. Spend Inspiration to gain <strong>Advantage</strong> on an ability check, attack roll, or saving throw. Click the ✦/✧ button to toggle it.</p>';
+        '<p>Spend Inspiration to gain <strong>Advantage</strong> on an ability check, attack roll, or saving throw. If proficient with <strong>pipes</strong>, spend 1 use of pipe-weed and 1 hour smoking to gain Inspiration (1/Long Rest; or Prof Bonus/Long Rest with <em>The Art of Smoking</em>).</p>'+
+        '<p><strong>Campaign Patron — Prince Imrahil:</strong> +1 Company Fellowship; favours Captain and Champion; spend 1 Fellowship point to roll an extra d20 after an attack roll (before the outcome is determined) and choose which d20 is used.</p>';
     }else if(kind==="exhaustion"){
       title="Exhaustion ("+exh+" / 6)";
       body='<p><strong>Current Effect:</strong> '+esc(EXHAUSTION_NOTES[exh]||EXHAUSTION_NOTES[0])+'</p>'+
         '<ul>'+EXHAUSTION_NOTES.slice(1).map(function(n){return '<li>'+esc(n)+'</li>';}).join("")+'</ul>'+
         '<p class="muted">Failed Journey Fatigue saves can inflict 1–3 Exhaustion levels. A Long Rest in a safe place reduces Exhaustion by 1.</p>';
     }else if(kind==="shadow"){
-      title="Shadow ("+Number(s.shadow||0)+")";
-      body='<p><strong>Current Shadow Points:</strong> '+Number(s.shadow||0)+(s.shadowPath?' · <strong>Shadow Path:</strong> '+esc(s.shadowPath):'')+'.</p>'+
-        '<p>Shadow represents weariness of heart, fear, and temptation. Some sources allow an INT, WIS, or CHA saving throw to resist; misdeeds add Shadow automatically.</p>'+
-        '<p class="muted">When Shadow reaches certain thresholds against Wisdom, a hero becomes <em>Miserable</em> or <em>Anguished</em> (exact threshold rules are still pending from the rulebook).</p>';
+      const sh=getShadowState(), pathKey=Object.keys(DATA.SHADOW_PATHS||{}).find(function(k){return k.toLowerCase()===String(s.shadowPath||"").toLowerCase();});
+      const pathSteps=(pathKey&&DATA.SHADOW_PATHS[pathKey])||[];
+      const flawsOwned=s.shadowFlaws||[];
+      title="Shadow & Madness ("+sh.total+" / "+sh.wis+" WIS)";
+      body='<p><strong>Temporary Shadow:</strong> '+sh.temp+' · <strong>Shadow Scars:</strong> '+sh.scars+' · <strong>Total Shadow:</strong> '+sh.total+' / '+sh.wis+' Wisdom.</p>'+
+        '<p><strong>Miserable (≥ '+sh.miserableThreshold+'):</strong> '+(sh.isMiserable?'<strong style="color:var(--danger)">ACTIVE</strong>':'Not yet')+' — Company Fellowship −1; d20 rolls of <strong>1 or 2</strong> fail automatically.</p>'+
+        '<p><strong>Anguished (≥ '+sh.wis+'):</strong> '+(sh.isAnguished?'<strong style="color:var(--danger)">ACTIVE</strong>':'Not yet')+' — Miserable + <strong>Disadvantage</strong> on all ability checks, attack rolls, and saving throws until a Bout of Madness.</p>'+
+        '<p><strong>Shadow Path:</strong> '+esc(s.shadowPath||"—")+(flawsOwned.length?' · <strong>Acquired Flaws:</strong> '+esc(flawsOwned.join(", ")):'')+'</p>'+
+        (pathSteps.length?'<ul>'+pathSteps.map(function(st){const has=flawsOwned.includes(st.name);return '<li><strong>#'+st.step+' '+esc(st.name)+(has?' (Active Flaw)':'')+':</strong> '+esc(st.desc)+'</li>';}).join("")+'</ul>':'')+
+        '<p class="muted"><strong>Saving Throws vs Shadow:</strong> Success reduces Shadow gained by 1 (or by 2 if you succeed by 5+). Misdeeds grant Shadow automatically.</p>';
+      const actions=[{label:"Close",primary:true}];
+      if(canEdit&&sh.temp>0&&sh.total<sh.wis){
+        actions.unshift({label:"Harden Will (−"+sh.temp+" Temp, +1 Scar)",onClick:function(){
+          s.shadow=0; s.shadowScars=Number(s.shadowScars||0)+1; queueSave(); renderAll();
+        }});
+      }
+      if(canEdit&&sh.isAnguished){
+        actions.unshift({label:"Resolve Bout of Madness",danger:true,onClick:function(){
+          s.shadow=0;
+          const nextStep=pathSteps[flawsOwned.length];
+          if(nextStep){
+            s.shadowFlaws.push(nextStep.name);
+            s.features.push({title:"Shadow Flaw: "+nextStep.name,kind:"virtue",desc:nextStep.desc});
+          }else if(flawsOwned.length>=4){
+            openModal("Succumbed to the Shadow","<p>"+esc(currentChar.name)+" already bore all 4 flaws and reached Wisdom in Shadow. Per Chapter 8, they are lost to Madness (or depart to Valinor if an Elf).</p>");
+            queueSave(); renderAll(); return false;
+          }
+          queueSave(); renderAll();
+        }});
+      }
+      openModal(title,body,actions);
+      return;
     }else if(kind==="shadowAdv"){
       title="Shadow Saving Throw Advantage";
       body='<p>'+((s.shadowAdvantages&&s.shadowAdvantages.length)?'You have <strong>Advantage</strong> on <strong>'+esc(s.shadowAdvantages.join(", ").toUpperCase())+'</strong> saving throws against Shadow effects.':'No cultural Shadow save advantages recorded.')+'</p>';
     }else if(kind==="load"){
-      const strScore=Number(s.abilities.str||10), isDwarf=/dwarves/i.test(currentChar.culture||"");
-      const mult=isDwarf?2:1, enc1=5*strScore*mult, enc2=10*strScore*mult;
-      const curLoad=Math.round(s.inventory.reduce(function(sum,i){return sum+Number(i.load||0)*Number(i.qty||1);},0)*10)/10;
+      const enc=getEncumbranceState();
       title="Carrying Capacity & Encumbrance";
-      body='<p><strong>Current Carried Load:</strong> '+curLoad+' lb · <strong>Strength:</strong> '+strScore+(isDwarf?' (Dwarven <em>Make Light of Burdens</em>: limits doubled)':'')+'.</p>'+
-        '<ul><li><strong>Up to '+enc1+' lb (5×STR'+(isDwarf?'×2':'')+'):</strong> Unencumbered.</li>'+
-        '<li><strong>Over '+enc1+' lb:</strong> Speed −10 ft.; Disadvantage on Athletics, Acrobatics, and Journey fatigue saves.</li>'+
-        '<li><strong>Over '+enc2+' lb (10×STR'+(isDwarf?'×2':'')+'):</strong> Speed −20 ft.; Disadvantage on STR, DEX, and CON checks, attacks, and saves.</li></ul>';
+      body='<p><strong>Current Carried Load:</strong> '+enc.totalLoad+' lb · <strong>Strength:</strong> '+enc.strScore+(enc.isDwarf?' (Dwarven <em>Make Light of Burdens</em>: limits doubled)':'')+'.</p>'+
+        '<ul><li><strong>Up to '+enc.enc1+' lb (5×STR'+(enc.isDwarf?'×2':'')+'):</strong> Unencumbered.</li>'+
+        '<li><strong>Over '+enc.enc1+' lb:</strong> Speed −10 ft.; Disadvantage on Athletics, Acrobatics, and Journey fatigue saves.</li>'+
+        '<li><strong>Over '+enc.enc2+' lb (10×STR'+(enc.isDwarf?'×2':'')+'):</strong> Speed −20 ft.; Disadvantage on STR, DEX, and CON checks, attacks, and saves.</li></ul>';
     }else if(kind==="origin"){
+      const sh=getShadowState();
       title=currentChar.name+" — Origin & Summary";
       body='<p><strong>Heroic Culture:</strong> '+esc(currentChar.culture)+(currentChar.subculture?' ('+esc(currentChar.subculture)+')':'')+'<br>'+
         '<strong>Background:</strong> '+esc(currentChar.background||"—")+'<br>'+
         '<strong>Calling:</strong> '+esc(currentChar.calling)+(s.subclass?' ('+esc(s.subclass)+')':'')+' · <strong>Level:</strong> '+Number(currentChar.level||1)+'<br>'+
         '<strong>Standard of Living:</strong> '+esc(currentChar.standard_of_living||"Common")+'<br>'+
         (s.bonds?'<strong>Distinctive Features:</strong> '+esc(s.bonds)+'<br>':'')+
-        (s.shadowPath?'<strong>Shadow Path:</strong> '+esc(s.shadowPath):'')+'</p>';
+        (s.shadowPath?'<strong>Shadow Path:</strong> '+esc(s.shadowPath)+(sh.scars?' ('+sh.scars+' Shadow Scar'+(sh.scars>1?'s':'')+')':'')+'<br>':'')+
+        '<strong>Campaign Patron:</strong> Prince Imrahil (+1 Fellowship; spend 1 Fellowship for extra d20 on an attack).</p>';
     }else{
       body='<p>No extra details available for this item.</p>';
     }
@@ -1191,7 +1355,7 @@
   document.getElementById("closeManageGearBtn").addEventListener("click",function(){manageGearOpen=false;document.getElementById("manageGearDrawer").hidden=true;});
   document.getElementById("openCustomItemBtn").addEventListener("click",function(){
     if(!canEdit)return;
-    openModal("Add Custom Item",'<div class="manage-grid"><label>Item Name<input id="cName"></label><label>Category<select id="cCat"><option>Gear</option><option>Weapon</option><option>Armor</option><option>Shield</option><option>Consumable</option></select></label><label>Quantity<input id="cQty" type="number" min="1" value="1"></label><label>Load (lb)<input id="cLoad" type="number" min="0" step="0.5" value="1"></label><label>Damage / AC Base<input id="cStat" placeholder="1d8 or 12"></label><label>Properties<input id="cProps"></label><label style="grid-column:1 / -1">Description<textarea id="cDesc" rows="2"></textarea></label></div>',[
+    openModal("Add Custom Item",'<div class="manage-grid"><label>Item Name<input id="cName"></label><label>Category<select id="cCat"><option>Gear</option><option>Weapon</option><option>Armor</option><option>Shield</option><option>Consumable</option><option>Tool</option><option>Mount</option></select></label><label>Quantity<input id="cQty" type="number" min="1" value="1"></label><label>Load (lb)<input id="cLoad" type="number" min="0" step="0.5" value="1"></label><label>Damage / AC Base<input id="cStat" placeholder="1d8 or 12"></label><label>Cost / Properties<input id="cProps" placeholder="e.g. 5 s"></label><label style="grid-column:1 / -1">Description<textarea id="cDesc" rows="2"></textarea></label></div>',[
       {label:"Cancel"},{label:"Add Item",primary:true,onClick:function(){const name=document.getElementById("cName").value.trim();if(!name)return;const cat=document.getElementById("cCat").value,stat=document.getElementById("cStat").value.trim(),item={id:"itm-"+Date.now(),name:name,category:cat,qty:Math.max(1,Number(document.getElementById("cQty").value||1)),load:Math.max(0,Number(document.getElementById("cLoad").value||0)),properties:document.getElementById("cProps").value.trim(),desc:document.getElementById("cDesc").value.trim(),equipped:false};if(cat==="Weapon")item.damage=stat||"1d6";if(cat==="Armor"||cat==="Shield")item.acBase=Number(stat)||(cat==="Shield"?2:11);currentChar.sheet.inventory.push(item);queueSave();renderAll();}}
     ]);
   });
@@ -1204,7 +1368,7 @@
     openModal("Take a Short Rest",
       '<p>Catch your breath and bind wounds. Roll a Hit Die (<strong>'+esc(die)+' '+fmtMod(con)+' CON</strong>'+(maxHd?' — <em>Tough as Old Tree-Roots</em> gives max '+sides:'')+') or enter HP healed:</p>'+
       '<div style="display:flex;gap:8px;align-items:center;margin-top:10px"><button type="button" id="rollHitDieBtn">Roll '+esc(die)+fmtMod(con)+'</button><input id="srHealInput" type="number" min="0" value="0" style="width:90px"> HP</div>'+
-      '<p class="muted" style="margin-top:8px">Short rests reset Leadership, Surge of Vigour, Craft Slots, Royalty Revealed, Baruk Khazâd!, Stone-Hard'+(isMessenger10?', and reduce Exhaustion by 1 (Messenger 10th)':'')+'.</p>',
+      '<p class="muted" style="margin-top:8px">Short rests take 8 hours while travelling (or 1 hour after 24 hours stopped). Resets Leadership, Surge of Vigour, Craft Slots, Royalty Revealed, Baruk Khazâd!, Stone-Hard'+(isMessenger10?', and reduces Exhaustion by 1 (Messenger 10th)':'')+'.</p>',
       [{label:"Cancel"},{label:"Complete Short Rest",primary:true,onClick:function(){
         const heal=Math.max(0,Number(document.getElementById("srHealInput").value||0)), s=currentChar.sheet;
         s.currentHp=Math.min(Number(s.maxHp||9),Number(s.currentHp||0)+heal);
@@ -1225,7 +1389,7 @@
     if(!canEdit)return;
     const s=currentChar.sheet, exh=Number(s.exhaustion||0);
     openModal("Take a Long Rest",
-      '<p>A full night’s safe haven rest restores:</p><ul><li><strong>Hit Points</strong> to Maximum ('+Number(s.maxHp||9)+')</li><li><strong>Exhaustion</strong> reduced by 1 ('+exh+' → '+Math.max(0,exh-1)+')</li><li>All Crafts, Virtues, and Calling resources reset.</li></ul>',
+      '<p>Only available in a sheltered safe place (not on the road). Restores:</p><ul><li><strong>Hit Points</strong> to Maximum ('+Number(s.maxHp||9)+')</li><li><strong>Exhaustion</strong> reduced by 1 ('+exh+' → '+Math.max(0,exh-1)+')</li><li>All Crafts, Virtues, and Calling resources reset.</li></ul>',
       [{label:"Cancel"},{label:"Complete Long Rest",primary:true,onClick:function(){
         s.exhaustion=Math.max(0,exh-1); s.currentHp=Number(s.maxHp||9); s.tempHp=0; s.resourceUses={};
         (s.customActions||[]).forEach(function(ca){ca.used=0;}); queueSave(); renderAll();
@@ -1238,7 +1402,13 @@
   document.getElementById("dmgBtn").addEventListener("click",function(){if(!canEdit)return;const d=Math.max(1,Number(document.getElementById("hpDeltaInput").value||1));currentChar.sheet.currentHp=Math.max(0,Number(currentChar.sheet.currentHp||0)-d);queueSave();renderAll();});
   document.getElementById("exhUpBtn").addEventListener("click",function(){if(!canEdit)return;currentChar.sheet.exhaustion=Math.min(6,Number(currentChar.sheet.exhaustion||0)+1);queueSave();renderAll();});
   document.getElementById("exhDownBtn").addEventListener("click",function(){if(!canEdit)return;currentChar.sheet.exhaustion=Math.max(0,Number(currentChar.sheet.exhaustion||0)-1);queueSave();renderAll();});
-  document.getElementById("shadUpBtn").addEventListener("click",function(){if(!canEdit)return;currentChar.sheet.shadow=Number(currentChar.sheet.shadow||0)+1;queueSave();renderAll();});
+  document.getElementById("shadUpBtn").addEventListener("click",function(){
+    if(!canEdit)return;
+    const wis=Math.max(1,Number(currentChar.sheet.abilities.wis||10)), scars=Number(currentChar.sheet.shadowScars||0);
+    const maxTemp=Math.max(0,wis-scars);
+    currentChar.sheet.shadow=Math.min(maxTemp,Number(currentChar.sheet.shadow||0)+1);
+    queueSave();renderAll();
+  });
   document.getElementById("shadDownBtn").addEventListener("click",function(){if(!canEdit)return;currentChar.sheet.shadow=Math.max(0,Number(currentChar.sheet.shadow||0)-1);queueSave();renderAll();});
 
   document.querySelector(".tabs").addEventListener("click",function(e){
@@ -1335,17 +1505,7 @@
   document.getElementById("rollCtxMenu").addEventListener("click",function(e){const b=e.target.closest("[data-ctx-mode]");if(!b||!pendingCtxRoll)return;executeRoll(pendingCtxRoll,b.dataset.ctxMode);pendingCtxRoll=null;this.hidden=true;});
   document.addEventListener("click",function(e){if(!e.target.closest("#rollCtxMenu"))document.getElementById("rollCtxMenu").hidden=true;});
 
-  document.getElementById("quickAddGearBtn").addEventListener("click",function(){
-    if(!canEdit)return;
-    const val=document.getElementById("quickGearSelect").value; if(!val)return;
-    const kind=val.slice(0,2), key=val.slice(2);
-    let item=null;
-    if(kind==="W:"&&DATA.WEAPONS[key])item=Object.assign({id:"itm-"+Date.now(),equipped:false},DATA.WEAPONS[key]);
-    else if(kind==="A:"&&DATA.ARMOURS[key])item=Object.assign({id:"itm-"+Date.now(),equipped:false},DATA.ARMOURS[key]);
-    else if(kind==="E:"&&DATA.EXTRA_GEAR[key])item=Object.assign({id:"itm-"+Date.now(),equipped:false},DATA.EXTRA_GEAR[key]);
-    else item={id:"itm-"+Date.now(),name:key,category:"Gear",qty:1,load:1,equipped:false};
-    currentChar.sheet.inventory.push(item); document.getElementById("quickGearSelect").value=""; queueSave(); renderAll();
-  });
+  document.getElementById("quickAddGearBtn").addEventListener("click",function(){handleGearAdd(false);});
 
   document.getElementById("addFeatBtn").addEventListener("click",function(){
     if(!canEdit)return;
