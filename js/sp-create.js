@@ -546,6 +546,7 @@
     else if(step===2){
       document.getElementById("stepTitle").textContent="3. Calling";
       document.getElementById("stepIntro").textContent="Choose your adventurer’s vocation in Middle-earth.";
+      const chosenCraft=DATA.CRAFTS.find(function(cr){return cr.id===draft.scholarCraftId;})||DATA.CRAFTS[0];
       body.innerHTML='<div class="choice-grid">'+DATA.CALLINGS.map(function(item){
         return '<button type="button" class="choice-card" data-call="'+item.id+'" aria-pressed="'+(item.id===cal.id)+'">'+
           '<div class="choice-emblem">'+(EMBLEMS[item.id]||"")+'</div><div class="choice-body"><strong>'+esc(item.name)+'</strong><span class="muted">'+esc(item.summary)+'</span>'+
@@ -554,9 +555,16 @@
       '<div class="lore-box"><p class="lore-quote">“'+esc(cal.quote)+'”</p><p style="margin:0 0 10px">'+esc(cal.lore)+'</p>'+
         '<p style="margin:0 0 8px"><strong>Training:</strong> Armour: '+esc(cal.armorProfs)+' · Weapons: '+esc(cal.weaponProfs)+' · Saving Throws: '+esc(cal.saves.join(", ").toUpperCase())+'</p>'+
         '<p style="margin:0"><strong>Level 1 Features:</strong><br>'+cal.lvl1Features.map(function(f){return "• <strong>"+esc(f.title)+":</strong> "+esc(f.desc);}).join("<br>")+'</p></div>'+
-      (cal.id==="scholar"?'<div class="form-grid"><label>Scholar Starting Craft<select id="craftSel">'+DATA.CRAFTS.map(function(cr){return '<option value="'+cr.id+'"'+(draft.scholarCraftId===cr.id?' selected':'')+'>'+esc(cr.name)+' — '+esc(cr.desc)+'</option>';}).join("")+'</select></label></div>':'');
+      (cal.id==="scholar"?'<div class="form-grid"><label>Scholar Starting Craft<select id="craftSel">'+DATA.CRAFTS.map(function(cr){return '<option value="'+cr.id+'"'+(chosenCraft.id===cr.id?' selected':'')+'>'+esc(cr.name)+'</option>';}).join("")+'</select></label></div><div class="lore-box" id="craftPreviewBox"><strong>'+esc(chosenCraft.name)+':</strong> '+esc(chosenCraft.desc)+'</div>':'');
       body.querySelectorAll("[data-call]").forEach(function(b){b.addEventListener("click",function(){draft.callingId=b.dataset.call;draft.callingSkillPicks=[];draft.callingToolPick1="";draft.callingToolPick2="";draft.equipChoices={};renderStep();});});
-      const crSel=document.getElementById("craftSel"); if(crSel)crSel.addEventListener("change",function(){draft.scholarCraftId=this.value;scheduleDraftSave();});
+      const crSel=document.getElementById("craftSel");
+      if(crSel)crSel.addEventListener("change",function(){
+        draft.scholarCraftId=this.value;
+        const picked=DATA.CRAFTS.find(function(cr){return cr.id===crSel.value;});
+        const box=document.getElementById("craftPreviewBox");
+        if(box&&picked)box.innerHTML='<strong>'+esc(picked.name)+':</strong> '+esc(picked.desc);
+        scheduleDraftSave();
+      });
     }
 
     else if(step===3){
