@@ -67,7 +67,11 @@
     colvillePool: null, colvilleDice: null, colvilleDiscards: 0,
     colvilleAssign: { str:5, dex:0, con:2, int:3, wis:1, cha:4 },
     expertisePicks: [],
-    virtueId: "", virtueAsiPick: "str", virtueAsiPick2: "dex", virtueSkillPick: "insight",
+    virtueId: "", virtueAsiPick: "str", virtueAsiPick2: "dex",
+    virtueSavePick: "wis",
+    virtueMasteryProfType: "skill",
+    virtueMasteryNewPick: "perception",
+    virtueMasteryExpPick: "",
     equipChoices: {},
     name: "", portraitUrl: "", portraitFrame: "silver-ring",
     portraitCrop: { scale:1, x:50, y:50 },
@@ -96,7 +100,7 @@
     const meta=DATA.SKILLS.find(function(x){return x[0]===skId;}); if(!meta)return;
     const abKey=meta[1], abName=AB_NAMES[abKey]||abKey.toUpperCase(), abMod=mod(finalAbilities()[abKey]);
     const desc=(DATA.SKILL_DESCS&&DATA.SKILL_DESCS[skId])||"Skill check using "+abName+".";
-    const isExp=draft.expertisePicks.includes(skId), isProf=grantedSkillsSet().has(skId);
+    const isExp=finalExpertiseSet().has(skId), isProf=grantedSkillsSet().has(skId);
     openInfoModal(meta[2]+" ("+abName+")",
       '<p>'+esc(desc)+'</p>'+
       '<p><strong>Governing Ability:</strong> '+esc(abName)+' ('+fmt(abMod)+' right now).</p>'+
@@ -181,7 +185,7 @@
   }
 
   function activeRawTools(){
-    const c=getCulture(),sc=getSubculture(),bg=getBackground(),cal=getCalling(), raw=[];
+    const c=getCulture(),sc=getSubculture(),bg=getBackground(),cal=getCalling(),v=getChosenVirtue(), raw=[];
     const cChoice=c.toolChoice||(sc&&sc.toolChoice)||null;
     if(cChoice)raw.push({src:sc?sc.name:c.name,val:cChoice.includes(draft.cultureToolPick)?draft.cultureToolPick:cChoice[0]});
     if(sc&&sc.toolFixed)raw.push({src:sc.name,val:sc.toolFixed});
@@ -189,6 +193,9 @@
     if(bgPick)raw.push({src:"Background: "+bg.name,val:bgPick});
     if(cal.toolCount>=1)raw.push({src:"Calling: "+cal.name,val:cal.toolPool.includes(draft.callingToolPick1)?draft.callingToolPick1:cal.toolPool[0]});
     if(cal.toolCount>=2)raw.push({src:"Calling: "+cal.name,val:cal.toolPool.includes(draft.callingToolPick2)?draft.callingToolPick2:(cal.toolPool[1]||cal.toolPool[0])});
+    if(v&&v.id==="mastery"&&draft.virtueMasteryProfType==="tool"&&draft.virtueMasteryNewPick){
+      raw.push({src:"Virtue: Mastery",val:draft.virtueMasteryNewPick});
+    }
     return raw;
   }
   function resolveToolName(raw){
@@ -197,14 +204,40 @@
     if(/gaming set/i.test(raw))return draft.gamingSetPick||DATA.GAMING_SETS[0];
     return raw;
   }
-  function selectedToolList(){return Array.from(new Set(activeRawTools().map(function(x){return resolveToolName(x.val);}).filter(Boolean)));}
+  function selectedToolList(){
+    const list=activeRawTools().map(function(x){return resolveToolName(x.val);}).filter(Boolean);
+    const c=getCulture();
+    if(/hobbits|bree/i.test(c.name))list.push("Pipes");
+    return Array.from(new Set(list));
+  }
   function needsInstrumentPicker(){return activeRawTools().some(function(x){return /musical instrument/i.test(x.val);});}
   function needsGamingPicker(){return activeRawTools().some(function(x){return /gaming set/i.test(x.val);});}
 
+  function baseSkillsBeforeVirtueSet(){
+    const c=getCulture(),sc=getSubculture(),bg=getBackground();
+    return new Set([].concat(c.skills||[],(sc&&sc.skills)||[],bg.skills||[],draft.cultureSkillPicks||[],draft.callingSkillPicks||[]));
+  }
   function grantedSkillsSet(){
-    const c=getCulture(),sc=getSubculture(),bg=getBackground(),v=getChosenVirtue();
-    const set=new Set([].concat(c.skills||[],(sc&&sc.skills)||[],bg.skills||[],draft.cultureSkillPicks||[],draft.callingSkillPicks||[]));
-    if(v&&v.id==="mastery"&&draft.virtueSkillPick)set.add(draft.virtueSkillPick);
+    const set=baseSkillsBeforeVirtueSet(), v=getChosenVirtue();
+    if(v){
+      if(v.id==="mastery"&&draft.virtueMasteryProfType==="skill"&&draft.virtueMasteryNewPick)set.add(draft.virtueMasteryNewPick);
+      else if(v.id==="dwarf-friend")set.add("persuasion");
+      else if(v.id==="friendly-familiar")set.add("insight");
+      else if(v.id==="news-from-bree")set.add("investigation");
+    }
+    return set;
+  }
+  function finalExpertiseSet(){
+    const set=new Set(draft.expertisePicks||[]), v=getChosenVirtue(), base=baseSkillsBeforeVirtueSet();
+    if(v){
+      if(v.id==="dwarf-friend")set.add("persuasion");
+      else if(v.id==="friendly-familiar")set.add("insight");
+      else if(v.id==="news-from-bree"&&base.has("investigation"))set.add("investigation");
+      else if(v.id==="mastery"){
+        const expPick=draft.virtueMasteryExpPick||"";
+        if(expPick.startsWith("skill:"))set.add(expPick.slice(6));
+      }
+    }
     return set;
   }
   function buildProficiencySources(){
@@ -215,7 +248,16 @@
     (bg.skills||[]).forEach(function(s){addSrc("skill:"+s,"Background: "+bg.name);});
     (draft.cultureSkillPicks||[]).forEach(function(s){addSrc("skill:"+s,c.name+" Skill Choice");});
     (draft.callingSkillPicks||[]).forEach(function(s){addSrc("skill:"+s,"Calling: "+cal.name);});
-    if(v&&v.id==="mastery"&&draft.virtueSkillPick)addSrc("skill:"+draft.virtueSkillPick,"Virtue: Mastery");
+    if(v){
+      if(v.id==="confidence")addSrc("save:"+draft.virtueSavePick,"Virtue: Confidence");
+      if(v.id==="mastery"){
+        if(draft.virtueMasteryProfType==="skill"&&draft.virtueMasteryNewPick)addSrc("skill:"+draft.virtueMasteryNewPick,"Virtue: Mastery");
+        if(draft.virtueMasteryProfType==="weapon"&&draft.virtueMasteryNewPick)addSrc(draft.virtueMasteryNewPick,"Virtue: Mastery");
+      }
+      if(v.id==="dwarf-friend")addSrc("skill:persuasion","Virtue: Dwarf-Friend (Expertise)");
+      if(v.id==="friendly-familiar")addSrc("skill:insight","Virtue: Friendly and Familiar (Expertise)");
+      if(v.id==="news-from-bree")addSrc("skill:investigation","Virtue: Strange as News from Bree");
+    }
     activeRawTools().forEach(function(t){addSrc(resolveToolName(t.val),t.src);});
     if(/hobbits|bree/i.test(c.name))addSrc("Pipes",c.name+" (Pipe-weed Lore)");
     cal.saves.forEach(function(sv){addSrc("save:"+sv,"Calling: "+cal.name);});
@@ -282,21 +324,45 @@
     return missing;
   }
 
+  function masteryOptionsList(profType){
+    if(profType==="skill")return DATA.SKILLS.map(function(sk){return{val:sk[0],label:sk[2]+" ("+sk[1].toUpperCase()+")"};});
+    if(profType==="tool")return DATA.ALL_TOOLS.map(function(t){return{val:t,label:t};});
+    return Object.keys(DATA.WEAPONS).map(function(w){return{val:w,label:w};});
+  }
+  function masteryExpertiseOptions(){
+    const skills=Array.from(grantedSkillsSet()).map(function(skId){
+      const meta=DATA.SKILLS.find(function(x){return x[0]===skId;});
+      return{val:"skill:"+skId,label:"Skill: "+(meta?meta[2]:skId)};
+    });
+    const tools=selectedToolList().map(function(t){return{val:"tool:"+t,label:"Tool: "+t};});
+    return skills.concat(tools);
+  }
+
   function buildCharacterPayload(isFinal){
     const c=getCulture(),sc=getSubculture(),bg=getBackground(),cal=getCalling(),v=getChosenVirtue();
     const st=calculatePreviewStats(),skillMap={},saveMap={};
     grantedSkillsSet().forEach(function(k){skillMap[k]=true;});
     cal.saves.forEach(function(k){saveMap[k]=true;});
+    if(v&&v.id==="confidence"&&draft.virtueSavePick)saveMap[draft.virtueSavePick]=true;
     const features=[].concat(
       c.traits.map(function(t){return{title:t.title,kind:"culture",desc:t.desc};}),
       cal.lvl1Features.map(function(f){return{title:f.title,kind:"calling",desc:f.desc};})
     );
-    if(v)features.push({title:"Virtue: "+v.name,kind:"virtue",desc:v.desc});
+    if(v){
+      let vDesc=v.desc;
+      if(v.id==="confidence")vDesc+=" (Chosen save: "+draft.virtueSavePick.toUpperCase()+")";
+      if(v.id==="mastery"){
+        const expVal=draft.virtueMasteryExpPick||"";
+        if(expVal.startsWith("tool:"))vDesc+=" (Tool Expertise: "+expVal.slice(5)+")";
+      }
+      features.push({title:"Virtue: "+v.name,kind:"virtue",desc:vDesc});
+    }
     let crafts=[];
     if(cal.id==="scholar"){
       const cr=DATA.CRAFTS.find(function(x){return x.id===draft.scholarCraftId;});
       if(cr){crafts=[{id:cr.id,name:cr.name,desc:cr.desc}];features.push({title:"Craft: "+cr.name,kind:"calling",desc:cr.desc});}
     }
+    const weaponList=[cal.weaponProfs,c.weaponProfs,(v&&v.id==="mastery"&&draft.virtueMasteryProfType==="weapon"?draft.virtueMasteryNewPick:"")].filter(Boolean);
     const missing=getMissingItems();
     const charObj=SPStore.createStarterCharacter({
       id:draft.savedId||undefined,
@@ -311,9 +377,9 @@
       draftSnapshot:Object.assign({},draft),
       speed:st.speed, hitDie:"1d"+cal.hitDie, ac:st.ac, maxHp:st.maxHp, currentHp:st.maxHp,
       shadowPath:cal.shadowPath, abilities:st.ab, savingThrows:saveMap,
-      shadowAdvantages:c.shadowAdv||[], skills:skillMap, expertise:draft.expertisePicks.slice(),
+      shadowAdvantages:c.shadowAdv||[], skills:skillMap, expertise:Array.from(finalExpertiseSet()),
       armorProfs:(sc&&sc.armorProfs)||cal.armorProfs,
-      weaponProfs:[cal.weaponProfs,c.weaponProfs].filter(Boolean).join(", "),
+      weaponProfs:weaponList.join(", "),
       toolLangs:[selectedToolList().join(", "),c.languages,sc&&sc.languages].filter(Boolean).join(" · "),
       proficiencySources:buildProficiencySources(),
       inventory:st.inv, features:features, crafts:crafts, craftSlots:cal.id==="scholar"?1:0,
@@ -563,7 +629,7 @@
         }).join("")+'</div>';
 
       if(cal.id==="treasure-hunter"){
-        const allProfs=Array.from(grantedSkillsSet());
+        const allProfs=Array.from(baseSkillsBeforeVirtueSet());
         html+='<h3 style="margin-top:16px">Expertise ('+draft.expertisePicks.length+' / 2)</h3>'+
           '<p class="muted" style="margin:0 0 8px"><strong>What Expertise means:</strong> Pick 2 skills you are already proficient in to <strong>double your Proficiency Bonus</strong> (+4 instead of +2 at Level 1).</p>'+
           '<div class="check-grid">'+
@@ -597,7 +663,22 @@
           '<label>Choose Virtue<select id="virtueSel">'+vList.map(function(item){return '<option value="'+item.id+'"'+(v&&v.id===item.id?' selected':'')+'>'+esc(item.name)+'</option>';}).join("")+'</select></label>';
         if(v&&v.asi&&v.asi.length)html+='<label>Virtue +1 Ability<select id="vAsi1">'+v.asi.map(function(k){return '<option value="'+k+'"'+(draft.virtueAsiPick===k?' selected':'')+'>'+AB_NAMES[k]+'</option>';}).join("")+'</select></label>';
         if(v&&v.prowess)html+='<label>Prowess 2nd +1 (same = +2)<select id="vAsi2">'+AB_KEYS.map(function(k){return '<option value="'+k+'"'+(draft.virtueAsiPick2===k?' selected':'')+'>'+AB_NAMES[k]+'</option>';}).join("")+'</select></label>';
-        html+='</div><div class="lore-box"><p style="margin:0">'+esc(v?v.desc:"")+'</p></div>';
+        if(v&&v.id==="confidence"){
+          html+='<label>Saving Throw Proficiency<select id="vConfSave">'+["int","wis","cha"].map(function(k){return '<option value="'+k+'"'+(draft.virtueSavePick===k?' selected':'')+'>'+AB_NAMES[k]+' Save</option>';}).join("")+'</select></label>';
+        }
+        if(v&&v.id==="mastery"){
+          const mOpts=masteryOptionsList(draft.virtueMasteryProfType);
+          if(!mOpts.some(function(o){return o.val===draft.virtueMasteryNewPick;}))draft.virtueMasteryNewPick=mOpts[0].val;
+          const expOpts=masteryExpertiseOptions();
+          if(!expOpts.some(function(o){return o.val===draft.virtueMasteryExpPick;}))draft.virtueMasteryExpPick=(expOpts[0]&&expOpts[0].val)||"";
+          html+='<label>Mastery New Proficiency Type<select id="vMastType">'+
+            '<option value="skill"'+(draft.virtueMasteryProfType==="skill"?' selected':'')+'>Skill</option>'+
+            '<option value="tool"'+(draft.virtueMasteryProfType==="tool"?' selected':'')+'>Tool</option>'+
+            '<option value="weapon"'+(draft.virtueMasteryProfType==="weapon"?' selected':'')+'>Weapon</option></select></label>'+
+            '<label>New Proficiency Choice<select id="vMastNew">'+mOpts.map(function(o){return '<option value="'+esc(o.val)+'"'+(draft.virtueMasteryNewPick===o.val?' selected':'')+'>'+esc(o.label)+'</option>';}).join("")+'</select></label>'+
+            '<label>Expertise (Proficient Skill or Tool)<select id="vMastExp">'+expOpts.map(function(o){return '<option value="'+esc(o.val)+'"'+(draft.virtueMasteryExpPick===o.val?' selected':'')+'>'+esc(o.label)+'</option>';}).join("")+'</select></label>';
+        }
+        html+='</div><div class="lore-box">'+(v&&v.quote?'<p class="lore-quote">'+esc(v.quote)+'</p>':'')+(v&&v.lore?'<p style="margin:0 0 8px">'+esc(v.lore)+'</p>':'')+'<p style="margin:0"><strong>Mechanics:</strong> '+esc(v?v.desc:"")+'</p></div>';
       }
 
       body.innerHTML=html;
@@ -607,8 +688,8 @@
       const ct=document.getElementById("cToolSel"); if(ct)ct.addEventListener("change",function(){draft.cultureToolPick=this.value;renderStep();});
       const ct1=document.getElementById("calTool1Sel"); if(ct1)ct1.addEventListener("change",function(){draft.callingToolPick1=this.value;renderStep();});
       const ct2=document.getElementById("calTool2Sel"); if(ct2)ct2.addEventListener("change",function(){draft.callingToolPick2=this.value;renderStep();});
-      const ins=document.getElementById("instSel"); if(ins)ins.addEventListener("change",function(){draft.instrumentPick=this.value;scheduleDraftSave();});
-      const gms=document.getElementById("gameSel"); if(gms)gms.addEventListener("change",function(){draft.gamingSetPick=this.value;scheduleDraftSave();});
+      const ins=document.getElementById("instSel"); if(ins)ins.addEventListener("change",function(){draft.instrumentPick=this.value;renderStep();});
+      const gms=document.getElementById("gameSel"); if(gms)gms.addEventListener("change",function(){draft.gamingSetPick=this.value;renderStep();});
       const brw=document.getElementById("browseToolsBtn");
       if(brw)brw.addEventListener("click",function(){
         openInfoModal("All Tools in LOTR 5E",
@@ -618,6 +699,10 @@
       const vs=document.getElementById("virtueSel"); if(vs)vs.addEventListener("change",function(){draft.virtueId=this.value;renderStep();});
       const va1=document.getElementById("vAsi1"); if(va1)va1.addEventListener("change",function(){draft.virtueAsiPick=this.value;scheduleDraftSave();});
       const va2=document.getElementById("vAsi2"); if(va2)va2.addEventListener("change",function(){draft.virtueAsiPick2=this.value;scheduleDraftSave();});
+      const vcs=document.getElementById("vConfSave"); if(vcs)vcs.addEventListener("change",function(){draft.virtueSavePick=this.value;scheduleDraftSave();});
+      const vmt=document.getElementById("vMastType"); if(vmt)vmt.addEventListener("change",function(){draft.virtueMasteryProfType=this.value;draft.virtueMasteryNewPick="";renderStep();});
+      const vmn=document.getElementById("vMastNew"); if(vmn)vmn.addEventListener("change",function(){draft.virtueMasteryNewPick=this.value;renderStep();});
+      const vme=document.getElementById("vMastExp"); if(vme)vme.addEventListener("change",function(){draft.virtueMasteryExpPick=this.value;scheduleDraftSave();});
     }
 
     else if(step===5){
@@ -690,8 +775,10 @@
     }
 
     else if(step===7){
-      const st=calculatePreviewStats(),skills=Array.from(grantedSkillsSet()),v=getChosenVirtue(),tools=selectedToolList();
+      const st=calculatePreviewStats(),skills=Array.from(grantedSkillsSet()),expList=Array.from(finalExpertiseSet()),v=getChosenVirtue(),tools=selectedToolList();
       const totalLoad=st.inv.reduce(function(sum,i){return sum+Number(i.load||0)*Number(i.qty||1);},0);
+      const saves=(cal.saves||[]).slice();
+      if(v&&v.id==="confidence"&&draft.virtueSavePick&&!saves.includes(draft.virtueSavePick))saves.push(draft.virtueSavePick);
       document.getElementById("stepTitle").textContent="8. Final Review — "+(draft.name||"Unnamed Hero");
       document.getElementById("stepIntro").textContent="Review every detail, stat calculation, and starting item before launching your Character Sheet.";
       body.innerHTML=
@@ -703,8 +790,8 @@
           return '<div class="ab-calc-card"><div class="ab-calc-head"><span>'+AB_NAMES[k]+'</span><span>'+fmt(mod(tot))+'</span></div><div class="ab-calc-row highlight"><span>Total</span><strong>'+tot+'</strong></div><div class="ab-calc-row"><span>Base</span><span>'+base+'</span></div><div class="ab-calc-row"><span>Bonus</span><span>'+fmt(bonus)+'</span></div></div>';
         }).join("")+'</div>'+
         '<div class="review-grid">'+
-          '<div class="review-card"><h3>Combat &amp; Vitals</h3><strong>Hit Points:</strong> '+st.maxHp+' (1d'+cal.hitDie+')<br><strong>Armour Class:</strong> '+st.ac+'<br><strong>Walking Speed:</strong> '+st.speed+' ft.<br><strong>Initiative:</strong> '+fmt(mod(st.ab.dex))+' · <strong>Proficiency:</strong> +2<br><strong>Saving Throws:</strong> '+cal.saves.join(", ").toUpperCase()+(c.shadowAdv&&c.shadowAdv.length?'<br><strong>Shadow Advantage:</strong> '+c.shadowAdv.join(", ").toUpperCase():'')+'</div>'+
-          '<div class="review-card"><h3>Skills, Tools &amp; Languages</h3><strong>Skills ('+skills.length+'):</strong> '+skills.map(function(s){return DATA.SKILLS.find(function(x){return x[0]===s;})[2];}).join(", ")+'<br>'+(draft.expertisePicks.length?'<strong>Expertise:</strong> '+draft.expertisePicks.map(function(s){return DATA.SKILLS.find(function(x){return x[0]===s;})[2];}).join(", ")+'<br>':'')+'<strong>Tools:</strong> '+esc(tools.join(", ")||"None")+'<br><strong>Languages:</strong> '+esc([c.languages,sc&&sc.languages].filter(Boolean).join(", "))+'<br><strong>Distinctive Features:</strong> '+esc(bg.features)+'</div>'+
+          '<div class="review-card"><h3>Combat &amp; Vitals</h3><strong>Hit Points:</strong> '+st.maxHp+' (1d'+cal.hitDie+')<br><strong>Armour Class:</strong> '+st.ac+'<br><strong>Walking Speed:</strong> '+st.speed+' ft.<br><strong>Initiative:</strong> '+fmt(mod(st.ab.dex))+' · <strong>Proficiency:</strong> +2<br><strong>Saving Throws:</strong> '+saves.join(", ").toUpperCase()+(c.shadowAdv&&c.shadowAdv.length?'<br><strong>Shadow Advantage:</strong> '+c.shadowAdv.join(", ").toUpperCase():'')+'</div>'+
+          '<div class="review-card"><h3>Skills, Tools &amp; Languages</h3><strong>Skills ('+skills.length+'):</strong> '+skills.map(function(s){return DATA.SKILLS.find(function(x){return x[0]===s;})[2];}).join(", ")+'<br>'+(expList.length?'<strong>Expertise:</strong> '+expList.map(function(s){return DATA.SKILLS.find(function(x){return x[0]===s;})[2];}).join(", ")+'<br>':'')+'<strong>Tools:</strong> '+esc(tools.join(", ")||"None")+'<br><strong>Languages:</strong> '+esc([c.languages,sc&&sc.languages].filter(Boolean).join(", "))+'<br><strong>Distinctive Features:</strong> '+esc(bg.features)+'</div>'+
           '<div class="review-card"><h3>Traits, Calling &amp; Virtue</h3>'+c.traits.map(function(t){return '<strong>'+esc(t.title)+':</strong> '+esc(t.desc);}).join('<br>')+'<br>'+cal.lvl1Features.map(function(f){return '<strong>'+esc(f.title)+':</strong> '+esc(f.desc);}).join('<br>')+(v?'<br><strong>Starting Virtue ('+esc(v.name)+'):</strong> '+esc(v.desc):'')+'</div>'+
           '<div class="review-card"><h3>Starting Inventory ('+Math.round(totalLoad*10)/10+' lb)</h3>'+st.inv.map(function(i){return '• <strong>'+esc(i.name)+(i.qty>1?' ×'+i.qty:'')+'</strong>'+(i.desc?' — <span class="muted" style="font-size:12.5px">'+esc(i.desc)+'</span>':'');}).join('<br>')+(draft.notes?'<br><br><strong>Notes:</strong> '+esc(draft.notes):'')+'</div></div>';
     }
