@@ -388,8 +388,7 @@
       body.innerHTML='<div class="choice-grid">'+DATA.CALLINGS.map(function(item){
         return '<button type="button" class="choice-card" data-call="'+item.id+'" aria-pressed="'+(item.id===cal.id)+'">'+
           '<div class="choice-emblem">'+(EMBLEMS[item.id]||"")+'</div><div class="choice-body"><strong>'+esc(item.name)+'</strong><span class="muted">'+esc(item.summary)+'</span>'+
-          '<div class="tags"><span class="tag">d'+item.hitDie+' HD</span><span class="tag">'+item.saves.join("/").toUpperCase()+' Saves</span><span class="tag">'+item.skillCount+' Skills</span></div>'+
-          '<span class="muted" style="font-size:12px">Shadow Path: '+esc(item.shadowPath)+'</span></div></button>';
+          '<div class="tags"><span class="tag">d'+item.hitDie+' HD</span><span class="tag">'+item.saves.join("/").toUpperCase()+' Saves</span><span class="tag">'+item.skillCount+' Skills</span></div></div></button>';
       }).join("")+'</div>'+
       '<div class="lore-box"><p class="lore-quote">“'+esc(cal.quote)+'”</p><p style="margin:0 0 10px">'+esc(cal.lore)+'</p>'+
         '<p style="margin:0"><strong>Level 1 Features:</strong><br>'+cal.lvl1Features.map(function(f){return "• <strong>"+esc(f.title)+":</strong> "+esc(f.desc);}).join("<br>")+'</p></div>'+
@@ -543,7 +542,7 @@
       document.getElementById("stepIntro").textContent="Name your hero, drag or upload a portrait, and preview your sheet Background & Outline Color live.";
       body.innerHTML=
         '<div class="form-grid">'+
-          '<label>Hero Name<div style="display:flex;gap:6px;margin-top:4px"><input id="cNameIn" value="'+esc(draft.name)+'" placeholder="e.g. Miri Goodberry"><button type="button" id="suggestNameBtn">Suggest</button></div></label>'+
+          '<label>Hero Name<div style="display:flex;gap:6px;margin-top:4px"><input id="cNameIn" autocomplete="off" value="'+esc(draft.name)+'" placeholder="Enter your hero’s name"><button type="button" id="suggestNameBtn">Suggest</button></div></label>'+
           '<label>Sheet Background (Live Preview)<select id="cBgSel">'+BGS.map(function(b){return '<option value="'+b[0]+'">'+b[1]+'</option>';}).join("")+'</select></label>'+
           '<label>Outline Color (Live Preview)<select id="cOutSel">'+OUTLINES.map(function(o){return '<option value="'+o[0]+'">'+o[1]+'</option>';}).join("")+'</select></label>'+
           '<label>Portrait Frame<select id="cFrameSel"><option value="silver-ring">Ring of Silver</option><option value="elven-leaf">Elven Leaf</option><option value="dwarven-knot">Dwarven Stone</option><option value="ranger-crest">Ranger Crest</option></select></label>'+
