@@ -60,6 +60,7 @@
         id: "main",
         campaign_name: "The Silver Pilgrims",
         fourth_age_year: 20,
+        fellowshipPool: 0,
         active_encounter: null,
         journey_snapshot: null,
         updated_at: new Date().toISOString()
@@ -333,6 +334,26 @@
     return data;
   }
 
+  async function updateFellowshipPool(delta, reason) {
+    const env = await ensureInit();
+    const session = await getSession();
+    if (!session) throw new Error("Sign in before using the Fellowship Pool.");
+    const current = await getCampaignState();
+    const next = Math.max(0, Number(current.fellowshipPool || 0) + Number(delta || 0));
+    const patch = { id: "main", fellowshipPool: next, updated_at: new Date().toISOString() };
+    if (env.mode === "local" || (session && session.mode === "local")) {
+      const db = readLocalDb();
+      db.campaignState = Object.assign({}, db.campaignState, patch);
+      writeLocalDb(db);
+      await postTableEvent("fellowship", { character: session.displayName, delta: Number(delta || 0), pool: next, reason: String(reason || "") });
+      return db.campaignState;
+    }
+    const { data, error } = await env.client.from("campaign_state").upsert(patch).select().single();
+    if (error) throw error;
+    await postTableEvent("fellowship", { character: session.displayName, delta: Number(delta || 0), pool: next, reason: String(reason || "") });
+    return data;
+  }
+
   async function postTableEvent(eventType, payload) {
     const env = await ensureInit();
     const session = await getSession();
@@ -383,6 +404,7 @@
     deleteCharacter: deleteCharacter,
     getCampaignState: getCampaignState,
     saveCampaignState: saveCampaignState,
+    updateFellowshipPool: updateFellowshipPool,
     postTableEvent: postTableEvent,
     subscribe: subscribe
   };

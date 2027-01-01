@@ -70,6 +70,14 @@
     "stealth/fatigue disadvantage":"Stealth / Fatigue Disadvantage: Imposes Disadvantage on Stealth checks and Journey fatigue saves (unless Dwarven Make Light of Burdens or Cunning-make applies)."
   };
 
+  const CRAFT_ROLLS = {
+    "beast-craft":{skill:"animalHandling",btn:"Roll Animal Handling"},
+    "rune-craft":{skill:"oldLore",btn:"Roll Old Lore"},
+    "song-craft":{skill:"performance",btn:"Roll Performance"},
+    "speech-craft":{skill:"intimidation",btn:"Roll Intimidation"},
+    "wood-craft":{skill:"nature",btn:"Roll Nature (INT)"}
+  };
+
   const PROF_DESCS = {
     "all armour":"Proficiency with all light, medium, and heavy armour without penalty to attacks, saves, or movement.",
     "light armour":"Proficiency with light armour (such as leather shirts and leather corslets).",
@@ -199,6 +207,7 @@
     char.sheet.resourceUses=char.sheet.resourceUses&&typeof char.sheet.resourceUses==="object"?char.sheet.resourceUses:{};
     char.sheet.proficiencySources=char.sheet.proficiencySources&&typeof char.sheet.proficiencySources==="object"?char.sheet.proficiencySources:{};
     char.sheet.mount=Object.assign({name:"",conMod:0,daysMounted:0},char.sheet.mount||{});
+    char.sheet.deathSaves=Object.assign({successes:0,failures:0,stable:false},char.sheet.deathSaves||{});
     char.sheet.dutyBonuses=Object.assign({guide:0,scout:0,lookout:0,hunter:0},char.sheet.dutyBonuses||{});
     if(char.sheet.bgTheme==="shire-vellum")char.sheet.bgTheme="shire-hearth";
     char.sheet.bgTheme=char.sheet.bgTheme||"mirkwood-night";
@@ -300,8 +309,12 @@
       if(useCrit)pendingCritWeapon=null;
       const m=String(spec.dice||"1d6").trim().match(/^(\d+)d(\d+)$/i);
       const baseCount=m?Math.min(12,Number(m[1])):1, count=(useCrit?baseCount*2:baseCount)+fellBonus, sides=m?Math.min(100,Number(m[2])):6;
-      const rolls=[], vis=[];
-      for(let i=0;i<count;i++){const v=Math.floor(Math.random()*sides)+1;rolls.push(v);vis.push({sides:sides,value:v,kept:true,crit:useCrit});}
+      const rolls=[], vis=[]; let gwfUp=0;
+      for(let i=0;i<count;i++){
+        let v=Math.floor(Math.random()*sides)+1;
+        if(spec.gwf&&v<=4){v=5;gwfUp++;}
+        rolls.push(v);vis.push({sides:sides,value:v,kept:true,crit:useCrit});
+      }
       let sneakSum=0, sneakRolls=[];
       const sdCount=computeSneakDice();
       if(spec.sneak&&sdCount>0){
@@ -310,7 +323,7 @@
       }
       if(window.SPDice)SPDice.rollVisual(vis);
       const total=rolls.reduce(function(a,b){return a+b;},0)+Number(spec.bonus||0)+sneakSum;
-      const detail=count+"d"+sides+" ["+rolls.join("+")+"] "+fmtMod(Number(spec.bonus||0))+(fellBonus?" (incl. +2 Fell dice)":"")+(spec.sneak&&sdCount?" + Sneak ["+sneakRolls.join("+")+"]":"");
+      const detail=count+"d"+sides+" ["+rolls.join("+")+"] "+fmtMod(Number(spec.bonus||0))+(fellBonus?" (incl. +2 Fell dice)":"")+(gwfUp?" ("+gwfUp+(gwfUp===1?" die":" dice")+" raised to 5 by Great Weapon Fighting)":"")+(spec.sneak&&sdCount?" + Sneak ["+sneakRolls.join("+")+"]":"");
       showRollToast(spec.label+(useCrit?" (Critical)":""),total,detail,useCrit?"CRITICAL DMG!":"","");
     }
   }
@@ -338,6 +351,72 @@
     document.getElementById("sheetModal").hidden=false;
   }
   function closeModal(){document.getElementById("sheetModal").hidden=true;}
+
+  function skillBonusOf(key){
+    const sk=(DATA.SKILLS||[]).find(function(x){return x[0]===key;});
+    if(!sk)return modOf(currentChar.sheet.abilities.wis);
+    const isExp=currentChar.sheet.expertise.includes(key), isProf=Boolean(currentChar.sheet.skills[key])||isExp;
+    return modOf(currentChar.sheet.abilities[sk[1]])+(isExp?profBonus()*2:isProf?profBonus():0);
+  }
+
+  function spendCraftSlot(){
+    const s=currentChar.sheet, cal=callingSlug(), lvl=Number(currentChar.level||1);
+    const max=Number(s.craftSlots||(cal==="scholar"?(lvl>=9?5:lvl>=7?4:lvl>=5?3:lvl>=3?2:1):0));
+    const used=Number(s.resourceUses.craftSlots||0);
+    if(used>=max){showRollToast("No Craft Slots",0,"All craft slots are expended — take a Short or Long Rest to recover them.");return false;}
+    s.resourceUses.craftSlots=used+1;
+    return true;
+  }
+
+  function renderDeathSaves(){
+    const panel=document.getElementById("deathSavesPanel"); if(!panel||!currentChar)return;
+    const s=currentChar.sheet, ds=s.deathSaves||(s.deathSaves={successes:0,failures:0,stable:false});
+    if(Number(s.currentHp||0)>0){
+      if(ds.successes||ds.failures||ds.stable){ds.successes=0;ds.failures=0;ds.stable=false;queueSave();}
+      panel.hidden=true; panel.innerHTML=""; return;
+    }
+    panel.hidden=false;
+    const highDest=hasFeature("high destiny");
+    let checksS=""; for(let i=0;i<3;i++)checksS+='<input type="checkbox" data-ds="successes" '+(i<ds.successes?'checked':'')+'>';
+    let checksF=""; for(let i=0;i<3;i++)checksF+='<input type="checkbox" data-ds="failures" '+(i<ds.failures?'checked':'')+'>';
+    panel.innerHTML='<div class="action-block" style="border-color:var(--danger)"><div class="block-head"><strong>Death Saving Throws</strong>'+
+      (ds.stable?' — <span style="color:#63c78d">Stabilised</span>':'')+(highDest?' · High Destiny: rolled with Advantage':'')+'</div>'+
+      '<div style="display:flex;gap:16px;flex-wrap:wrap;align-items:center;margin-top:6px">'+
+      '<div><small class="muted">Successes</small><div class="use-checks">'+checksS+'</div></div>'+
+      '<div><small class="muted">Failures</small><div class="use-checks">'+checksF+'</div></div>'+
+      (canEdit?'<button type="button" class="primary" id="rollDeathSaveBtn">Roll Death Save</button>'+
+        (ds.stable?'':'<button type="button" id="stabilizeBtn">Stabilise</button>')+
+        (hasFeature("stone-hard")&&!Number(s.resourceUses.stoneHard||0)?'<button type="button" id="stoneHardDeathBtn">Stone-Hard: Drop to 1 HP</button>':''):'')+
+      '</div><p class="muted" style="margin-top:6px">At 0 HP, roll a d20 at the start of each turn: 10+ is a success, below 10 a failure; a Nat 20 regains 1 HP, a Nat 1 counts as 2 failures. 3 successes = stable; 3 failures = dead.</p></div>';
+    if(!canEdit)return;
+    panel.querySelectorAll("[data-ds]").forEach(function(cb){cb.addEventListener("change",function(){ds[cb.dataset.ds]=cb.parentElement.querySelectorAll("input:checked").length;queueSave();});});
+    document.getElementById("rollDeathSaveBtn").addEventListener("click",function(){
+      const r1=Math.floor(Math.random()*20)+1, r2=Math.floor(Math.random()*20)+1, kept=highDest?Math.max(r1,r2):r1;
+      if(window.SPDice)SPDice.rollVisual(highDest?[{sides:20,value:r1,kept:r1===kept},{sides:20,value:r2,kept:r2===kept}]:[{sides:20,value:r1,kept:true}]);
+      const tag=kept===20?"NAT 20!":kept===1?"NAT 1 (2 Failures)":kept>=10?"Success":"Failure";
+      showRollToast("Death Saving Throw",kept,(highDest?"Advantage ["+r1+", "+r2+"] → ":"d20 ("+r1+") ")+tag,tag);
+      if(kept===20){s.currentHp=Math.min(Number(s.maxHp||9),1);ds.successes=3;ds.stable=true;}
+      else if(kept===1)ds.failures=Math.min(3,ds.failures+2);
+      else if(kept>=10)ds.successes=Math.min(3,ds.successes+1);
+      else ds.failures=Math.min(3,ds.failures+1);
+      if(ds.failures>=3){openModal(""+currentChar.name+" Has Fallen","<p>Three failed Death Saving Throws — per the rules, " +esc(currentChar.name)+ " is dead. The Loremaster may offer a dramatic alternative (capture, corruption, or a mournful departure).</p>");}
+      else if(ds.successes>=3&&!ds.stable){ds.stable=true;if(highDest)s.currentHp=Math.min(Number(s.maxHp||9),Number(s.currentHp||0)+1);}
+      queueSave(); renderAll();
+    });
+    const stabBtn=document.getElementById("stabilizeBtn");
+    if(stabBtn)stabBtn.addEventListener("click",function(){
+      ds.stable=true;
+      if(highDest)s.currentHp=Math.min(Number(s.maxHp||9),Number(s.currentHp||0)+1);
+      showRollToast("Stabilised",0,""+currentChar.name+" is stable at 0 HP."+(highDest?" High Destiny regains 1 HP.":""));
+      queueSave(); renderAll();
+    });
+    const shBtn=document.getElementById("stoneHardDeathBtn");
+    if(shBtn)shBtn.addEventListener("click",function(){
+      s.currentHp=1; s.resourceUses.stoneHard=1; ds.successes=0; ds.failures=0; ds.stable=false;
+      showRollToast("Stone-Hard",1,"Dropped to 1 HP instead of dying (1/Rest).");
+      queueSave(); renderAll();
+    });
+  }
 
   function craftFullDesc(cr){
     const rec=(DATA.CRAFTS||[]).find(function(x){return x.id===cr.id;});
@@ -658,6 +737,15 @@
         s.tempHp=Math.max(Number(s.tempHp||0),rHp); s.resourceUses.royalty=1; queueSave(); renderAll();
       }});
     }
+    if(hasFeature("challenge")){
+      activeCards.push({id:"challenge",title:"Chieftain: Challenge (1/Rest)",max:1,desc:"Bonus action: mark a foe within 10 ft for 1 min — gain Advantage on melee attacks vs it; it makes a Wisdom (Insight) check DC "+(8+pb+Math.max(0,modOf(s.abilities.cha)))+" or has Disadvantage attacking others.",btnLabel:"Mark Used",onRun:function(){s.resourceUses.challenge=1;queueSave();renderAll();}});
+    }
+    if(hasFeature("bright blade")){
+      activeCards.push({id:"brightBlade",title:"Thane: Bright Blade (1/Rest)",max:1,desc:"Bonus action: imbue a melee weapon for 1 min — add "+fmtMod(Math.max(1,modOf(s.abilities.cha)))+" to its attack rolls (min +1), and hitting grants the next ally's attack Advantage.",btnLabel:"Mark Used",onRun:function(){s.resourceUses.brightBlade=1;queueSave();renderAll();}});
+    }
+    if(hasFeature("rumour of the earth")){
+      activeCards.push({id:"rumour",title:"Warden: Rumour of the Earth (1/Rest)",max:1,desc:"Action: sense your Favoured Foes within "+Math.max(1,modOf(s.abilities.wis))+" miles (doubled in Warded Lands).",btnLabel:"Mark Used",onRun:function(){s.resourceUses.rumour=1;queueSave();renderAll();}});
+    }
     if(hasFeature("ways of the wild")){
       activeCards.push({id:"waysWild",title:"Ways of the Wild (Magical Success)",max:pb,desc:"Obtain a magical success on a proficient Wisdom skill check ("+pb+"/Long Rest)."});
     }
@@ -709,6 +797,22 @@
         (card.btnLabel?'<button type="button" class="primary" data-run-res="'+card.id+'">'+esc(card.btnLabel)+'</button>':'')+'</div></div>';
     });
 
+    html+='<div class="block-head"><strong>Shared Fellowship Pool</strong><button type="button" class="subtle-link" data-inspect="fellowshipPool">How it works ⓘ</button></div>';
+    html+='<div class="resource-row" id="fellowshipPoolRow"><div><small class="muted" style="display:block">Shared by the whole Company (max 1 point per hero, +1 at landmarks via the Loremaster). Spend 1 to roll an extra d20 after a check, attack, or save and choose which d20 is used; spend 1 to hold onto Hope: treat a despair result as a success instead.</small></div>'+
+      '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><strong style="font-size:18px" id="fellowshipPoolVal">…</strong>'+
+      (canEdit?'<button type="button" id="poolSpendBtn" class="primary">Spend 1</button><button type="button" id="poolGainBtn">+1 (Landmark)</button>':'')+'</div></div>';
+
+    html+='<div class="block-head"><strong>Companion &amp; Fellowship Phase Abilities</strong></div>';
+    if(hasFeature("bree-pony")){
+      const pb2=profBonus(), lvl2=Number(currentChar.level||1), hdCount=Math.max(2,lvl2);
+      html+='<div class="resource-row"><div><strong>Bree-Pony Companion</strong><small class="muted" style="display:block">Uses your Proficiency Bonus ('+fmtMod(pb2)+') added to its ability scores, AC, checks, and saves; Hit Dice: '+hdCount+'d8. Acts on your initiative at your direction (or acts alone if you are absent or incapacitated); makes no opportunity attacks; only Dash/Disengage/Dodge unless you spend your action. Replaceable at Yule if it dies.</small></div>'+
+        (canEdit?'<button type="button" class="primary" id="ponyActBtn">Pony Action (Dash/Disengage/Dodge)</button>':'')+'</div>';
+    }
+    if(hasFeature("heir of arnor")){
+      html+='<div class="resource-row"><div><strong>Heir of Arnor — Heirloom Crafting</strong><small class="muted" style="display:block">With the Loremaster during a Fellowship Phase, use the Wondrous Item rules to create a Wondrous Item or a Famous Weapon with one enchanted Reward (a Famous Weapon may instead take up to two non-enchanted Rewards). Log the result as a custom item in Manage Equipment.</small></div></div>';
+    }
+    if(!hasFeature("bree-pony")&&!hasFeature("heir of arnor"))html+='<p class="muted">None yet — the Bree-Pony virtue and Heir of Arnor appear here once taken.</p>';
+
     html+='<div class="action-block"><div class="block-head"><strong>Crafts &amp; Craft Slots ('+Math.max(0,craftSlots-usedSlots)+' / '+craftSlots+' available)</strong></div>';
     if(craftSlots>0){
       let slotChecks=""; for(let i=0;i<craftSlots;i++)slotChecks+='<input type="checkbox" data-res-id="craftSlots" '+(i<usedSlots?'checked':'')+'>';
@@ -717,9 +821,15 @@
     if(!s.crafts.length){
       html+='<p class="muted">No Crafts learned yet. Scholars start with Crafts at Level 1; other Callings can take Crafts at Levels 2, 6, or 10.</p>';
     }else{
+      const wList=s.inventory.filter(function(i){return i.equipped&&i.category==="Weapon";});
       s.crafts.forEach(function(cr){
+        let btns="";
+        if(cr.id==="leech-craft")btns='<button type="button" class="primary" data-craft-roll="leech-craft">Spend Slot &amp; Heal</button><button type="button" data-craft-kit="1">Healer&#8217;s Kit (=10)</button>';
+        else if(CRAFT_ROLLS[cr.id])btns='<button type="button" class="primary" data-craft-roll="'+cr.id+'">Spend Slot &amp; '+esc(CRAFT_ROLLS[cr.id].btn)+'</button>';
+        else if(cr.id==="hand-craft")btns='<button type="button" data-craft-spend="hand-craft">Spend Slot (Fellowship Phase)</button>';
+        else if(cr.id==="weapon-craft")btns=wList.length?wList.map(function(w){return '<button type="button" data-craft-wpn="'+esc(w.id)+'">Spend Slot: Extra Damage ('+esc(w.name)+')</button>';}).join(""):'<span class="muted">Equip a weapon to spend slots for extra damage.</span>';
         html+='<div class="resource-row"><div><strong>'+esc(cr.name)+'</strong><small class="muted" style="display:block">'+esc(craftFullDesc(cr))+'</small></div>'+
-          (cr.id==="leech-craft"?'<button type="button" class="primary" id="useLeechBtn">Spend Slot &amp; Heal</button>':'')+'</div>';
+          (btns?'<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">'+btns+'</div>':'')+'</div>';
       });
     }
     html+='</div>';
@@ -727,17 +837,76 @@
 
     box.querySelectorAll("[data-res-id]").forEach(function(cb){cb.addEventListener("change",function(){s.resourceUses[cb.dataset.resId]=cb.parentElement.querySelectorAll("input:checked").length;queueSave();});});
     box.querySelectorAll("[data-run-res]").forEach(function(btn){btn.addEventListener("click",function(){const card=activeCards.find(function(c){return c.id===btn.dataset.runRes;});if(card&&card.onRun)card.onRun();});});
-    const leechBtn=document.getElementById("useLeechBtn");
-    if(leechBtn){
-      leechBtn.addEventListener("click",function(){
-        const r=Math.floor(Math.random()*20)+1, med=modOf(s.abilities.int)+(s.expertise.includes("medicine")?pb*2:s.skills.medicine?pb:0);
-        const tot=r+med, healed=tot>=10?Math.max(1,tot-10):0;
-        if(window.SPDice)SPDice.rollVisual([{sides:20,value:r,kept:true}]);
-        s.resourceUses.craftSlots=Math.min(craftSlots,Number(s.resourceUses.craftSlots||0)+1);
-        showRollToast("Leech-Craft (Medicine)",healed?healed+" HP":"Failed","d20 ("+r+") + "+med+" = "+tot+" vs DC 10");
-        queueSave(); renderAll();
+    const ponyBtn=document.getElementById("ponyActBtn");
+    if(ponyBtn)ponyBtn.addEventListener("click",function(){
+      executeRoll({kind:"d20",label:"Bree-Pony Initiative (acts on your turn)",bonus:pb2Safe()},"normal");
+    });
+
+    function pb2Safe(){return profBonus();}
+
+    if(canEdit){
+      SPStore.getCampaignState().then(function(st){
+        const poolEl=document.getElementById("fellowshipPoolVal");
+        if(poolEl)poolEl.textContent=String(Number(st&&st.fellowshipPool||0));
+      }).catch(function(){
+        const poolEl=document.getElementById("fellowshipPoolVal");
+        if(poolEl)poolEl.textContent="?";
+      });
+      const poolSpend=document.getElementById("poolSpendBtn");
+      if(poolSpend)poolSpend.addEventListener("click",function(){
+        SPStore.updateFellowshipPool(-1,currentChar.name+" spent a Fellowship point").then(function(st){renderAll();}).catch(function(err){showRollToast("Fellowship Pool","—",err.message);});
+      });
+      const poolGain=document.getElementById("poolGainBtn");
+      if(poolGain)poolGain.addEventListener("click",function(){
+        SPStore.updateFellowshipPool(1,currentChar.name+" added a Fellowship point").then(function(st){renderAll();}).catch(function(err){showRollToast("Fellowship Pool","—",err.message);});
       });
     }
+
+    box.querySelectorAll("[data-craft-roll]").forEach(function(btn){
+      btn.addEventListener("click",function(){
+        if(btn.dataset.craftRoll==="leech-craft"){
+          if(!spendCraftSlot())return;
+          const r=Math.floor(Math.random()*20)+1, med=modOf(s.abilities.int)+(s.expertise.includes("medicine")?pb*2:s.skills.medicine?pb:0);
+          const tot=r+med, healed=tot>=10?Math.max(1,tot-10):0;
+          if(window.SPDice)SPDice.rollVisual([{sides:20,value:r,kept:true}]);
+          showRollToast("Leech-Craft (Medicine)",healed?healed+" HP":"Failed","d20 ("+r+") + "+med+" = "+tot+" vs DC 10");
+          queueSave(); renderAll(); return;
+        }
+        const conf=CRAFT_ROLLS[btn.dataset.craftRoll]; if(!conf)return;
+        if(!spendCraftSlot())return;
+        executeRoll({kind:"d20",label:conf.btn+" (Craft)",bonus:skillBonusOf(conf.skill)},"normal");
+        queueSave(); renderAll();
+      });
+    });
+    box.querySelectorAll("[data-craft-spend]").forEach(function(btn){
+      btn.addEventListener("click",function(){
+        if(!spendCraftSlot())return;
+        showRollToast("Hand-Craft",0,"Craft slot spent — apply a Reward or Blessing die during the Fellowship Phase.");
+        queueSave(); renderAll();
+      });
+    });
+    box.querySelectorAll("[data-craft-wpn]").forEach(function(btn){
+      btn.addEventListener("click",function(){
+        const w=s.inventory.find(function(i){return i.id===btn.dataset.craftWpn;}); if(!w)return;
+        if(!spendCraftSlot())return;
+        const m2=String(w.damage||"1d6").match(/d(\d+)/), sides2=m2?Number(m2[1]):6;
+        const rolls2=[],vis2=[];
+        for(let i=0;i<pb;i++){const v=Math.floor(Math.random()*sides2)+1;rolls2.push(v);vis2.push({sides:sides2,value:v,kept:true});}
+        if(window.SPDice)SPDice.rollVisual(vis2);
+        showRollToast("Weapon-Craft Extra Damage ("+w.name+")",rolls2.reduce(function(a,b){return a+b;},0),pb+"d"+sides2+" ["+rolls2.join("+")+"]");
+        queueSave(); renderAll();
+      });
+    });
+    box.querySelectorAll("[data-craft-kit]").forEach(function(btn){
+      btn.addEventListener("click",function(){
+        if(!spendCraftSlot())return;
+        const kit=s.inventory.find(function(i){return /healer/i.test(i.name||"");});
+        if(kit){if(Number(kit.qty||1)>1)kit.qty=Number(kit.qty)-1;else s.inventory=s.inventory.filter(function(i){return i!==kit;});}
+        const med=modOf(s.abilities.int)+(s.expertise.includes("medicine")?pb*2:s.skills.medicine?pb:0);
+        showRollToast("Leech-Craft (Healer's Kit =10)",Math.max(1,med)+" HP","10 + "+med+" Medicine = "+(10+med)+" vs DC 10"+(kit?" · kit use spent":""));
+        queueSave(); renderAll();
+      });
+    });
   }
 
   function renderManageDrawerBody(){
@@ -975,6 +1144,8 @@
     document.getElementById("sneakWrap").hidden=sd===0;
     document.getElementById("sneakDiceLabel").textContent=sd+"d6";
 
+    renderDeathSaves();
+
     const body=document.getElementById("actionsBody"); body.replaceChildren();
     const equippedWeapons=s.inventory.filter(function(i){return i.equipped&&i.category==="Weapon";});
     equippedWeapons.forEach(function(w){
@@ -986,11 +1157,11 @@
       let dmgBonus=abMod+(w.reward==="grievous"?1:0);
       if(!isRanged&&abMod===strM&&hasFeature("dour-handed"))dmgBonus+=1;
       if(!isRanged&&s.fightingStyle==="duelling"&&equippedWeapons.length===1)dmgBonus+=2;
-      const wPayload={name:w.name,damage:w.damage||"1d6",dmgBonus:dmgBonus,keen:w.reward==="keen"||/keen/i.test(w.properties||""),fell:w.reward==="fell"||/fell/i.test(w.properties||"")};
+      const wPayload={name:w.name,damage:w.damage||"1d6",dmgBonus:dmgBonus,keen:w.reward==="keen"||/keen/i.test(w.properties||""),fell:w.reward==="fell"||/fell/i.test(w.properties||""),gwf:s.fightingStyle==="great-weapon"&&!isRanged&&/two-handed|versatile/i.test(w.properties||"")};
       const tr=document.createElement("tr");
       tr.innerHTML='<td><strong>'+esc(w.name)+'</strong></td><td>'+esc(w.range||"5 ft.")+'</td>'+
         '<td><button type="button" data-roll-spec=\''+esc(JSON.stringify({kind:"d20",label:w.name+" Attack",bonus:hit,weapon:wPayload}))+'\'>'+fmtMod(hit)+'</button></td>'+
-        '<td><button type="button" data-roll-spec=\''+esc(JSON.stringify({kind:"damage",label:w.name+" Damage",weaponName:w.name,dice:w.damage||"1d6",bonus:dmgBonus,sneakEligible:true,fell:wPayload.fell}))+'\'>'+esc((w.damage||"1d6")+fmtMod(dmgBonus))+'</button></td>'+
+        '<td><button type="button" data-roll-spec=\''+esc(JSON.stringify({kind:"damage",label:w.name+" Damage",weaponName:w.name,dice:w.damage||"1d6",bonus:dmgBonus,sneakEligible:true,fell:wPayload.fell,gwf:wPayload.gwf}))+'\'>'+esc((w.damage||"1d6")+fmtMod(dmgBonus))+'</button></td>'+
         '<td><span class="prop-link" data-inspect="props:'+esc(w.properties||"")+'">'+esc(w.properties||"Standard")+'</span></td>';
       body.appendChild(tr);
     });
@@ -1282,6 +1453,14 @@
       }
       openModal(title,body,actions);
       return;
+    }else if(kind==="fellowshipPool"){
+      title="Company Fellowship Pool";
+      body='<p>A shared pool for the whole Company. The pool can hold <strong>1 point per hero</strong>, and the Loremaster grants +1 at story landmarks.</p>'+
+        '<p><strong>Spend 1</strong> to roll an extra d20 after making a check, attack, or save (before the outcome is determined), and choose which d20 is used.</p>'+
+        '<p><strong>Spend 1 to hold onto Hope:</strong> when the Company would sink into despair, treat the result as a success instead.</p>'+
+        '<p class="muted">Every hero sees the same pool — spending or adding updates it for the whole table, and the event is posted to the Table Display.</p>';
+      openModal(title,body);
+      return;
     }else if(kind==="shadowAdv"){
       title="Shadow Saving Throw Advantage";
       body='<p>'+((s.shadowAdvantages&&s.shadowAdvantages.length)?'You have <strong>Advantage</strong> on <strong>'+esc(s.shadowAdvantages.join(", ").toUpperCase())+'</strong> saving throws against Shadow effects.':'No cultural Shadow save advantages recorded.')+'</p>';
@@ -1374,6 +1553,8 @@
         s.currentHp=Math.min(Number(s.maxHp||9),Number(s.currentHp||0)+heal);
         s.resourceUses.leadership=0; s.resourceUses.surge=0; s.resourceUses.craftSlots=0;
         s.resourceUses.baruk=0; s.resourceUses.stoneHard=0; s.resourceUses.royalty=0;
+        s.resourceUses.challenge=0; s.resourceUses.brightBlade=0; s.resourceUses.rumour=0;
+        if(s.deathSaves){s.deathSaves={successes:0,failures:0,stable:false};}
         if(isMessenger10)s.exhaustion=Math.max(0,Number(s.exhaustion||0)-1);
         queueSave(); renderAll();
       }}]
