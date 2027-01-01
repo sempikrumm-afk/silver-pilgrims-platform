@@ -2,8 +2,8 @@
 
 ## Product intent & audience
 
-- Monorepo web application: a Vite-based web app plus internal workspace packages it depends on.
-- Immediate concern is keeping the dev preview loading without error overlays.
+- Monorepo web application: a Vite-based web app plus internal workspace packages (shared rules, dice, and data-model logic).
+- Recurring concern was keeping the dev preview loading without Vite error overlays; now resolved at the root.
 
 ## Brand personality & voice
 
@@ -15,12 +15,13 @@
 
 ## Decisions, constraints & rationale
 
-- Architecture: workspace packages expose compiled `dist/` entry points; the web app imports them via package names.
-- Constraint: internal packages must be built before the Vite dev server can resolve them; missing `dist/` output triggers the Vite error overlay (unresolved import).
-- Rationale: compiled outputs are generated artifacts, not source — after a fresh checkout, package builds must be re-run to restore the preview; app code is not at fault when this recurs.
-- Verification pattern used: build packages → typecheck web app → full production build to confirm health.
+- Resolution (durable): the three internal packages' entry points now point at their source files instead of compiled `dist/` output, so Vite resolves them without a prior build step.
+- History: packages originally exposed compiled `dist/` entry points; missing generated output caused the Vite error overlay (unresolved imports) after fresh checkouts, which is why the error kept recurring.
+- Rationale: source-resolvable exports eliminate dependence on generated artifacts, making the failure non-recurring.
+- Verification pattern used: build/typecheck web app → full production build → run package tests (15 tests passing as of last check).
 
 ## Open questions & assumptions
 
-- Assumption: no persistent fix (e.g., pre-dev build step or source-resolvable exports) is wanted; the workflow relies on manually building packages first.
-- Unknown: whether a CI/checkout script exists to automate initial package builds.
+- Resolved: the previous assumption (manual package builds required before dev) is obsolete; source-based exports removed that need.
+- Unknown: whether a CI/checkout script exists for initial setup; less critical now that builds aren't required for dev preview.
+- Unknown: whether package builds are still needed for any non-Vite consumers of the internal packages.
