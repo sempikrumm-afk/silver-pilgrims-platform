@@ -44,6 +44,22 @@ Some info pop-ups still say "not restored yet": HP, Inspiration, Load, Origin, P
 - The common, Barding and Bree names match the book lists. Descriptions are shortened: compare each with `RULES.md`. For example, Dwarf-Friend omits spending Fellowship to give an attack disadvantage, and The Language of Birds omits magical success on bird checks.
 - An earlier AI plan mentioned "King's Men" and "Bree-Land's Best" virtues. Neither is in the supplied lists or this data file. Do not add them without a source.
 
+## Playtesters: please test these (added 1 January 2027)
+Test online with two accounts: one player and one Loremaster.
+
+### Loremaster approval
+- [ ] As a player, ask to level up (Level Up button). The sheet should stay at the old level and show "waiting for the Loremaster".
+- [ ] As the Loremaster, open that hero and press **Approve**. The player should then see the new level.
+- [ ] As a player, use Manage Character → Manage Character & Levels → Change My Choices and send it. As the Loremaster, press **Decline**. Nothing on the hero should change.
+- [ ] While a request is waiting, take damage or buy gear, then approve. The damage and gear should still be there.
+
+### Fellowship points
+- [ ] Add a point to the Shared Fellowship Pool, refresh the page, and check the number stayed.
+- [ ] Spend a point, then check a second player's sheet shows the same number.
+- [ ] Check the pool does not go below 0.
+
+Report anything that fails with the account used, what you pressed and any message shown.
+
 ## Playtest list
 Status of each item is unknown. Check the code before working on it.
 
