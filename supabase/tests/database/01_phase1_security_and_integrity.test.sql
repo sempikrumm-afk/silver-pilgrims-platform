@@ -1,5 +1,5 @@
 begin;
-select plan(25);
+select plan(33);
 
 -- Create synthetic auth users (permanent LM, Player A, Player B, Campaign B player, and Anonymous TV)
 insert into auth.users (id, instance_id, aud, role, email, encrypted_password, email_confirmed_at, raw_app_meta_data, raw_user_meta_data, is_anonymous, created_at, updated_at)
@@ -8,7 +8,9 @@ values
   ('10000000-0000-0000-0000-000000000002', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'player-a@test.local', 'x', now(), '{"provider":"email","providers":["email"]}', '{"display_name":"Player A"}', false, now(), now()),
   ('10000000-0000-0000-0000-000000000003', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'player-b@test.local', 'x', now(), '{"provider":"email","providers":["email"]}', '{"display_name":"Player B"}', false, now(), now()),
   ('10000000-0000-0000-0000-000000000004', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'other@test.local', 'x', now(), '{"provider":"email","providers":["email"]}', '{"display_name":"Outsider"}', false, now(), now()),
-  ('10000000-0000-0000-0000-000000000005', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', null, '', null, '{}', '{}', true, now(), now());
+  ('10000000-0000-0000-0000-000000000005', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', null, '', null, '{}', '{}', true, now(), now()),
+  ('10000000-0000-0000-0000-000000000006', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'authorized-lm@test.local', 'x', now(), '{"provider":"email","providers":["email"]}', '{"display_name":"Authorized Loremaster"}', false, now(), now()),
+  ('10000000-0000-0000-0000-000000000007', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'viewer@test.local', 'x', now(), '{"provider":"email","providers":["email"]}', '{"display_name":"Viewer"}', false, now(), now());
 
 -- Seed Campaigns A & B
 insert into public.campaigns (id, slug, name, created_by)
@@ -26,6 +28,8 @@ values
   ('20000000-0000-0000-0000-00000000000a', '10000000-0000-0000-0000-000000000001', 'owner'),
   ('20000000-0000-0000-0000-00000000000a', '10000000-0000-0000-0000-000000000002', 'player'),
   ('20000000-0000-0000-0000-00000000000a', '10000000-0000-0000-0000-000000000003', 'player'),
+  ('20000000-0000-0000-0000-00000000000a', '10000000-0000-0000-0000-000000000006', 'loremaster'),
+  ('20000000-0000-0000-0000-00000000000a', '10000000-0000-0000-0000-000000000007', 'viewer'),
   ('20000000-0000-0000-0000-00000000000b', '10000000-0000-0000-0000-000000000004', 'owner');
 
 -- Seed assets & maps
@@ -146,6 +150,30 @@ select throws_ok(
 
 -- 20. Player A CAN read own audit log entry
 select is((select count(*) from public.character_action_log), 1::bigint, 'AC-18: Action audit entry recorded and readable by actor');
+
+-- 21–28. Loremaster Console boundaries: owners and Loremasters are authorized; viewers are not
+select set_config('request.jwt.claims', '{"sub":"10000000-0000-0000-0000-000000000001","role":"authenticated","is_anonymous":false}', true);
+select is((select count(*) from public.campaign_private_state where campaign_id = '20000000-0000-0000-0000-00000000000a'), 1::bigint, 'Owner can read private campaign state');
+with upd as (
+  update public.maps set title = 'Owner Console edit' where id = '40000000-0000-0000-0000-00000000000a' returning id
+)
+select is((select count(*) from upd), 1::bigint, 'Owner can use existing Loremaster map controls');
+
+select set_config('request.jwt.claims', '{"sub":"10000000-0000-0000-0000-000000000006","role":"authenticated","is_anonymous":false}', true);
+select is((select count(*) from public.campaign_private_state where campaign_id = '20000000-0000-0000-0000-00000000000a'), 1::bigint, 'Authorized Loremaster can read private campaign state');
+select is((select count(*) from public.display_devices where campaign_id = '20000000-0000-0000-0000-00000000000a'), 1::bigint, 'Authorized Loremaster can read Table Display sessions');
+with upd as (
+  update public.maps set title = 'Loremaster Console edit' where id = '40000000-0000-0000-0000-00000000000a' returning id
+)
+select is((select count(*) from upd), 1::bigint, 'Authorized Loremaster can use existing map controls');
+
+select set_config('request.jwt.claims', '{"sub":"10000000-0000-0000-0000-000000000007","role":"authenticated","is_anonymous":false}', true);
+select is((select count(*) from public.campaign_private_state where campaign_id = '20000000-0000-0000-0000-00000000000a'), 0::bigint, 'Viewer cannot read private campaign state');
+select is((select count(*) from public.display_devices where campaign_id = '20000000-0000-0000-0000-00000000000a'), 0::bigint, 'Viewer cannot read Table Display sessions');
+with upd as (
+  update public.maps set title = 'Viewer Console edit' where id = '40000000-0000-0000-0000-00000000000a' returning id
+)
+select is((select count(*) from upd), 0::bigint, 'Viewer cannot use Loremaster map controls');
 
 -- Switch to Paired Anonymous TV Device
 select set_config('request.jwt.claims', '{"sub":"10000000-0000-0000-0000-000000000005","role":"authenticated","is_anonymous":true}', true);

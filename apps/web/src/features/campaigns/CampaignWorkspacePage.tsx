@@ -21,6 +21,9 @@ import type {
   OptionCatalogRow,
 } from "../../lib/types";
 import { MapCanvas } from "../../components/MapCanvas";
+import { CampaignSectionNav, type CampaignSectionKey } from "./console-foundation/CampaignSectionNav";
+import { hasLoremasterConsoleAccess, type CampaignMemberRole } from "./console-foundation/console-access";
+import "./console-foundation/console-layout.css";
 
 interface CampaignWorkspacePageProps {
   slug: string;
@@ -28,10 +31,38 @@ interface CampaignWorkspacePageProps {
   onBack: () => void;
 }
 
+const plannedSectionContent: Partial<Record<CampaignSectionKey, { title: string; description: string }>> = {
+  "world-atlas": {
+    title: "World Atlas",
+    description: "Shared Middle-earth reference geography and campaign map layers are planned. Atlas data is not loaded in this foundation.",
+  },
+  journeys: {
+    title: "Journeys",
+    description: "Journey planning and active-Journey state are not available yet.",
+  },
+  councils: {
+    title: "Councils",
+    description: "Council scenes and social challenge tools are planned.",
+  },
+  workshop: {
+    title: "Workshop",
+    description: "Reusable campaign content and Workshop tools are planned.",
+  },
+  encounters: {
+    title: "Encounters",
+    description: "Encounter preparation and combat tools are planned.",
+  },
+  chronicle: {
+    title: "Chronicle",
+    description: "Campaign history and session records are planned.",
+  },
+};
+
 export function CampaignWorkspacePage({ slug, userId, onBack }: CampaignWorkspacePageProps) {
   const qc = useQueryClient();
   const [status, setStatus] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
-  const [activeTab, setActiveTab] = useState<"company" | "map" | "displays" | "backups">("company");
+  const [activeSection, setActiveSection] = useState<CampaignSectionKey>("company");
+  const [activeTableTab, setActiveTableTab] = useState<"map" | "displays" | "backups">("map");
 
   // Character creation form state (minimal Phase 1/Stage 1 hero — full 7-step LOTR 5E creator arrives Stage 5)
   const [heroName, setHeroName] = useState("");
@@ -105,11 +136,11 @@ export function CampaignWorkspacePage({ slug, userId, onBack }: CampaignWorkspac
         .eq("user_id", userId)
         .single();
       if (error) throw error;
-      return data.role as "owner" | "loremaster" | "player" | "viewer";
+      return data.role as CampaignMemberRole;
     },
   });
 
-  const isLm = myRole === "owner" || myRole === "loremaster";
+  const isLm = hasLoremasterConsoleAccess(myRole);
 
   const { data: options = [] } = useQuery({
     queryKey: ["phase1-options"],
@@ -747,7 +778,22 @@ export function CampaignWorkspacePage({ slug, userId, onBack }: CampaignWorkspac
         </div>
       </header>
 
-      <div className="workspace-layout">
+      <div className={isLm ? "console-shell" : undefined}>
+        {isLm && (
+          <CampaignSectionNav activeSection={activeSection} onSelect={setActiveSection} />
+        )}
+
+        {isLm && plannedSectionContent[activeSection] ? (
+          <main className="console-placeholder-panel">
+            <section className="card stack">
+              <div className="eyebrow">Planned section</div>
+              <h2>{plannedSectionContent[activeSection]?.title}</h2>
+              <p className="muted">{plannedSectionContent[activeSection]?.description}</p>
+              <p className="muted">This Stage 1 foundation does not add functionality here.</p>
+            </section>
+          </main>
+        ) : (
+        <div className={isLm ? "workspace-layout console-detail-layout" : "workspace-layout"}>
         <aside className="workspace-sidebar stack">
           {status && <div className={`status-banner ${status.kind}`}>{status.text}</div>}
           {assetSignError && (
@@ -756,26 +802,43 @@ export function CampaignWorkspacePage({ slug, userId, onBack }: CampaignWorkspac
             </div>
           )}
 
-          <div className="row">
-            <button type="button" className={activeTab === "company" ? "primary small" : "small"} onClick={() => setActiveTab("company")}>
-              Company
-            </button>
-            {isLm && (
-              <>
-                <button type="button" className={activeTab === "map" ? "primary small" : "small"} onClick={() => setActiveTab("map")}>
-                  Map & Tokens
-                </button>
-                <button type="button" className={activeTab === "displays" ? "primary small" : "small"} onClick={() => setActiveTab("displays")}>
-                  TV & Invites
-                </button>
-                <button type="button" className={activeTab === "backups" ? "primary small" : "small"} onClick={() => setActiveTab("backups")}>
-                  Backups
-                </button>
-              </>
-            )}
-          </div>
+          {!isLm && (
+            <div className="row">
+              <button type="button" className="primary small" onClick={() => setActiveSection("company")}>
+                Company
+              </button>
+            </div>
+          )}
+          {isLm && activeSection === "table-display" && (
+            <div className="row" role="group" aria-label="Table Display tools">
+              <button
+                type="button"
+                className={activeTableTab === "map" ? "primary small" : "small"}
+                aria-pressed={activeTableTab === "map"}
+                onClick={() => setActiveTableTab("map")}
+              >
+                Map &amp; Tokens
+              </button>
+              <button
+                type="button"
+                className={activeTableTab === "displays" ? "primary small" : "small"}
+                aria-pressed={activeTableTab === "displays"}
+                onClick={() => setActiveTableTab("displays")}
+              >
+                TV &amp; Invites
+              </button>
+              <button
+                type="button"
+                className={activeTableTab === "backups" ? "primary small" : "small"}
+                aria-pressed={activeTableTab === "backups"}
+                onClick={() => setActiveTableTab("backups")}
+              >
+                Backups
+              </button>
+            </div>
+          )}
 
-          {activeTab === "company" && (
+          {(!isLm || activeSection === "company") && (
             <div className="stack">
               <section className="card stack">
                 <h3>Company Roster ({characters.length})</h3>
@@ -943,7 +1006,7 @@ export function CampaignWorkspacePage({ slug, userId, onBack }: CampaignWorkspac
             </div>
           )}
 
-          {isLm && activeTab === "map" && (
+          {isLm && activeSection === "table-display" && activeTableTab === "map" && (
             <div className="stack">
               <section className="card stack">
                 <h3>Map Upload</h3>
@@ -998,7 +1061,7 @@ export function CampaignWorkspacePage({ slug, userId, onBack }: CampaignWorkspac
             </div>
           )}
 
-          {isLm && activeTab === "displays" && (
+          {isLm && activeSection === "table-display" && activeTableTab === "displays" && (
             <div className="stack">
               <section className="card stack">
                 <div className="row" style={{ justifyContent: "space-between" }}>
@@ -1109,7 +1172,7 @@ export function CampaignWorkspacePage({ slug, userId, onBack }: CampaignWorkspac
             </div>
           )}
 
-          {isLm && activeTab === "backups" && (
+          {isLm && activeSection === "table-display" && activeTableTab === "backups" && (
             <div className="stack">
               <section className="card stack">
                 <h3>Export Full Campaign Backup</h3>
@@ -1179,6 +1242,8 @@ export function CampaignWorkspacePage({ slug, userId, onBack }: CampaignWorkspac
             </div>
           )}
         </main>
+      </div>
+        )}
       </div>
     </div>
   );
