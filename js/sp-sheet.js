@@ -147,7 +147,20 @@
     return (currentChar.sheet.features||[]).some(function(f){return re.test(f.title||"");}) ||
       (currentChar.sheet.fightingStyle && re.test(currentChar.sheet.fightingStyle));
   }
+  function hasSaveProficiency(key){
+    return Boolean(currentChar.sheet.savingThrows[key])||
+      (currentChar.sheet.defensiveTactic==="stout"&&currentChar.sheet.stoutResistanceSave===key);
+  }
   function callingSlug(){return String(currentChar.calling||"").toLowerCase().replace(/\s+/g,"-");}
+  function hasUncannyDodge(){return (callingSlug()==="messenger"||callingSlug()==="treasure-hunter")&&Number(currentChar.level||1)>=5;}
+  function weaponCraftFor(weapon){
+    const craft=(currentChar.sheet.crafts||[]).some(function(c){return c.id==="weapon-craft";});
+    const choice=currentChar.sheet.weaponCraft||{};
+    if(!craft||!weapon||String(choice.weaponName||"").toLowerCase()!==String(weapon.name||"").toLowerCase())return null;
+    const props=weapon.properties||"", ranged=/ranged/i.test(props)||(/\d+\s*\/\s*\d+/.test(weapon.range||"")&&!/thrown/i.test(props));
+    if(!/finesse/i.test(props)&&!ranged)return null;
+    return choice;
+  }
 
   function parseCostCopper(costStr){
     const m=String(costStr||"").trim().match(/^(\d+)\s*([gsc])$/i);
@@ -207,6 +220,8 @@
     }
     char.sheet.resourceUses=char.sheet.resourceUses&&typeof char.sheet.resourceUses==="object"?char.sheet.resourceUses:{};
     char.sheet.proficiencySources=char.sheet.proficiencySources&&typeof char.sheet.proficiencySources==="object"?char.sheet.proficiencySources:{};
+    char.sheet.combatState=Object.assign({mightyShotUsed:false,trueShotReady:false,trueShotUsed:false,hunterPreyUsed:false,uncannyDodgeUsed:false,multiattackAttacker:"",multiattackActive:false,durinsCover:false},char.sheet.combatState||{});
+    char.sheet.weaponCraft=Object.assign({weaponName:"",ability:"int"},char.sheet.weaponCraft||{});
     char.sheet.mount=Object.assign({name:"",conMod:0,daysMounted:0},char.sheet.mount||{});
     char.sheet.deathSaves=Object.assign({successes:0,failures:0,stable:false},char.sheet.deathSaves||{});
     char.sheet.dutyBonuses=Object.assign({guide:0,scout:0,lookout:0,hunter:0},char.sheet.dutyBonuses||{});
@@ -226,8 +241,13 @@
 
   function computeAc(){
     const s=currentChar.sheet, cal=callingSlug();
+    const defence=s.combatState||{}, situational=[];
+    if(hasFeature("durin")&&defence.durinsCover)situational.push({value:1,label:"Durin’s Way (cover)"});
+    if(s.defensiveTactic==="multiattack"&&defence.multiattackActive)situational.push({value:profBonus(),label:"Multiattack Defence"});
+    const situationalBonus=situational.reduce(function(sum,x){return sum+x.value;},0);
     if(s.acOverride!=null&&s.acOverride!==""&&Number.isFinite(Number(s.acOverride))){
-      return{ac:Number(s.acOverride),note:"Manual override",breakdown:"Manual AC override: "+Number(s.acOverride)};
+      const ac=Number(s.acOverride)+situationalBonus;
+      return{ac:ac,note:"Manual override"+(situational.length?" + situational bonuses":""),breakdown:"Manual AC override: "+Number(s.acOverride)+(situational.length?" + "+situational.map(function(x){return x.value+" ("+x.label+")";}).join(" + "):"")+" = "+ac};
     }
     const dex=modOf(s.abilities.dex), armors=s.inventory.filter(function(i){return i.equipped&&i.category==="Armor";});
     const shields=s.inventory.filter(function(i){return i.equipped&&i.category==="Shield";});
@@ -254,6 +274,7 @@
     if(!shields.length&&hasFeature("swordmaster")&&weapons.some(function(w){return /sword/i.test(w.name);})&&weapons.length===1){
       ac+=1;parts.push("+1 (Swordmaster)");
     }
+    situational.forEach(function(x){ac+=x.value;parts.push("+"+x.value+" ("+x.label+")");});
     return{ac:ac,note:armors.length?armors[0].name+(shieldBonus?" + Shield":""):(cal==="messenger"||cal==="scholar")?"Unarmoured Def":"Unarmoured",breakdown:parts.join(" ")+" = "+ac};
   }
 
@@ -303,6 +324,11 @@
   function damageHero(amount,critical){
     if(isDead())return;
     const s=currentChar.sheet, ds=s.deathSaves, max=maxHpNow(), current=Math.min(max,Number(s.currentHp??max));
+    let uncannyUsed=false;
+    const uncannyToggle=document.getElementById("uncannyDodgeToggle");
+    if(hasUncannyDodge()&&!s.combatState.uncannyDodgeUsed&&uncannyToggle&&uncannyToggle.checked){
+      amount=Math.floor(amount/2);s.combatState.uncannyDodgeUsed=true;uncannyToggle.checked=false;uncannyUsed=true;
+    }
     const temp=Number(s.tempHp||0), absorbed=Math.min(temp,amount), left=amount-absorbed;
     s.tempHp=temp-absorbed;
     let fallen="";
@@ -319,7 +345,8 @@
         if(ds.failures>=3)fallen=left>=max?"A single hit equalled the Hit Point maximum.":"Three Death Saving Throw failures.";
       }
     }
-    if(absorbed)showRollToast("Temporary HP",absorbed,"Absorbed "+absorbed+" of "+amount+" damage.");
+    if(absorbed)showRollToast("Temporary HP",absorbed,(uncannyUsed?"Uncanny Dodge halved the incoming attack. ":"")+"Absorbed "+absorbed+" of "+amount+" damage.");
+    else if(uncannyUsed)showRollToast("Uncanny Dodge",amount,"Reaction spent; damage halved from the visible attacker.");
     queueSave();renderAll();
     if(fallen)showFallen(fallen);
   }
@@ -337,6 +364,16 @@
     if(!currentChar.sheet.pendingChange)return false;
     openModal("Waiting for Approval","<p>One change is already waiting for the Loremaster. It needs an answer, or you can withdraw it, before you make another.</p>");
     return true;
+  }
+  function updateApprovedChoice(kind,mutate){
+    if(!canEdit)return;
+    if(changeIsWaiting()){renderAll();return;}
+    const before=JSON.parse(JSON.stringify(currentChar));
+    mutate(currentChar.sheet);
+    if(isLoremaster()){queueSave();renderAll();return;}
+    const patch=SPChanges.diff(before,currentChar);
+    currentChar=before;
+    if(!SPChanges.isEmpty(patch))requestChange(patch,kind);
   }
   function renderApproval(){
     const box=document.getElementById("approvalBanner"), pending=currentChar.sheet.pendingChange, note=currentChar.sheet.lastDecision||"";
@@ -493,6 +530,50 @@
     return out;
   }
 
+  function startAttackRoll(spec){
+    const sharpShooter=callingSlug()==="champion"&&currentChar.sheet.subclass==="sharp-shooter"&&Number(currentChar.level||1)>=3;
+    const match=String(spec.weapon&&spec.weapon.damage||"1d6").match(/d(\d+)/i), sides=match?Number(match[1]):6;
+    if(canEdit&&sharpShooter&&spec.roll==="attack"&&spec.ranged&&!currentChar.sheet.combatState.mightyShotUsed){
+      openModal("Mighty Shot — "+spec.weapon.name,"<p>Roll one "+sides+"-sided weapon damage die and subtract it from this attack roll. On a hit, the damage roll gains two weapon damage dice. Once per turn.</p>",[
+        {label:"Normal Attack",onClick:function(){executeRoll(spec,"auto");}},
+        {label:"Use Mighty Shot",primary:true,onClick:function(){
+          if(currentChar.sheet.combatState.mightyShotUsed)return;
+          const die=Math.floor(Math.random()*sides)+1, shot=Object.assign({},spec,{bonus:Number(spec.bonus||0)-die,mightyShot:true,mightyDieRoll:die,mightyDieSides:sides});
+          currentChar.sheet.combatState.mightyShotUsed=true;queueSave();executeRoll(shot,"auto");
+        }}
+      ]);
+      return;
+    }
+    executeRoll(spec,"auto");
+  }
+
+  function resolveAttackHit(spec,naturalCrit){
+    const s=currentChar.sheet, state=s.combatState, forcedCrit=Boolean(state.trueShotReady&&spec.ranged);
+    const critical=Boolean(naturalCrit||forcedCrit), foeHammer=s.hunterPrey==="foe-hammer"&&!state.hunterPreyUsed;
+    const wc=weaponCraftFor(spec.weapon), craftAvailable=wc&&Number(s.resourceUses.craftSlots||0)<Number(s.craftSlots||(callingSlug()==="scholar"?(Number(currentChar.level||1)>=9?5:Number(currentChar.level||1)>=7?4:Number(currentChar.level||1)>=5?3:Number(currentChar.level||1)>=3?2:1):0));
+    let html="<p>Confirm the attack hit, then choose any applicable damage options.</p>";
+    if(forcedCrit)html+='<p><strong>True Shot:</strong> This ranged hit is a critical hit.</p>';
+    if(spec.mightyShot)html+='<p><strong>Mighty Shot:</strong> Its two extra weapon dice are included.</p>';
+    if(foeHammer)html+='<label><input id="hitFoeHammer" type="checkbox"> Foe-Hammer: target is below its hit point maximum (+1 weapon die, once per turn)</label><br>';
+    if(craftAvailable)html+='<label><input id="hitWeaponCraft" type="checkbox"> Weapon-Craft: spend 1 Craft slot (+Proficiency Bonus weapon dice)</label>';
+    const sneak=Boolean(spec.sneakEligible&&document.getElementById("sneakToggle")&&document.getElementById("sneakToggle").checked);
+    html+='<p class="muted">Damage will '+(critical?"double its damage dice for the critical hit.":"use a normal hit.")+(sneak?" Sneak Attack is included.":"")+'</p>';
+    openModal(spec.weapon.name+" Hit",html,[
+      {label:"Cancel"},
+      {label:critical?"Roll Critical Damage":"Roll Damage",primary:true,onClick:function(){
+        const useFoe=Boolean(foeHammer&&document.getElementById("hitFoeHammer").checked);
+        const useCraft=Boolean(craftAvailable&&document.getElementById("hitWeaponCraft").checked);
+        if(useCraft&&!spendCraftSlot())return false;
+        let extra=(spec.mightyShot?2:0)+(useFoe?1:0)+(useCraft?profBonus():0);
+        if(useFoe)state.hunterPreyUsed=true;
+        if(forcedCrit)state.trueShotReady=false;
+        pendingCritWeapon=null;
+        executeRoll({kind:"damage",label:spec.weapon.name+" Damage",weaponName:spec.weapon.name,dice:spec.weapon.damage||"1d6",bonus:Number(spec.weapon.dmgBonus||0),sneak:sneak,crit:critical,fell:spec.weapon.fell,gwf:spec.weapon.gwf,extraWeaponDice:extra},"normal");
+        queueSave();renderAll();
+      }}
+    ]);
+  }
+
   function executeRoll(spec,mode){
     const shad=getShadowState();
     if(spec.kind==="d20"){
@@ -505,27 +586,40 @@
       const reliable=Boolean(spec.proficient)&&callingSlug()==="treasure-hunter"&&Number(currentChar.level||1)>=10&&kept<10;
       const total=(reliable?10:kept)+Number(spec.bonus||0);
       const diceVis=eff==="normal"?[{sides:20,value:r1,kept:true,crit:isCrit}]:[{sides:20,value:r1,kept:r1===kept,crit:isCrit&&r1===kept},{sides:20,value:r2,kept:r2===kept,crit:isCrit&&r2===kept}];
+      if(spec.mightyDieRoll)diceVis.unshift({sides:spec.mightyDieSides,value:spec.mightyDieRoll,kept:true});
       if(window.SPDice)SPDice.rollVisual(diceVis);
       pendingCritWeapon=isCrit?spec.weapon:null;
       let detail=(eff==="normal"?"d20 ("+r1+")":(eff==="adv"?"Advantage ["+r1+", "+r2+"] → "+kept:"Disadvantage ["+r1+", "+r2+"] → "+kept))+" "+fmtMod(Number(spec.bonus||0));
+      if(spec.mightyDieRoll)detail="Mighty Shot d"+spec.mightyDieSides+" ("+spec.mightyDieRoll+") subtracted · "+detail;
       detail+=resolved.note+(reliable?" · Reliable Talent: d20 counts as 10":"");
       const tag=isCrit?"CRITICAL HIT!":misFail?"Miserable (1–2 Fail)":isFumble?"Nat 1":"";
       const options=afterRollOptions(spec,eff);
-      const extraHtml=(isCrit&&spec.weapon?'<button type="button" class="primary" id="rollCritDmgBtn">Roll Critical Damage (2× Dice)</button> ':"")+
+      const hitHtml=spec.roll==="attack"&&spec.weapon?'<button type="button" class="primary" id="resolveAttackHitBtn">Hit — Roll Damage</button> ':"";
+      const hunterChoice=currentChar.sheet.hunterPrey, hunterAvailable=spec.roll==="attack"&&spec.weapon&&!spec.hunterPreyExtra&&!currentChar.sheet.combatState.hunterPreyUsed;
+      const hunterLabel=hunterChoice==="goblin-cleaver"?"Goblin-Cleaver: Attack an Adjacent Foe":hunterChoice==="troll-killer"?"Troll-Killer: Attack a Large+ Foe":"";
+      const hunterHtml=hunterAvailable&&hunterLabel?'<button type="button" id="hunterPreyAttackBtn">'+esc(hunterLabel)+'</button> ':"";
+      const extraHtml=hitHtml+hunterHtml+
         options.map(function(o,i){return '<button type="button" id="afterRoll'+i+'">'+esc(o.label)+'</button> ';}).join("");
       showRollToast(spec.label,total,detail,tag,extraHtml);
       options.forEach(function(o,i){document.getElementById("afterRoll"+i).addEventListener("click",o.run);});
-      if(isCrit&&spec.weapon){
-        document.getElementById("rollCritDmgBtn").addEventListener("click",function(){
-          executeRoll({kind:"damage",label:spec.weapon.name+" Critical Damage",dice:spec.weapon.damage,bonus:spec.weapon.dmgBonus,sneak:document.getElementById("sneakToggle").checked,crit:true,fell:spec.weapon.fell},"normal");
-        });
-      }
+      const resolveHitBtn=document.getElementById("resolveAttackHitBtn");
+      if(resolveHitBtn)resolveHitBtn.addEventListener("click",function(){resolveAttackHit(spec,isCrit);});
+      const hunterBtn=document.getElementById("hunterPreyAttackBtn");
+      if(hunterBtn)hunterBtn.addEventListener("click",function(){
+        const state=currentChar.sheet.combatState, prey=currentChar.sheet.hunterPrey;
+        if(state.hunterPreyUsed)return;
+        state.hunterPreyUsed=true;queueSave();renderAll();
+        const copy=Object.assign({},spec,{label:prey==="goblin-cleaver"?"Goblin-Cleaver Extra Attack":"Troll-Killer Extra Attack",hunterPreyExtra:true});
+        showRollToast(copy.label,0,prey==="goblin-cleaver"?"Make this attack against a different creature within 5 ft of the original target and within range.":"Make this attack against the same Large or larger creature.");
+        startAttackRoll(copy);
+      });
     }else if(spec.kind==="damage"){
       const useCrit=Boolean(spec.crit||(spec.weaponName&&pendingCritWeapon&&pendingCritWeapon.name===spec.weaponName));
       const fellBonus=(useCrit&&(spec.fell||(pendingCritWeapon&&pendingCritWeapon.fell)))?2:0;
       if(useCrit)pendingCritWeapon=null;
       const m=String(spec.dice||"1d6").trim().match(/^(\d+)d(\d+)$/i);
-      const baseCount=m?Math.min(12,Number(m[1])):1, count=(useCrit?baseCount*2:baseCount)+fellBonus, sides=m?Math.min(100,Number(m[2])):6;
+      const baseCount=m?Math.min(12,Number(m[1])):1, extraCount=Math.max(0,Number(spec.extraWeaponDice||0));
+      const count=(useCrit?(baseCount+extraCount)*2:baseCount+extraCount)+fellBonus, sides=m?Math.min(100,Number(m[2])):6;
       const rolls=[], vis=[]; let gwfUp=0;
       for(let i=0;i<count;i++){
         let v=Math.floor(Math.random()*sides)+1;
@@ -540,7 +634,7 @@
       }
       if(window.SPDice)SPDice.rollVisual(vis);
       const total=rolls.reduce(function(a,b){return a+b;},0)+Number(spec.bonus||0)+sneakSum;
-      const detail=count+"d"+sides+" ["+rolls.join("+")+"] "+fmtMod(Number(spec.bonus||0))+(fellBonus?" (incl. +2 Fell dice)":"")+(gwfUp?" ("+gwfUp+(gwfUp===1?" die":" dice")+" raised to 5 by Great Weapon Fighting)":"")+(spec.sneak&&sdCount?" + Sneak ["+sneakRolls.join("+")+"]":"");
+      const detail=count+"d"+sides+" ["+rolls.join("+")+"] "+fmtMod(Number(spec.bonus||0))+(extraCount?" (includes "+extraCount+" extra weapon dice before critical doubling)":"")+(fellBonus?" (incl. +2 Fell dice)":"")+(gwfUp?" ("+gwfUp+(gwfUp===1?" die":" dice")+" raised to 5 by Great Weapon Fighting)":"")+(spec.sneak&&sdCount?" + Sneak ["+sneakRolls.join("+")+"]":"");
       showRollToast(spec.label+(useCrit?" (Critical)":""),total,detail,useCrit?"CRITICAL DMG!":"","");
     }
   }
@@ -718,6 +812,10 @@
     if(ch.includes("subclassFeature")&&RULES.SUBCLASSES[cal]&&s.subclass){
       const picked=RULES.SUBCLASSES[cal].options.find(function(o){return o.id===s.subclass;});
       if(picked&&picked.lvl7)html+='<div class="lvl-box"><strong>'+esc(picked.name)+' Feature (Level 7)</strong>'+picked.lvl7.map(function(f){return '<div class="muted" style="margin-top:4px"><strong>'+esc(f.title)+':</strong> '+esc(f.desc)+'</div>';}).join("")+'</div>';
+      if(cal==="warden"&&s.subclass==="hunter"){
+        html+='<div class="lvl-box"><strong>Defensive Tactics</strong><label>Choose your level 7 tactic<select id="wizDefensiveTactic"><option value="multiattack">Multiattack Defence</option><option value="stout">Stout Resistance</option><option value="swift">Swift to Fly</option></select></label>'+
+          '<div id="wizStoutSaveWrap" style="margin-top:7px"><label>Stout Resistance saving throw<select id="wizStoutSave"><option value="">Choose a save</option>'+ABILITIES.map(function(a){return '<option value="'+a[0]+'"'+(s.stoutResistanceSave===a[0]?" selected":"")+'>'+a[1]+'</option>';}).join("")+'</select></label></div><small id="wizDefensiveChoiceError" class="muted" style="color:var(--danger)"></small></div>';
+      }
     }
     if(ch.includes("fightingStyle")){
       html+='<div class="lvl-box"><strong>Choose Fighting Style</strong>'+
@@ -744,7 +842,7 @@
     if((ch.includes("craft")||ch.includes("craftOrVirtue"))&&availCrafts.length){
       html+='<div class="lvl-box" id="wizCraftBox" '+(ch.includes("craftOrVirtue")?'hidden':'')+'><strong>Learn a Craft (+1 Craft Slot)</strong>'+
         '<select id="wizCraftSel">'+availCrafts.map(function(cr){return '<option value="'+cr.id+'">'+esc(cr.name)+'</option>';}).join("")+'</select>'+
-        '<div id="wizCraftDesc" class="muted" style="margin-top:8px"></div></div>';
+        '<div id="wizCraftDesc" class="muted" style="margin-top:8px"></div><div id="wizWeaponCraftConfig"></div><small id="wizCraftChoiceError" class="muted" style="color:var(--danger)"></small></div>';
     }
     if(ch.includes("expertise2")){
       const profSkills=(DATA.SKILLS||[]).filter(function(sk){return s.skills[sk[0]]&&!s.expertise.includes(sk[0]);});
@@ -764,6 +862,15 @@
     openModal("Level Up — "+currentChar.name+" (Level "+nextLvl+")", html, [
       {label:"Cancel"},
       {label:isLoremaster()?"Confirm Level "+nextLvl:"Ask Loremaster for Level "+nextLvl, primary:true, onClick:function(){
+        const chosenCraft=document.getElementById("wizCraftSel");
+        if(chosenCraft&&chosenCraft.value==="weapon-craft"&&document.getElementById("wizWeaponCraftWeapon")&&!document.getElementById("wizWeaponCraftWeapon").value){
+          document.getElementById("wizCraftChoiceError").textContent="Choose a weapon type for Weapon-Craft.";
+          return false;
+        }
+        if(document.getElementById("wizDefensiveTactic")&&document.getElementById("wizDefensiveTactic").value==="stout"&&!document.getElementById("wizStoutSave").value){
+          document.getElementById("wizDefensiveChoiceError").textContent="Choose the saving throw proficiency from Stout Resistance.";
+          return false;
+        }
         const before=JSON.parse(JSON.stringify(currentChar));
         const hpGain=Math.max(1,Number(document.getElementById("wizHpGain").value||1));
         currentChar.level=nextLvl;
@@ -773,6 +880,7 @@
         const subSel=document.getElementById("wizSubclassSel");
         if(subSel){
           s.subclass=subSel.value;
+          if(cal==="warden"&&s.subclass==="hunter")s.hunterPrey=document.getElementById("wizHunterPrey").value;
           const obj=RULES.SUBCLASSES[cal].options.find(function(o){return o.id===s.subclass;});
           if(obj&&obj.lvl3)obj.lvl3.forEach(function(f){s.features.push({title:obj.name+": "+f.title,kind:"calling",desc:f.desc});});
           if(cal==="champion"&&s.subclass==="slayer"){s.maxHp+=3;s.currentHp+=3;}
@@ -793,6 +901,10 @@
         if(ch.includes("subclassFeature")&&RULES.SUBCLASSES[cal]&&s.subclass){
           const obj=RULES.SUBCLASSES[cal].options.find(function(o){return o.id===s.subclass;});
           if(obj&&obj.lvl7)obj.lvl7.forEach(function(f){s.features.push({title:obj.name+": "+f.title,kind:"calling",desc:f.desc});});
+          if(cal==="warden"&&s.subclass==="hunter"){
+            s.defensiveTactic=document.getElementById("wizDefensiveTactic").value;
+            if(s.defensiveTactic==="stout")s.stoutResistanceSave=document.getElementById("wizStoutSave").value;
+          }
         }
         const stSel=document.getElementById("wizStyleSel");
         if(stSel){
@@ -863,6 +975,12 @@
             const fullDesc=craftFullDesc(cr);
             s.crafts.push({id:cr.id,name:cr.name,desc:fullDesc});
             s.features.push({title:"Craft: "+cr.name,kind:"calling",desc:fullDesc});
+            if(cr.id==="weapon-craft"){
+              const weaponName=document.getElementById("wizWeaponCraftWeapon").value;
+              s.weaponCraft={weaponName:weaponName,ability:document.getElementById("wizWeaponCraftAbility").value};
+              const existing=String(s.weaponProfs||"").split(/[,·]+/).map(function(x){return x.trim();}).filter(function(x){return x&&!/^Weapon-Craft:/i.test(x);}).join(", ");
+              s.weaponProfs=[existing,"Weapon-Craft: "+weaponName].filter(Boolean).join(", ");
+            }
           }
         }
         if(ch.includes("expertise2")){
@@ -907,9 +1025,18 @@
           const select=function(id,chosen){return '<select id="'+id+'">'+picks.map(function(k){const sk=(DATA.SKILLS||[]).find(function(x){return x[0]===k;});return '<option value="'+k+'"'+(k===chosen?' selected':'')+'>'+esc(sk?sk[2]:k)+'</option>';}).join("")+'</select>';};
           html+='<div class="manage-grid" style="margin-top:8px"><label>First skill'+select("wizCouns1","insight")+'</label><label>Second skill'+select("wizCouns2","persuasion")+'</label></div>';
         }
+        if(cal==="warden"&&o&&o.id==="hunter"){
+          html+='<label style="display:block;margin-top:8px">Hunter’s Prey<select id="wizHunterPrey"><option value="foe-hammer">Foe-Hammer</option><option value="goblin-cleaver">Goblin-Cleaver</option><option value="troll-killer">Troll-Killer</option></select></label>';
+        }
         document.getElementById("wizSubPreview").innerHTML=html;
       };
       subSel.addEventListener("change",updSub); updSub();
+    }
+    const defTactic=document.getElementById("wizDefensiveTactic");
+    if(defTactic){
+      defTactic.value=s.defensiveTactic||"multiattack";
+      const showStout=function(){document.getElementById("wizStoutSaveWrap").hidden=defTactic.value!=="stout";};
+      defTactic.addEventListener("change",showStout);showStout();
     }
     const stSel=document.getElementById("wizStyleSel");
     if(stSel){
@@ -964,7 +1091,17 @@
     }
     const crSel=document.getElementById("wizCraftSel");
     if(crSel){
-      const updCraft=function(){const cr=(DATA.CRAFTS||[]).find(function(x){return x.id===crSel.value;});document.getElementById("wizCraftDesc").textContent=cr?craftFullDesc(cr):"";};
+      const updCraft=function(){
+        const cr=(DATA.CRAFTS||[]).find(function(x){return x.id===crSel.value;});
+        document.getElementById("wizCraftDesc").textContent=cr?craftFullDesc(cr):"";
+        const config=document.getElementById("wizWeaponCraftConfig");
+        if(!config)return;
+        if(!cr||cr.id!=="weapon-craft"){config.innerHTML="";return;}
+        const weaponNames=Array.from(new Set(Object.keys(DATA.WEAPONS||{}).map(function(k){return DATA.WEAPONS[k].name;})
+          .concat(currentChar.sheet.inventory.filter(function(i){return i.category==="Weapon";}).map(function(i){return i.name;})))).sort();
+        config.innerHTML='<div class="manage-grid" style="margin-top:7px"><label>Weapon-Craft weapon<select id="wizWeaponCraftWeapon"><option value="">Choose a weapon type</option>'+weaponNames.map(function(name){return '<option value="'+esc(name)+'">'+esc(name)+'</option>';}).join("")+'</select></label>'+
+          '<label>Finesse / ranged ability<select id="wizWeaponCraftAbility">'+ABILITIES.filter(function(a){return ["int","wis","cha"].includes(a[0]);}).map(function(a){return '<option value="'+a[0]+'">'+a[1]+'</option>';}).join("")+'</select></label></div>';
+      };
       crSel.addEventListener("change",updCraft); updCraft();
     }
     const rSel=document.getElementById("wizRewardSel");
@@ -977,6 +1114,44 @@
     const craftSlots=Number(s.craftSlots||(cal==="scholar"?(lvl>=9?5:lvl>=7?4:lvl>=5?3:lvl>=3?2:1):0));
     const usedSlots=Number(s.resourceUses.craftSlots||0);
     let html="";
+    const isSharpShooter=cal==="champion"&&s.subclass==="sharp-shooter"&&lvl>=3;
+    const isHunter=cal==="warden"&&s.subclass==="hunter"&&lvl>=3;
+    const hasUncanny=(cal==="messenger"||cal==="treasure-hunter")&&lvl>=5;
+    const combat=s.combatState;
+    if(isSharpShooter||isHunter||hasUncanny){
+      html+='<div class="block-head"><strong>Combat Turn</strong><span class="muted">Reset per-turn abilities at the start of your turn.</span></div>'+
+        '<div class="resource-row"><span class="muted">Mighty Shot '+(combat.mightyShotUsed?"used":"ready")+' · Hunter’s Prey '+(combat.hunterPreyUsed?"used":"ready")+' · Uncanny Dodge '+(combat.uncannyDodgeUsed?"reaction spent":"reaction ready")+'</span>'+
+        (canEdit?'<div style="display:flex;gap:6px;flex-wrap:wrap"><button type="button" data-combat-action="start-turn">Start My Turn</button><button type="button" data-combat-action="end-turn">End My Turn</button></div>':'')+'</div>';
+    }
+    if(isHunter){
+      html+='<div class="resource-row"><div><strong>Hunter’s Prey</strong><small class="muted" style="display:block">Choose the option granted by your Hunter subclass. Once-per-turn uses reset when you start your turn.</small></div>'+
+        '<select data-combat-setting="hunterPrey" aria-label="Hunter’s Prey choice"><option value="">Choose Hunter’s Prey</option>'+
+        '<option value="foe-hammer"'+(s.hunterPrey==="foe-hammer"?" selected":"")+'>Foe-Hammer</option><option value="goblin-cleaver"'+(s.hunterPrey==="goblin-cleaver"?" selected":"")+'>Goblin-Cleaver</option><option value="troll-killer"'+(s.hunterPrey==="troll-killer"?" selected":"")+'>Troll-Killer</option></select></div>';
+      if(lvl>=7){
+        html+='<div class="resource-row"><div><strong>Defensive Tactics</strong><small class="muted" style="display:block">Choose the level 7 Hunter tactic.</small></div>'+
+          '<select data-combat-setting="defensiveTactic" aria-label="Defensive Tactics choice"><option value="">Choose a tactic</option>'+
+          '<option value="multiattack"'+(s.defensiveTactic==="multiattack"?" selected":"")+'>Multiattack Defence</option><option value="stout"'+(s.defensiveTactic==="stout"?" selected":"")+'>Stout Resistance</option><option value="swift"'+(s.defensiveTactic==="swift"?" selected":"")+'>Swift to Fly</option></select></div>';
+        if(s.defensiveTactic==="stout"){
+          html+='<div class="resource-row"><label>Stout Resistance saving throw proficiency<select data-combat-setting="stoutResistanceSave"><option value="">Choose a save</option>'+ABILITIES.map(function(a){return '<option value="'+a[0]+'"'+(s.stoutResistanceSave===a[0]?" selected":"")+'>'+a[1]+'</option>';}).join("")+'</select></label></div>';
+        }else if(s.defensiveTactic==="multiattack"){
+          html+='<div class="resource-row"><div><strong>Multiattack Defence</strong><small class="muted" style="display:block">After an attacker hits or misses you, name it here. Your AC gains +'+pb+' against its later attacks this turn.</small></div>'+
+            '<div style="display:flex;gap:6px;flex-wrap:wrap"><input data-combat-setting="multiattackAttacker" id="multiattackAttacker" value="'+esc(combat.multiattackAttacker)+'" placeholder="Attacker name"><button type="button" data-combat-action="multiattack">Attacked me</button></div></div>';
+        }else if(s.defensiveTactic==="swift"){
+          html+='<div class="resource-row"><div><strong>Swift to Fly</strong><small class="muted" style="display:block">Take Disengage as a bonus action on your turn.</small></div><button type="button" data-combat-action="swift">Use Bonus Action Disengage</button></div>';
+        }
+      }
+    }
+    if(isSharpShooter&&lvl>=7){
+      html+='<div class="resource-row"><div><strong>True Shot</strong><small class="muted" style="display:block">Forgo one ranged attack in your Attack action. Your next ranged hit this turn is a critical hit.</small></div>'+
+        '<button type="button" data-combat-action="true-shot"'+(combat.trueShotUsed||combat.trueShotReady?" disabled":"")+'>'+(combat.trueShotReady?"True Shot Ready":"Forgo Attack: True Shot")+'</button></div>';
+    }
+    if(hasUncanny){
+      html+='<div class="resource-row"><div><strong>Uncanny Dodge</strong><small class="muted" style="display:block">When a visible attacker hits you, use your reaction to halve that attack’s damage. Mark it on the HP controls.</small></div></div>';
+    }
+    if(hasFeature("durin")){
+      html+='<div class="resource-row"><div><strong>Durin’s Way</strong><small class="muted" style="display:block">When you have half or three-quarters cover, toggle the extra +1 AC and Dexterity saves here. Unseen attackers do not gain advantage against you.</small></div>'+
+        '<label><input type="checkbox" data-combat-setting="durinsCover"'+(combat.durinsCover?" checked":"")+'> Half / three-quarters cover</label></div>';
+    }
 
     const activeCards=[];
     if(cal==="captain"){
@@ -1128,21 +1303,71 @@
     if(!s.crafts.length){
       html+='<p class="muted">No Crafts learned yet. Scholars start with Crafts at Level 1; other Callings can take Crafts at Levels 2, 6, or 10.</p>';
     }else{
-      const wList=s.inventory.filter(function(i){return i.equipped&&i.category==="Weapon";});
+      const weaponNames=Array.from(new Set(Object.keys(DATA.WEAPONS||{}).map(function(k){return DATA.WEAPONS[k].name;})
+        .concat(s.inventory.filter(function(i){return i.category==="Weapon";}).map(function(i){return i.name;})))).sort();
       s.crafts.forEach(function(cr){
-        let btns="";
+        let btns="",craftConfig="";
         if(cr.id==="leech-craft")btns='<button type="button" class="primary" data-craft-roll="leech-craft">Spend Slot &amp; Heal</button><button type="button" data-craft-kit="1">Healer&#8217;s Kit (=10)</button>';
         else if(CRAFT_ROLLS[cr.id])btns='<button type="button" class="primary" data-craft-roll="'+cr.id+'">Spend Slot &amp; '+esc(CRAFT_ROLLS[cr.id].btn)+'</button>'+(cr.id==="speech-craft"?'<button type="button" class="primary" data-craft-roll="speech-persuade">Spend Slot &amp; Roll Persuasion</button>':"");
         else if(cr.id==="hand-craft")btns='<button type="button" data-craft-spend="hand-craft">Spend Slot (Fellowship Phase)</button>';
-        else if(cr.id==="weapon-craft")btns=wList.length?wList.map(function(w){return '<button type="button" data-craft-wpn="'+esc(w.id)+'">Spend Slot: Extra Damage ('+esc(w.name)+')</button>';}).join(""):'<span class="muted">Equip a weapon to spend slots for extra damage.</span>';
+        else if(cr.id==="weapon-craft"){
+          const craftLocked=Boolean(s.weaponCraft.weaponName);
+          craftConfig='<div class="manage-grid" style="margin-top:7px"><label>Weapon-Craft weapon<select data-combat-setting="weaponCraftWeapon"'+(craftLocked?" disabled":"")+'><option value="">Choose a weapon type</option>'+weaponNames.map(function(name){return '<option value="'+esc(name)+'"'+(s.weaponCraft.weaponName===name?" selected":"")+'>'+esc(name)+'</option>';}).join("")+'</select></label>'+
+            '<label>Finesse / ranged ability<select data-combat-setting="weaponCraftAbility"'+(!craftLocked?" disabled":"")+'>'+ABILITIES.filter(function(a){return ["int","wis","cha"].includes(a[0]);}).map(function(a){return '<option value="'+a[0]+'"'+(s.weaponCraft.ability===a[0]?" selected":"")+'>'+a[1]+'</option>';}).join("")+'</select></label></div>'+
+            '<small class="muted" style="display:block;margin-top:5px">Weapon-Craft grants proficiency in the chosen type. On a hit with a finesse or ranged weapon, use the selected ability for both attack and damage. The hit action offers the extra damage dice and Craft Slot.</small>';
+        }
         html+='<div class="resource-row"><div><strong>'+esc(cr.name)+'</strong><small class="muted" style="display:block">'+esc(craftFullDesc(cr))+'</small></div>'+
-          (btns?'<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">'+btns+'</div>':'')+'</div>';
+          (btns?'<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">'+btns+'</div>':'')+(craftConfig||"")+'</div>';
       });
     }
     html+='</div>';
     box.innerHTML=html;
 
     box.querySelectorAll("[data-res-id]").forEach(function(cb){cb.addEventListener("change",function(){s.resourceUses[cb.dataset.resId]=cb.parentElement.querySelectorAll("input:checked").length;queueSave();});});
+    box.querySelectorAll("[data-combat-setting]").forEach(function(input){input.addEventListener("change",function(){
+      const key=input.dataset.combatSetting, value=input.type==="checkbox"?input.checked:input.value;
+      if(["hunterPrey","defensiveTactic","stoutResistanceSave","weaponCraftWeapon","weaponCraftAbility"].includes(key)){
+        updateApprovedChoice("Character combat choice",function(sheet){
+          if(key==="hunterPrey")sheet.hunterPrey=value;
+          else if(key==="defensiveTactic")sheet.defensiveTactic=value;
+          else if(key==="stoutResistanceSave")sheet.stoutResistanceSave=value;
+          else if(key==="weaponCraftAbility")sheet.weaponCraft.ability=value;
+          else{
+            const old=String(sheet.weaponProfs||"").split(/[,·]+/).map(function(x){return x.trim();}).filter(function(x){return x&&!/^Weapon-Craft:/i.test(x);}).join(", ");
+            sheet.weaponCraft.weaponName=value;
+            const extra=value?"Weapon-Craft: "+value:"";
+            sheet.weaponProfs=[old,extra].filter(Boolean).join(", ");
+          }
+        });
+        return;
+      }
+      else if(key==="multiattackAttacker"){s.combatState.multiattackAttacker=value;queueSave();return;}
+      else if(key==="durinsCover")s.combatState.durinsCover=value;
+      queueSave();renderAll();
+    });});
+    box.querySelectorAll("[data-combat-action]").forEach(function(btn){btn.addEventListener("click",function(){
+      const state=s.combatState, action=btn.dataset.combatAction;
+      if(action==="start-turn"){
+        state.mightyShotUsed=false;state.trueShotReady=false;state.trueShotUsed=false;state.hunterPreyUsed=false;state.uncannyDodgeUsed=false;state.multiattackAttacker="";state.multiattackActive=false;
+        const dodge=document.getElementById("uncannyDodgeToggle");if(dodge)dodge.checked=false;
+        showRollToast("Turn Started",0,"Per-turn abilities and your reaction are ready.");
+      }else if(action==="end-turn"){
+        state.trueShotReady=false;state.multiattackAttacker="";state.multiattackActive=false;
+        showRollToast("Turn Ended",0,"True Shot and Multiattack Defence no longer apply.");
+      }else if(action==="true-shot"){
+        if(state.trueShotUsed)return;
+        state.trueShotReady=true;state.trueShotUsed=true;
+        showRollToast("True Shot Ready",0,"You forgo one ranged attack in your Attack action. Your next ranged hit this turn is a critical hit.");
+      }else if(action==="multiattack"){
+        const attacker=String(document.getElementById("multiattackAttacker").value||"").trim();
+        if(!attacker){showRollToast("Multiattack Defence",0,"Enter the attacker’s name first.");return;}
+        state.multiattackAttacker=attacker;state.multiattackActive=true;
+        showRollToast("Multiattack Defence",profBonus(),"After that attacker’s first hit or miss, your AC gains "+profBonus()+" against its later attacks this turn.");
+      }else if(action==="swift"){
+        showRollToast("Swift to Fly",0,"You use your bonus action to Disengage.");
+      }
+      queueSave();renderAll();
+    });});
     box.querySelectorAll("[data-run-res]").forEach(function(btn){btn.addEventListener("click",function(){const card=activeCards.find(function(c){return c.id===btn.dataset.runRes;});if(!card||!card.onRun||!canEdit)return;
       if(card.max&&Number(s.resourceUses[card.id]||0)>=card.max){showRollToast(card.title,0,"No uses left. Rest to get them back.");return;}
       card.onRun();});});
@@ -1431,6 +1656,8 @@
     document.getElementById("curHpVal").textContent=String(Number(s.currentHp??effMax));
     document.getElementById("maxHpVal").textContent=String(effMax);
     document.getElementById("tempHpVal").textContent=String(Number(s.tempHp||0));
+    const uncannyWrap=document.getElementById("uncannyDodgeWrap");
+    if(uncannyWrap)uncannyWrap.hidden=!canEdit||!hasUncannyDodge()||s.combatState.uncannyDodgeUsed;
     document.getElementById("exhaustionVal").textContent=exh+" / 6";
     document.getElementById("shadowVal").textContent=shad.total+(shad.scars?" ("+shad.scars+" scar)":"")+(shad.isAnguished?" · Anguished!":shad.isMiserable?" · Miserable":"");
 
@@ -1456,8 +1683,9 @@
     const valiantBonus=(callingSlug()==="captain"&&Number(currentChar.level||1)>=3)?Math.floor(pb/2):0;
     const strWillBonus=hasFeature("strength of will")?Math.max(1,modOf(s.abilities.wis)):0;
     ABILITIES.forEach(function(pair){
-      const key=pair[0], prof=Boolean(s.savingThrows[key]), extra=(key==="cha"?strWillBonus:0);
-      const bonus=modOf(s.abilities[key])+(prof?pb:valiantBonus)+extra+favouredDamageBonus();
+      const key=pair[0], prof=hasSaveProficiency(key), extra=(key==="cha"?strWillBonus:0);
+      const coverBonus=key==="dex"&&hasFeature("durin")&&s.combatState.durinsCover?1:0;
+      const bonus=modOf(s.abilities[key])+(prof?pb:valiantBonus)+extra+favouredDamageBonus()+coverBonus;
       const pill=document.createElement("div"); pill.className="save-pill";
       pill.innerHTML='<span class="save-label" data-save-key="'+key+'" data-inspect="save:'+key+'"><span class="dot'+(prof?' prof':'')+'"></span>'+key.toUpperCase()+'</span>'+
         '<button type="button" class="save-roll-btn" data-roll-spec=\''+esc(JSON.stringify({kind:"d20",label:key.toUpperCase()+" Saving Throw",bonus:bonus,roll:"save",ability:key}))+'\'>'+fmtMod(bonus)+'</button>';
@@ -1511,17 +1739,19 @@
       const finesse=/finesse/i.test(w.properties||"");
       const strM=modOf(s.abilities.str), dexM=modOf(s.abilities.dex);
       const useDex=isRanged&&hasFeature("fierce shot")?dexM>=strM:Boolean(w.ability==="dex"||isRanged||(finesse&&dexM>strM));
-      const abMod=useDex?dexM:strM;
+      const weaponCraft=weaponCraftFor(w);
+      const attackAbility=weaponCraft?weaponCraft.ability:(useDex?"dex":"str");
+      const abMod=modOf(s.abilities[attackAbility]||10);
       const hit=abMod+pb+((isRanged&&s.fightingStyle==="archery")?2:0)+(isRanged?0:meleeAttackBonus());
       let dmgBonus=abMod+(w.reward==="grievous"?1:0);
-      if(!useDex&&hasFeature("dour-handed"))dmgBonus+=1;
-      if(!isRanged)dmgBonus+=meleeDamageBonus(!useDex);
+      if(attackAbility==="str"&&hasFeature("dour-handed"))dmgBonus+=1;
+      if(!isRanged)dmgBonus+=meleeDamageBonus(attackAbility==="str");
       dmgBonus+=favouredDamageBonus();
       if(!isRanged&&s.fightingStyle==="duelling"&&equippedWeapons.length===1)dmgBonus+=2;
-      const wPayload={name:w.name,damage:w.damage||"1d6",dmgBonus:dmgBonus,keen:w.reward==="keen"||/keen/i.test(w.properties||""),fell:w.reward==="fell"||/fell/i.test(w.properties||""),gwf:s.fightingStyle==="great-weapon"&&!isRanged&&/two-handed|versatile/i.test(w.properties||"")};
+      const wPayload={id:w.id,name:w.name,damage:w.damage||"1d6",dmgBonus:dmgBonus,keen:w.reward==="keen"||/keen/i.test(w.properties||""),fell:w.reward==="fell"||/fell/i.test(w.properties||""),gwf:s.fightingStyle==="great-weapon"&&!isRanged&&/two-handed|versatile/i.test(w.properties||""),properties:w.properties||"",range:w.range||""};
       const tr=document.createElement("tr");
       tr.innerHTML='<td><strong>'+esc(w.name)+'</strong></td><td>'+esc(w.range||"5 ft.")+'</td>'+
-        '<td><button type="button" data-roll-spec=\''+esc(JSON.stringify({kind:"d20",label:w.name+" Attack",bonus:hit,weapon:wPayload,roll:"attack",ability:useDex?"dex":"str",ranged:isRanged,heavy:/heavy/i.test(w.properties||"")}))+'\'>'+fmtMod(hit)+'</button></td>'+
+        '<td><button type="button" data-roll-spec=\''+esc(JSON.stringify({kind:"d20",label:w.name+" Attack",bonus:hit,weapon:wPayload,roll:"attack",ability:attackAbility,ranged:isRanged,sneakEligible:isRanged||finesse,heavy:/heavy/i.test(w.properties||"")}))+'\'>'+fmtMod(hit)+'</button></td>'+
         '<td><button type="button" data-roll-spec=\''+esc(JSON.stringify({kind:"damage",label:w.name+" Damage",weaponName:w.name,dice:w.damage||"1d6",bonus:dmgBonus,sneakEligible:true,fell:wPayload.fell,gwf:wPayload.gwf}))+'\'>'+esc((w.damage||"1d6")+fmtMod(dmgBonus))+'</button></td>'+
         '<td><span class="prop-link" data-inspect="props:'+esc(w.properties||"")+'">'+esc(w.properties||"Standard")+'</span></td>';
       body.appendChild(tr);
@@ -1671,27 +1901,30 @@
     const strWillBonus=hasFeature("strength of will")?Math.max(1,modOf(s.abilities.wis)):0;
 
     if(kind==="ab"&&ability){
-      const sc=Number(s.abilities[arg]||10), m=modOf(sc), saveProf=Boolean(s.savingThrows[arg]);
+      const sc=Number(s.abilities[arg]||10), m=modOf(sc), saveProf=hasSaveProficiency(arg);
       const extra=(arg==="cha"?strWillBonus:0);
-      const saveMod=m+(saveProf?pb:valiantBonus)+extra;
+      const coverBonus=arg==="dex"&&hasFeature("durin")&&s.combatState.durinsCover?1:0;
+      const saveMod=m+(saveProf?pb:valiantBonus)+extra+coverBonus;
       title=ability[1];
       body='<p><strong>Ability Checks:</strong> '+esc(ability[2])+'</p>'+
         '<p><strong>Score:</strong> '+sc+' · <strong>Modifier:</strong> '+fmtMod(m)+' (click the modifier box on the card to roll an ability check).</p>'+
         '<p><strong>Saving Throw ('+arg.toUpperCase()+'):</strong> '+esc(ability[3])+' Your save bonus is <strong>'+fmtMod(saveMod)+'</strong>'+(saveProf?' (Proficient)':valiantBonus?' (Valiant: half proficiency)':'')+(extra?' + '+extra+' (Strength of Will)':'')+'.</p>';
     }else if(kind==="save"&&ability){
-      const sc=Number(s.abilities[arg]||10), m=modOf(sc), saveProf=Boolean(s.savingThrows[arg]);
+      const sc=Number(s.abilities[arg]||10), m=modOf(s.abilities[arg]), saveProf=hasSaveProficiency(arg);
       const extra=(arg==="cha"?strWillBonus:0);
-      const saveMod=m+(saveProf?pb:valiantBonus)+extra;
+      const coverBonus=arg==="dex"&&hasFeature("durin")&&s.combatState.durinsCover?1:0;
+      const saveMod=m+(saveProf?pb:valiantBonus)+extra+coverBonus;
       const src=findProfSource(s.proficiencySources,"save:"+arg);
       const hasShadowAdv=(s.shadowAdvantages||[]).includes(arg);
       title=ability[1]+" Saving Throw";
       body='<p>'+esc(ability[3])+'</p>'+
         '<p><strong>Modifier:</strong> '+fmtMod(m)+(saveProf?' + '+pb+' Proficiency':valiantBonus?' + '+valiantBonus+' Valiant':'')+(extra?' + '+extra+' Strength of Will (WIS)':'')+' = <strong>'+fmtMod(saveMod)+'</strong>.</p>'+
         (src?'<p><strong>Source:</strong> '+esc(src)+'</p>':'')+
+        (coverBonus?'<p><strong>Durin’s Way:</strong> Half or three-quarters cover adds +1 to Dexterity saves.</p>':'')+
         (hasShadowAdv?'<p><strong>Shadow Advantage:</strong> You have Advantage on '+arg.toUpperCase()+' saving throws against Shadow.</p>':'')+
         '<p class="muted">Click the '+fmtMod(saveMod)+' button next to '+arg.toUpperCase()+' to roll this saving throw (right-click for Advantage/Disadvantage).</p>';
     }else if(kind==="savingThrows"){
-      const profList=ABILITIES.filter(function(a){return s.savingThrows[a[0]];}).map(function(a){return a[1];});
+      const profList=ABILITIES.filter(function(a){return hasSaveProficiency(a[0]);}).map(function(a){return a[1];});
       title="Saving Throws";
       body='<p>Roll <strong>d20 + ability modifier</strong> (plus your Proficiency Bonus of '+fmtMod(pb)+' if proficient) to resist hazards, attacks, or Shadow effects.</p>'+
         '<p><strong>Proficient Saves:</strong> '+esc(profList.length?profList.join(", "):"None")+'.</p>'+
@@ -1918,16 +2151,30 @@
     if(!canEdit||blockedBecauseDead())return;
     const con=modOf(currentChar.sheet.abilities.con), die=currentChar.sheet.hitDie||"1d8";
     const cal=callingSlug(), lvl=Number(currentChar.level||1), isMessenger10=cal==="messenger"&&lvl>=10;
+    const healer=cal==="scholar"&&lvl>=2, healerDie=lvl>=9?8:6, healerLimit=profBonus()*2, wiseHeal=healer&&hasFeature("wise leechcraft")?Math.max(1,modOf(currentChar.sheet.abilities.wis)):0;
+    let rolledHitDice=0;
     const sides=Number((die.match(/d(\d+)/)||[0,8])[1]), maxHd=hasFeature("tough as old tree");
     openModal("Take a Short Rest",
       '<p>Catch your breath and bind wounds. Roll a Hit Die (<strong>'+esc(die)+' '+fmtMod(con)+' CON</strong>'+(maxHd?' — <em>Tough as Old Tree-Roots</em> gives max '+sides:'')+'). Each roll spends one die and heals straight away. Using your own dice? Enter the number spent and HP healed.</p>'+
       '<p style="margin-top:8px"><strong id="srLeft">Hit Dice left: '+hitDiceLeft()+' / '+hitDiceTotal()+'</strong> <span class="muted" id="srResult"></span></p>'+
       '<div style="display:flex;gap:8px;align-items:center;margin-top:10px"><button type="button" id="rollHitDieBtn">Roll '+esc(die)+fmtMod(con)+'</button></div>'+
       '<div style="display:flex;gap:8px;align-items:center;margin-top:8px;flex-wrap:wrap"><label>Own dice spent <input id="srDiceInput" type="number" min="0" value="0" style="width:70px"></label><label>HP healed <input id="srHealInput" type="number" min="0" value="0" style="width:70px"></label></div>'+
+      (healer?'<div class="lvl-box"><strong>Hands of a Healer (d'+healerDie+')</strong><p class="muted">Choose up to '+healerLimit+' friendly creatures who spent Hit Dice. Roll one extra d'+healerDie+' per Hit Die spent.'+(wiseHeal?' Healing Tradition adds '+wiseHeal+' HP per die.':'')+'</p><label><input id="handsSelfTarget" type="checkbox"> I receive the extra healing for my Hit Dice</label><div class="manage-grid" style="margin-top:6px"><label>Other allies targeted<input id="handsOtherTargets" type="number" min="0" max="'+healerLimit+'" value="0"></label><label>Other allies’ total Hit Dice spent<input id="handsOtherDice" type="number" min="0" value="0"></label></div></div>':'')+
       '<p class="muted" style="margin-top:8px">Short rests take 8 hours while travelling (or 1 hour after 24 hours stopped). Resets Leadership, Surge of Vigour, Craft Slots, Royalty Revealed, Baruk Khazâd!, Stone-Hard'+(isMessenger10?', and reduces Exhaustion by 1 (Messenger 10th)':'')+'.</p>',
       [{label:"Cancel"},{label:"Complete Short Rest",primary:true,onClick:function(){
         const heal=Math.max(0,Number(document.getElementById("srHealInput").value||0)), dice=Math.max(0,Math.floor(Number(document.getElementById("srDiceInput").value||0))), s=currentChar.sheet;
         if(dice>hitDiceLeft()||(heal>0&&!dice)){document.getElementById("srResult").textContent=dice>hitDiceLeft()?"You do not have that many Hit Dice.":"Enter how many Hit Dice you spent.";return false;}
+        let handsSelf=0,handsOthers=0,otherTargets=0;
+        if(healer){
+          const selfTarget=document.getElementById("handsSelfTarget").checked;
+          otherTargets=Math.max(0,Math.floor(Number(document.getElementById("handsOtherTargets").value||0)));
+          handsSelf=selfTarget?rolledHitDice+dice:0;
+          handsOthers=Math.max(0,Math.floor(Number(document.getElementById("handsOtherDice").value||0)));
+          if(otherTargets+(selfTarget?1:0)>healerLimit){document.getElementById("srResult").textContent="Hands of a Healer can target up to "+healerLimit+" creatures.";return false;}
+          if(handsOthers&&!otherTargets){document.getElementById("srResult").textContent="Choose at least one other ally to receive the extra healing.";return false;}
+          if(otherTargets&&handsOthers<otherTargets){document.getElementById("srResult").textContent="Each other target must have spent at least one Hit Die.";return false;}
+          if(selfTarget&&!handsSelf){document.getElementById("srResult").textContent="You must spend at least one Hit Die to receive the extra healing.";return false;}
+        }
         spendHitDice(dice);
         s.resourceUses.leadership=0; s.resourceUses.surge=0; s.resourceUses.craftSlots=0;
         s.resourceUses.baruk=0; s.resourceUses.stoneHard=0; s.resourceUses.royalty=0;
@@ -1936,6 +2183,13 @@
         s.situations={}; nextBoost=null;
         if(isMessenger10)s.exhaustion=Math.max(0,Number(s.exhaustion||0)-1);
         if(heal)s.currentHp=Math.min(maxHpNow(),Number(s.currentHp||0)+heal);
+        if(handsSelf||handsOthers){
+          const rollHealerDice=function(count){let total=0;const rolls=[];for(let i=0;i<count;i++){const r=Math.floor(Math.random()*healerDie)+1;rolls.push(r);total+=r+wiseHeal;}return{total:total,rolls:rolls};};
+          const own=rollHealerDice(handsSelf), others=rollHealerDice(handsOthers), rolls=own.rolls.concat(others.rolls);
+          s.currentHp=Math.min(maxHpNow(),Number(s.currentHp||0)+own.total);
+          if(window.SPDice&&rolls.length)SPDice.rollVisual(rolls.map(function(v){return{sides:healerDie,value:v,kept:true};}));
+          showRollToast("Hands of a Healer",own.total+others.total,"You regain "+own.total+" extra HP ["+own.rolls.join("+")+"]; other allies share "+others.total+" extra HP across "+otherTargets+" target(s) ["+others.rolls.join("+")+"]"+(wiseHeal?" · Includes +"+wiseHeal+" per die from Healing Tradition.":""));
+        }
         queueSave(); renderAll();
       }}]
     );
@@ -1944,6 +2198,7 @@
       const r=maxHd?sides:(Math.floor(Math.random()*sides)+1), heal=Math.max(0,r+con);
       if(window.SPDice)SPDice.rollVisual([{sides:sides,value:r,kept:true}]);
       spendHitDice(1);
+      rolledHitDice++;
       currentChar.sheet.currentHp=Math.min(maxHpNow(),Number(currentChar.sheet.currentHp||0)+heal);
       queueSave();renderAll();
       document.getElementById("srLeft").textContent="Hit Dice left: "+hitDiceLeft()+" / "+hitDiceTotal();
@@ -2051,7 +2306,7 @@
       queueSave();renderAll();return;
     }
     const rollEl=e.target.closest("[data-roll-spec]");
-    if(rollEl){const spec=JSON.parse(rollEl.dataset.rollSpec);if(spec.sneakEligible)spec.sneak=document.getElementById("sneakToggle").checked;executeRoll(spec,"auto");return;}
+    if(rollEl){const spec=JSON.parse(rollEl.dataset.rollSpec);if(spec.sneakEligible)spec.sneak=document.getElementById("sneakToggle").checked;if(spec.roll==="attack")startAttackRoll(spec);else executeRoll(spec,"auto");return;}
     const itemInfo=e.target.closest("[data-item-info]"); if(itemInfo){openItemModal(itemInfo.dataset.itemInfo);return;}
     const editHpEl=e.target.closest("[data-edit-hp]");
     if(editHpEl&&canEdit){startInlineHpEdit(editHpEl.dataset.editHp);return;}

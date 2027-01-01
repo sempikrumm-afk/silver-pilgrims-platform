@@ -6,11 +6,14 @@
 
   const TOP = ["name", "culture", "subculture", "background", "calling", "standard_of_living", "portrait_url", "level"];
   const VALUES = ["subclass", "fightingStyle", "hitDie", "speed", "craftSlots", "armorProfs", "weaponProfs",
-    "toolLangs", "shadowPath", "shadowAdvantages", "bonds", "proficiencySources", "draftSnapshot"];
+    "toolLangs", "shadowPath", "shadowAdvantages", "bonds", "proficiencySources", "draftSnapshot",
+    "hunterPrey", "defensiveTactic", "stoutResistanceSave", "weaponCraft"];
   const LABELS = { name: "Name", culture: "Culture", subculture: "Subculture", background: "Background",
     calling: "Calling", standard_of_living: "Standard of living", level: "Level", subclass: "Calling path",
     fightingStyle: "Fighting style", hitDie: "Hit Die", speed: "Speed", craftSlots: "Craft slots",
-    armorProfs: "Armour proficiencies", weaponProfs: "Weapon proficiencies", toolLangs: "Tools and languages" };
+    armorProfs: "Armour proficiencies", weaponProfs: "Weapon proficiencies", toolLangs: "Tools and languages",
+    hunterPrey: "Hunter’s Prey", defensiveTactic: "Defensive Tactics",
+    stoutResistanceSave: "Stout Resistance saving throw", weaponCraft: "Weapon-Craft choice" };
 
   const copy = function (v) { return v === undefined ? undefined : JSON.parse(JSON.stringify(v)); };
   const same = function (a, b) { return JSON.stringify(a) === JSON.stringify(b); };
@@ -92,7 +95,12 @@
     const lines = [], signed = function (n) { return (n > 0 ? "+" : "") + n; };
     const show = function (k, v) { if (LABELS[k]) lines.push(LABELS[k] + ": " + (v === "" || v == null ? "none" : v)); };
     Object.keys(p.top).forEach(function (k) { if (k === "portrait_url") lines.push("New portrait"); else show(k, p.top[k]); });
-    Object.keys(p.values).forEach(function (k) { show(k, p.values[k]); });
+    Object.keys(p.values).forEach(function (k) {
+      if (k === "weaponCraft") {
+        const choice = p.values[k] || {};
+        lines.push("Weapon-Craft: " + (choice.weaponName || "none") + (choice.ability ? " (" + choice.ability.toUpperCase() + ")" : ""));
+      } else show(k, p.values[k]);
+    });
     Object.keys(p.abilities).forEach(function (k) { lines.push(k.toUpperCase() + " " + signed(p.abilities[k])); });
     if (p.maxHp) lines.push("Maximum HP " + signed(p.maxHp));
     [["skills", "Skill"], ["saves", "Saving throw"]].forEach(function (pair) {
