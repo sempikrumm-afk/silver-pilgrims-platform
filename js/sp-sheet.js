@@ -354,6 +354,9 @@
     if(spec.skill==="stealth"&&currentChar.sheet.inventory.some(function(i){return i.equipped&&i.category==="Armor"&&/stealth/i.test(i.properties||"");}))dis.push("Armour");
     if(spec.heavy&&/hobbit/i.test(currentChar.culture||""))dis.push("Heavy weapon");
     if(hasFeature("war-hardened")&&(spec.initiative||(type!=="attack"&&ab==="str")))adv.push("War-Hardened");
+    const virtueSaves={cha:["Stout-Hearted","Against the Unseen","Strength of Will"],con:["Endurance of the Ranger"],int:["Untameable Spirit"]};
+    if(type==="save")(virtueSaves[ab]||[]).forEach(function(name){if(hasFeature(name))adv.push(name);});
+    if((spec.skill==="riddle"||spec.skill==="insight")&&hasFeature("a dangerous gift"))adv.push("A Dangerous Gift");
     return{adv:adv,dis:dis};
   }
 
@@ -380,12 +383,13 @@
       const critMin=(spec.weapon&&spec.weapon.keen)?19:20;
       const misFail=shad.isMiserable&&kept<=2;
       const isCrit=Boolean(spec.weapon&&kept>=critMin)&&!misFail, isFumble=kept===1||misFail;
-      const total=kept+Number(spec.bonus||0);
+      const reliable=Boolean(spec.proficient)&&callingSlug()==="treasure-hunter"&&Number(currentChar.level||1)>=10&&kept<10;
+      const total=(reliable?10:kept)+Number(spec.bonus||0);
       const diceVis=eff==="normal"?[{sides:20,value:r1,kept:true,crit:isCrit}]:[{sides:20,value:r1,kept:r1===kept,crit:isCrit&&r1===kept},{sides:20,value:r2,kept:r2===kept,crit:isCrit&&r2===kept}];
       if(window.SPDice)SPDice.rollVisual(diceVis);
       pendingCritWeapon=isCrit?spec.weapon:null;
       let detail=(eff==="normal"?"d20 ("+r1+")":(eff==="adv"?"Advantage ["+r1+", "+r2+"] → "+kept:"Disadvantage ["+r1+", "+r2+"] → "+kept))+" "+fmtMod(Number(spec.bonus||0));
-      detail+=resolved.note;
+      detail+=resolved.note+(reliable?" · Reliable Talent: d20 counts as 10":"");
       const tag=isCrit?"CRITICAL HIT!":misFail?"Miserable (1–2 Fail)":isFumble?"Nat 1":"";
       const extraHtml=isCrit&&spec.weapon?'<button type="button" class="primary" id="rollCritDmgBtn">Roll Critical Damage (2× Dice)</button>':"";
       showRollToast(spec.label,total,detail,tag,extraHtml);
@@ -443,12 +447,19 @@
   }
   function closeModal(){document.getElementById("sheetModal").hidden=true;}
 
+  function errandBonus(){return callingSlug()==="messenger"&&Number(currentChar.level||1)>=3?Math.floor(profBonus()/2):0;}
+  function isProficient(key){return Boolean(currentChar.sheet.skills[key])||currentChar.sheet.expertise.includes(key);}
   function skillBonusOf(key){
-    const sk=(DATA.SKILLS||[]).find(function(x){return x[0]===key;});
-    if(!sk)return modOf(currentChar.sheet.abilities.wis);
-    const isExp=currentChar.sheet.expertise.includes(key), isProf=Boolean(currentChar.sheet.skills[key])||isExp;
-    return modOf(currentChar.sheet.abilities[sk[1]])+(isExp?profBonus()*2:isProf?profBonus():0);
+    const a=currentChar.sheet.abilities, sk=(DATA.SKILLS||[]).find(function(x){return x[0]===key;});
+    if(!sk)return modOf(a.wis);
+    const isExp=currentChar.sheet.expertise.includes(key);
+    let bonus=modOf(a[sk[1]])+(isExp?profBonus()*2:isProficient(key)?profBonus():errandBonus());
+    if((key==="insight"||key==="perception")&&hasFeature("cunning eye"))bonus+=Math.max(0,modOf(a.int));
+    if(key==="medicine"&&hasFeature("wise leechcraft"))bonus+=Math.max(1,modOf(a.wis));
+    return bonus;
   }
+  // Captain 6th level: Charisma modifier on melee weapon damage.
+  function auraOfValour(){return callingSlug()==="captain"&&Number(currentChar.level||1)>=6?Math.max(0,modOf(currentChar.sheet.abilities.cha)):0;}
 
   function spendCraftSlot(){
     const s=currentChar.sheet, cal=callingSlug(), lvl=Number(currentChar.level||1);
@@ -639,9 +650,19 @@
           const obj=RULES.SUBCLASSES[cal].options.find(function(o){return o.id===s.subclass;});
           if(obj&&obj.lvl3)obj.lvl3.forEach(function(f){s.features.push({title:obj.name+": "+f.title,kind:"calling",desc:f.desc});});
           if(cal==="champion"&&s.subclass==="slayer"){s.maxHp+=3;s.currentHp+=3;}
-          if(cal==="champion"&&s.subclass==="sharp-shooter"){s.skills.perception=true;s.proficiencySources["skill:perception"]="Sharp-Shooter (Lv 3)";}
-          if(cal==="warden"&&s.subclass==="forayer"){s.skills.stealth=true;s.proficiencySources["skill:stealth"]="Forayer Oath (Lv 3)";}
-          if(cal==="warden"&&s.subclass==="hunter"){s.skills.hunting=true;s.proficiencySources["skill:hunting"]="Hunter Oath (Lv 3)";}
+          // "Already proficient" means the proficiency bonus is doubled instead.
+          const grant=function(key,source){if(isProficient(key)){if(!s.expertise.includes(key))s.expertise.push(key);}else s.skills[key]=true;s.proficiencySources["skill:"+key]=source;};
+          const addProf=function(field,name){const have=String(s[field]||"");if(!have.toLowerCase().includes(name.toLowerCase()))s[field]=[have,name].filter(Boolean).join(", ");};
+          if(s.subclass==="sharp-shooter")grant("perception","Sharp-Shooter (Lv 3)");
+          if(s.subclass==="forayer")grant("stealth","Forayer Oath (Lv 3)");
+          if(s.subclass==="hunter")grant("hunting","Hunter Oath (Lv 3)");
+          if(s.subclass==="healing"){grant("medicine","Healing Tradition (Lv 3)");addProf("toolLangs","Herbalism kit");}
+          if(s.subclass==="lore"){grant("oldLore","Lore Tradition (Lv 3)");addProf("toolLangs","Calligrapher’s supplies");}
+          if(s.subclass==="herald"){addProf("armorProfs","Medium Armour");addProf("armorProfs","Shields");addProf("weaponProfs","Martial Weapons");}
+          if(s.subclass==="counsellor"){
+            const first=document.getElementById("wizCouns1").value, second=document.getElementById("wizCouns2").value;
+            grant(first,"Counsellor (Lv 3)"); if(second!==first)grant(second,"Counsellor (Lv 3)");
+          }
         }
         if(ch.includes("subclassFeature")&&RULES.SUBCLASSES[cal]&&s.subclass){
           const obj=RULES.SUBCLASSES[cal].options.find(function(o){return o.id===s.subclass;});
@@ -744,7 +765,16 @@
     });
     const subSel=document.getElementById("wizSubclassSel");
     if(subSel){
-      const updSub=function(){const o=RULES.SUBCLASSES[cal].options.find(function(x){return x.id===subSel.value;});document.getElementById("wizSubPreview").innerHTML=o&&o.lvl3?o.lvl3.map(function(f){return "• <strong>"+esc(f.title)+":</strong> "+esc(f.desc);}).join("<br>"):"";};
+      const updSub=function(){
+        const o=RULES.SUBCLASSES[cal].options.find(function(x){return x.id===subSel.value;});
+        let html=o&&o.lvl3?o.lvl3.map(function(f){return "• <strong>"+esc(f.title)+":</strong> "+esc(f.desc);}).join("<br>"):"";
+        if(o&&o.id==="counsellor"){
+          const picks=["deception","insight","intimidation","performance","persuasion","riddle"];
+          const select=function(id,chosen){return '<select id="'+id+'">'+picks.map(function(k){const sk=(DATA.SKILLS||[]).find(function(x){return x[0]===k;});return '<option value="'+k+'"'+(k===chosen?' selected':'')+'>'+esc(sk?sk[2]:k)+'</option>';}).join("")+'</select>';};
+          html+='<div class="manage-grid" style="margin-top:8px"><label>First skill'+select("wizCouns1","insight")+'</label><label>Second skill'+select("wizCouns2","persuasion")+'</label></div>';
+        }
+        document.getElementById("wizSubPreview").innerHTML=html;
+      };
       subSel.addEventListener("change",updSub); updSub();
     }
     const stSel=document.getElementById("wizStyleSel");
@@ -993,7 +1023,7 @@
         }
         const conf=CRAFT_ROLLS[btn.dataset.craftRoll]; if(!conf)return;
         if(!spendCraftSlot())return;
-        executeRoll({kind:"d20",label:conf.btn+" (Craft)",bonus:skillBonusOf(conf.skill),roll:"check",skill:conf.skill,ability:((DATA.SKILLS||[]).find(function(x){return x[0]===conf.skill;})||[])[1]},"auto");
+        executeRoll({kind:"d20",label:conf.btn+" (Craft)",bonus:skillBonusOf(conf.skill),roll:"check",skill:conf.skill,proficient:isProficient(conf.skill),ability:((DATA.SKILLS||[]).find(function(x){return x[0]===conf.skill;})||[])[1]},"auto");
         queueSave(); renderAll();
       });
     });
@@ -1070,16 +1100,43 @@
     }
   }
 
-  function populateQuickGear(){
-    const sel=document.getElementById("quickGearSelect");
-    if(!sel||sel.options.length>1)return;
-    sel.add(new Option("Choose gear to buy or add…",""));
-    Object.values(DATA.WEAPONS||{}).forEach(function(w){sel.add(new Option("Weapon: "+w.name+" ("+w.damage+(w.cost?", "+w.cost:"")+")","W:"+w.name));});
-    Object.values(DATA.ARMOURS||{}).forEach(function(a){sel.add(new Option((a.category==="Shield"?"Shield: ":"Armour: ")+a.name+" ("+(a.category==="Shield"?"+2 AC":"AC "+a.acBase)+(a.cost?", "+a.cost:"")+")","A:"+a.name));});
-    Object.keys(DATA.EXTRA_GEAR||{}).forEach(function(k){
-      const it=DATA.EXTRA_GEAR[k];
-      sel.add(new Option(it.category+": "+it.name+(it.cost?" ("+it.cost+")":""),"E:"+k));
-    });
+  const GEAR_CATEGORIES=["Weapons & Ammunition","Armour & Shields","Camp & Light","Food & Pipe-weed","Packs & Containers","Climbing & Outdoors","Clothing & Writing","Tools","Music & Games","Mounts & Vehicles","Other Gear"];
+  let gearCategory=GEAR_CATEGORIES[0];
+  function gearCategoryOf(it){
+    const n=String(it.name||"").toLowerCase();
+    if(it.category==="Weapon"||/^arrows/.test(n))return GEAR_CATEGORIES[0];
+    if(it.category==="Armor"||it.category==="Shield")return GEAR_CATEGORIES[1];
+    if((DATA.INSTRUMENTS||[]).includes(it.name)||(DATA.GAMING_SETS||[]).some(function(g){return n===g.toLowerCase()+" set";}))return "Music & Games";
+    if(it.category==="Tool")return "Tools";
+    if(it.category==="Mount"||/saddle|bit and bridle|^cart|^wagon|^sled|^feed/.test(n))return "Mounts & Vehicles";
+    if(/ration|pipe-weed|remedy/.test(n))return "Food & Pipe-weed";
+    if(/backpack|barrel|basket|bottle, glass|bucket|^case|chest|flask or|jug|pouch|^sack|quiver|vial|waterskin/.test(n))return "Packs & Containers";
+    if(/bedroll|blanket|candle|lamp|lantern|^oil|tinderbox|torches|tent|mess kit|pot or pan/.test(n))return "Camp & Light";
+    if(/rope|chain|climber|crowbar|grappling|piton|ladder|^pole|shovel|^pick,|block and tackle|fishing|hunting trap|hammer, utility|portable ram|caltrops|whetstone|manacles|^lock/.test(n))return "Climbing & Outdoors";
+    if(/clothes|robes|handkerchief|signet|soap|^ink|parchment|^book|chalk|sealing wax/.test(n))return "Clothing & Writing";
+    return "Other Gear";
+  }
+  function gearCatalogue(){
+    return [["W:",DATA.WEAPONS],["A:",DATA.ARMOURS],["E:",DATA.EXTRA_GEAR]].reduce(function(all,pair){
+      Object.keys(pair[1]||{}).forEach(function(k){all.push({key:pair[0]+k,item:pair[1][k]});});
+      return all;
+    },[]);
+  }
+  function renderGearBrowser(){
+    const box=document.getElementById("gearResults"); if(!box)return;
+    const query=document.getElementById("gearSearch").value.trim().toLowerCase(), all=gearCatalogue(), scroll=box.scrollTop;
+    document.getElementById("gearCats").innerHTML=GEAR_CATEGORIES.map(function(c){return '<button type="button" data-gear-cat="'+esc(c)+'" aria-pressed="'+(!query&&c===gearCategory)+'">'+esc(c)+'</button>';}).join("");
+    // A search looks through every category; otherwise show the chosen one.
+    const found=all.filter(function(g){return query?(g.item.name+" "+(g.item.properties||"")).toLowerCase().includes(query):gearCategoryOf(g.item)===gearCategory;})
+      .sort(function(a,b){return a.item.name.localeCompare(b.item.name);});
+    box.innerHTML=found.length?found.map(function(g){
+      const it=g.item, weight=Math.round(Number(it.load||0)*Number(it.qty||1)*10)/10;
+      const facts=[it.damage?it.damage+" damage":"",it.acBase?(it.category==="Shield"?"+"+it.acBase+" AC":"AC "+it.acBase):"",it.properties,weight+" lb",it.cost&&it.cost!=="—"?it.cost:""].filter(Boolean).join(" · ");
+      return '<div class="inv-item"><div><strong>'+esc(it.name)+'</strong><small>'+esc(facts)+(it.desc?'<br>'+esc(it.desc):'')+'</small></div><div style="display:flex;gap:6px;flex-shrink:0">'+
+        (parseCostCopper(it.cost)==null?'':'<button type="button" class="primary" data-gear-buy="'+esc(g.key)+'">Buy</button>')+
+        '<button type="button" data-gear-add="'+esc(g.key)+'">Add free</button></div></div>';
+    }).join(""):'<p class="muted">Nothing matches. Try another word, or use + Custom item.</p>';
+    box.scrollTop=scroll;
   }
 
   function ensureShopControls(){
@@ -1105,21 +1162,10 @@
         });
       });
     }
-    if(!document.getElementById("buyGearBtn")){
-      const addBtn=document.getElementById("quickAddGearBtn");
-      const buyBtn=document.createElement("button");
-      buyBtn.id="buyGearBtn"; buyBtn.type="button"; buyBtn.className="primary";
-      buyBtn.textContent="Buy (Spend Coins)";
-      addBtn.textContent="+ Add (Free)";
-      addBtn.className="";
-      addBtn.parentElement.insertBefore(buyBtn, addBtn);
-      buyBtn.addEventListener("click",function(){handleGearAdd(true);});
-    }
   }
 
-  function handleGearAdd(spendCoins){
-    if(!canEdit)return;
-    const val=document.getElementById("quickGearSelect").value; if(!val)return;
+  function handleGearAdd(val,spendCoins){
+    if(!canEdit||!val)return;
     const kind=val.slice(0,2), key=val.slice(2);
     let rec=null;
     if(kind==="W:"&&DATA.WEAPONS[key])rec=DATA.WEAPONS[key];
@@ -1139,7 +1185,7 @@
       currentChar.sheet.coins={g:Math.floor(rem/100),s:Math.floor((rem%100)/10),c:rem%10};
     }
     currentChar.sheet.inventory.push(item);
-    document.getElementById("quickGearSelect").value="";
+    document.getElementById("gearStatus").textContent=(spendCoins?"Bought ":"Added ")+item.name+".";
     queueSave(); renderAll();
   }
 
@@ -1159,7 +1205,7 @@
 
   function renderAll(){
     ensureSheetDefaults(currentChar);
-    populateQuickGear();
+    renderGearBrowser();
     ensureShopControls();
     const s=currentChar.sheet, pb=profBonus(), exh=Math.max(0,Math.min(6,Number(s.exhaustion||0)));
     const shad=getShadowState(), enc=getEncumbranceState();
@@ -1210,7 +1256,7 @@
       const key=pair[0], label=pair[1], score=Number(s.abilities[key]||10), m=modOf(score);
       const card=document.createElement("div"); card.className="stat-card carved"; card.dataset.inspect="ab:"+key;
       card.innerHTML='<span class="stat-label">'+label+'</span>'+
-        '<button type="button" class="stat-mod" data-roll-spec=\''+esc(JSON.stringify({kind:"d20",label:label+" Check",bonus:m,roll:"check",ability:key}))+'\'>'+fmtMod(m)+'</button>'+
+        '<button type="button" class="stat-mod" data-roll-spec=\''+esc(JSON.stringify({kind:"d20",label:label+" Check",bonus:m+errandBonus(),roll:"check",ability:key}))+'\'>'+fmtMod(m+errandBonus())+'</button>'+
         '<span class="stat-score">'+score+'</span>';
       abBox.appendChild(card);
     });
@@ -1235,16 +1281,15 @@
 
     const skillsBox=document.getElementById("skillsList"); skillsBox.replaceChildren();
     const skillTotals={};
-    const errandBonus=(callingSlug()==="messenger"&&Number(currentChar.level||1)>=3)?Math.floor(pb/2):0;
     (DATA.SKILLS||[]).forEach(function(sk){
-      const key=sk[0], ab=sk[1], label=sk[2], isExp=s.expertise.includes(key), isProf=Boolean(s.skills[key])||isExp;
-      const bonus=modOf(s.abilities[ab])+(isExp?pb*2:isProf?pb:errandBonus);
+      const key=sk[0], ab=sk[1], label=sk[2], isExp=s.expertise.includes(key), isProf=isProficient(key);
+      const bonus=skillBonusOf(key);
       skillTotals[key]=bonus;
       const row=document.createElement("div"); row.className="skill-row";
       row.innerHTML='<button type="button" data-toggle-skill="'+key+'" style="padding:2px;border:0;box-shadow:none;background:transparent"><span class="dot'+(isExp?' exp':isProf?' prof':'')+'"></span></button>'+
         '<span class="skill-mod">'+ab.toUpperCase()+'</span>'+
         '<span class="skill-name" data-inspect="skill:'+key+'">'+label+'</span>'+
-        '<button type="button" class="skill-btn" data-roll-spec=\''+esc(JSON.stringify({kind:"d20",label:label,bonus:bonus,roll:"check",ability:ab,skill:key}))+'\'>'+fmtMod(bonus)+'</button>';
+        '<button type="button" class="skill-btn" data-roll-spec=\''+esc(JSON.stringify({kind:"d20",label:label,bonus:bonus,roll:"check",ability:ab,skill:key,proficient:isProf}))+'\'>'+fmtMod(bonus)+'</button>';
       skillsBox.appendChild(row);
     });
 
@@ -1270,22 +1315,24 @@
     const equippedWeapons=s.inventory.filter(function(i){return i.equipped&&i.category==="Weapon";});
     equippedWeapons.forEach(function(w){
       const isRanged=/\//.test(w.range||"")&&!/thrown/i.test(w.properties||"");
-      const finesse=/finesse/i.test(w.properties||"")||(isRanged&&hasFeature("fierce shot"));
+      const finesse=/finesse/i.test(w.properties||"");
       const strM=modOf(s.abilities.str), dexM=modOf(s.abilities.dex);
-      const abMod=(w.ability==="dex"||isRanged||(finesse&&dexM>strM))?dexM:strM;
+      const useDex=isRanged&&hasFeature("fierce shot")?dexM>=strM:Boolean(w.ability==="dex"||isRanged||(finesse&&dexM>strM));
+      const abMod=useDex?dexM:strM;
       const hit=abMod+pb+((isRanged&&s.fightingStyle==="archery")?2:0);
       let dmgBonus=abMod+(w.reward==="grievous"?1:0);
-      if(!isRanged&&abMod===strM&&hasFeature("dour-handed"))dmgBonus+=1;
+      if(!useDex&&hasFeature("dour-handed"))dmgBonus+=1;
+      if(!isRanged)dmgBonus+=auraOfValour();
       if(!isRanged&&s.fightingStyle==="duelling"&&equippedWeapons.length===1)dmgBonus+=2;
       const wPayload={name:w.name,damage:w.damage||"1d6",dmgBonus:dmgBonus,keen:w.reward==="keen"||/keen/i.test(w.properties||""),fell:w.reward==="fell"||/fell/i.test(w.properties||""),gwf:s.fightingStyle==="great-weapon"&&!isRanged&&/two-handed|versatile/i.test(w.properties||"")};
       const tr=document.createElement("tr");
       tr.innerHTML='<td><strong>'+esc(w.name)+'</strong></td><td>'+esc(w.range||"5 ft.")+'</td>'+
-        '<td><button type="button" data-roll-spec=\''+esc(JSON.stringify({kind:"d20",label:w.name+" Attack",bonus:hit,weapon:wPayload,roll:"attack",ability:(w.ability==="dex"||isRanged||(finesse&&dexM>strM))?"dex":"str",heavy:/heavy/i.test(w.properties||"")}))+'\'>'+fmtMod(hit)+'</button></td>'+
+        '<td><button type="button" data-roll-spec=\''+esc(JSON.stringify({kind:"d20",label:w.name+" Attack",bonus:hit,weapon:wPayload,roll:"attack",ability:useDex?"dex":"str",heavy:/heavy/i.test(w.properties||"")}))+'\'>'+fmtMod(hit)+'</button></td>'+
         '<td><button type="button" data-roll-spec=\''+esc(JSON.stringify({kind:"damage",label:w.name+" Damage",weaponName:w.name,dice:w.damage||"1d6",bonus:dmgBonus,sneakEligible:true,fell:wPayload.fell,gwf:wPayload.gwf}))+'\'>'+esc((w.damage||"1d6")+fmtMod(dmgBonus))+'</button></td>'+
         '<td><span class="prop-link" data-inspect="props:'+esc(w.properties||"")+'">'+esc(w.properties||"Standard")+'</span></td>';
       body.appendChild(tr);
     });
-    const uHit=modOf(s.abilities.str)+pb, uDmg=Math.max(1,1+modOf(s.abilities.str));
+    const uHit=modOf(s.abilities.str)+pb, uDmg=Math.max(1,1+modOf(s.abilities.str))+auraOfValour();
     const uTr=document.createElement("tr");
     uTr.innerHTML='<td>Unarmed Strike</td><td>5 ft.</td>'+
       '<td><button type="button" data-roll-spec=\''+esc(JSON.stringify({kind:"d20",label:"Unarmed Strike",roll:"attack",ability:"str",bonus:uHit,weapon:{name:"Unarmed Strike",damage:"1d1",dmgBonus:uDmg-1}}))+'\'>'+fmtMod(uHit)+'</button></td>'+
@@ -1647,7 +1694,7 @@
   document.getElementById("oppAttackBtn").addEventListener("click",function(){
     const w=currentChar.sheet.inventory.find(function(i){return i.equipped&&i.category==="Weapon"&&!/\//.test(i.range||"");});
     const ab=w&&/finesse/i.test(w.properties||"")?Math.max(modOf(currentChar.sheet.abilities.str),modOf(currentChar.sheet.abilities.dex)):modOf(currentChar.sheet.abilities.str);
-    executeRoll({kind:"d20",label:"Opportunity Attack ("+(w?w.name:"Unarmed")+")",bonus:ab+profBonus(),weapon:w?{name:w.name,damage:w.damage||"1d6",dmgBonus:ab,keen:w.reward==="keen",fell:w.reward==="fell"}:null,roll:"attack",ability:w&&/finesse/i.test(w.properties||"")&&modOf(currentChar.sheet.abilities.dex)>modOf(currentChar.sheet.abilities.str)?"dex":"str",heavy:Boolean(w&&/heavy/i.test(w.properties||""))},"auto");
+    executeRoll({kind:"d20",label:"Opportunity Attack ("+(w?w.name:"Unarmed")+")",bonus:ab+profBonus(),weapon:w?{name:w.name,damage:w.damage||"1d6",dmgBonus:ab+auraOfValour(),keen:w.reward==="keen",fell:w.reward==="fell"}:null,roll:"attack",ability:w&&/finesse/i.test(w.properties||"")&&modOf(currentChar.sheet.abilities.dex)>modOf(currentChar.sheet.abilities.str)?"dex":"str",heavy:Boolean(w&&/heavy/i.test(w.properties||""))},"auto");
   });
 
   document.getElementById("manageGearToggleBtn").addEventListener("click",function(){manageGearOpen=!manageGearOpen;document.getElementById("manageGearDrawer").hidden=!manageGearOpen;});
@@ -1820,7 +1867,13 @@
   document.getElementById("rollCtxMenu").addEventListener("click",function(e){const b=e.target.closest("[data-ctx-mode]");if(!b||!pendingCtxRoll)return;executeRoll(pendingCtxRoll,b.dataset.ctxMode);pendingCtxRoll=null;this.hidden=true;});
   document.addEventListener("click",function(e){if(!e.target.closest("#rollCtxMenu"))document.getElementById("rollCtxMenu").hidden=true;});
 
-  document.getElementById("quickAddGearBtn").addEventListener("click",function(){handleGearAdd(false);});
+  document.getElementById("gearSearch").addEventListener("input",renderGearBrowser);
+  document.getElementById("manageGearDrawer").addEventListener("click",function(e){
+    const cat=e.target.closest("[data-gear-cat]"), buy=e.target.closest("[data-gear-buy]"), add=e.target.closest("[data-gear-add]");
+    if(cat){gearCategory=cat.dataset.gearCat;document.getElementById("gearSearch").value="";document.getElementById("gearResults").scrollTop=0;renderGearBrowser();}
+    else if(buy)handleGearAdd(buy.dataset.gearBuy,true);
+    else if(add)handleGearAdd(add.dataset.gearAdd,false);
+  });
 
   document.getElementById("addFeatBtn").addEventListener("click",function(){
     if(!canEdit)return;

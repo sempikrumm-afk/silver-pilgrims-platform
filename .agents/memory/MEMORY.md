@@ -1,1 +1,2 @@
 - [Push every change to GitHub](github-push.md) — the user wants all changes pushed and verified, without asking each time
+- [Rules source](rules-source.md) — check RULES.md often; D&D 5e 2014 where the book is silent

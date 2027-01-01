@@ -109,7 +109,7 @@
 
   const EXTRA_GEAR = {
     /* Core LOTR 5E Gear, Pipe-weeds, & Consumables */
-    "Arrows (20)":{name:"Arrows (20)",category:"Consumable",cost:"1 s",qty:20,load:1,desc:"A quiver of 20 fletched war or hunting arrows."},
+    "Arrows (20)":{name:"Arrows (20)",category:"Consumable",cost:"1 s",qty:20,load:0.05,desc:"A quiver of 20 fletched war or hunting arrows."},
     "Backpack":{name:"Backpack",category:"Gear",cost:"2 s",qty:1,load:5,desc:"Sturdy leather-strapped travel pack."},
     "Barrel":{name:"Barrel",category:"Gear",cost:"2 s",qty:1,load:70,desc:"Large wooden cask for ale, water, or dry stores."},
     "Basket":{name:"Basket",category:"Gear",cost:"4 c",qty:1,load:2,desc:"Woven wicker basket for provisions or market wares."},
@@ -134,6 +134,7 @@
     "Fishing tackle":{name:"Fishing tackle",category:"Gear",cost:"1 s",qty:1,load:4,desc:"Wooden rod, linen line, bone hooks, and lead sinkers."},
     "Flask or tankard":{name:"Flask or tankard",category:"Gear",cost:"1 c",qty:1,load:1,desc:"Pewter or horn drinking vessel."},
     "Grappling Hook":{name:"Grappling Hook",category:"Gear",cost:"2 s",qty:1,load:4,desc:"Iron hook tied to rope for scaling walls and crags."},
+    "Herbalism kit":{name:"Herbalism kit",category:"Tool",cost:"5 s",qty:1,load:3,desc:"With proficiency, gather plants each Fellowship Phase and make herbal remedies equal to your proficiency bonus."},
     "Healer’s kit":{name:"Healer’s kit",category:"Gear",cost:"5 s",qty:1,load:3,desc:"10 uses: stabilize a dying companion at 0 HP without a Medicine check (or replace d20 with 10 on Leech-Craft)."},
     "Herbal Remedy (Athelas)":{name:"Herbal Remedy (Athelas)",category:"Consumable",cost:"—",qty:1,load:0.5,desc:"Consume as an action for Advantage on saves vs disease/poison for 1 hr, or gain Advantage on a Medicine check."},
     "Hourglass":{name:"Hourglass",category:"Gear",cost:"25 s",qty:1,load:1,desc:"Fine sand-glass for measuring watches and time underground."},

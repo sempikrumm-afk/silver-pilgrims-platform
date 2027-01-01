@@ -518,10 +518,12 @@
             <button id="closeManageGearBtn" type="button">Done</button>
           </div>
           <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
-            <select id="quickGearSelect" style="flex:1;min-width:200px"></select>
-            <button id="quickAddGearBtn" type="button" class="primary">+ Add</button>
+            <input id="gearSearch" type="search" placeholder="Search all equipment…" aria-label="Search equipment" style="flex:1;min-width:180px">
             <button id="openCustomItemBtn" type="button" class="subtle-link">+ Custom item</button>
           </div>
+          <div class="subtabs" id="gearCats" style="flex-wrap:wrap;margin-top:8px"></div>
+          <div class="muted" id="gearStatus" role="status" style="font-size:12px;margin:4px 0"></div>
+          <div id="gearResults" style="max-height:420px;overflow-y:auto"></div>
         </div>
 
         <div id="inventoryList"></div>
