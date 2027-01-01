@@ -374,17 +374,18 @@
     </div>
 
     <div class="vital-box carved hp-box">
-      <div class="hp-controls">
+      <div class="hp-controls" id="hpControls">
         <button id="healBtn" type="button" style="border-color:var(--good);color:var(--good)">HEAL</button>
         <input id="hpDeltaInput" type="number" min="1" value="1" aria-label="HP amount">
         <button id="dmgBtn" type="button" class="danger">DMG</button>
       </div>
-      <div class="hp-numbers" data-inspect="hp">
+      <div class="hp-numbers" id="hpNumbers" data-inspect="hp">
         <div class="hp-edit" data-edit-hp="current" title="Click to set Current HP"><span class="stat-label">Current</span><div class="vital-big" id="curHpVal">9</div></div>
         <div style="font-size:20px;color:var(--muted)">/</div>
         <div><span class="stat-label">Max</span><div class="vital-big" id="maxHpVal">9</div></div>
         <div class="hp-edit" data-edit-hp="temp" title="Click to set Temporary HP"><span class="stat-label">Temp</span><div class="vital-big" id="tempHpVal">0</div></div>
       </div>
+      <div id="deathSavesPanel" hidden></div>
     </div>
 
     <div class="vital-box carved cond-box">
@@ -459,8 +460,6 @@
           </div>
           <label id="sneakWrap" style="display:flex;align-items:center;gap:6px;font-size:12px"><input type="checkbox" id="sneakToggle"> Sneak Attack (+<span id="sneakDiceLabel">1d6</span>)</label>
         </div>
-
-        <div id="deathSavesPanel" hidden></div>
 
         <div id="actionsAttackBlock">
           <table class="action-table">

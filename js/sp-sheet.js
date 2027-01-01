@@ -370,27 +370,43 @@
 
   function renderDeathSaves(){
     const panel=document.getElementById("deathSavesPanel"); if(!panel||!currentChar)return;
+    const hpBox=panel.closest(".hp-box");
+    const hpControls=hpBox?hpBox.querySelector("#hpControls"):null;
+    const hpNumbers=hpBox?hpBox.querySelector("#hpNumbers"):null;
     const s=currentChar.sheet, ds=s.deathSaves||(s.deathSaves={successes:0,failures:0,stable:false});
-    if(Number(s.currentHp||0)>0){
+    const down=Number(s.currentHp||0)<=0;
+    if(!down){
       if(ds.successes||ds.failures||ds.stable){ds.successes=0;ds.failures=0;ds.stable=false;queueSave();}
-      panel.hidden=true; panel.innerHTML=""; return;
+      panel.hidden=true; panel.innerHTML="";
+      if(hpControls)hpControls.hidden=false; if(hpNumbers)hpNumbers.hidden=false;
+      return;
     }
+    if(hpControls)hpControls.hidden=true; if(hpNumbers)hpNumbers.hidden=!(ds.stable||ds.successes>=3);
     panel.hidden=false;
     const highDest=hasFeature("high destiny");
     let checksS=""; for(let i=0;i<3;i++)checksS+='<input type="checkbox" data-ds="successes" '+(i<ds.successes?'checked':'')+'>';
     let checksF=""; for(let i=0;i<3;i++)checksF+='<input type="checkbox" data-ds="failures" '+(i<ds.failures?'checked':'')+'>';
-    panel.innerHTML='<div class="action-block" style="border-color:var(--danger)"><div class="block-head"><strong>Death Saving Throws</strong>'+
-      (ds.stable?' — <span style="color:#63c78d">Stabilised</span>':'')+(highDest?' · High Destiny: rolled with Advantage':'')+'</div>'+
-      '<div style="display:flex;gap:16px;flex-wrap:wrap;align-items:center;margin-top:6px">'+
-      '<div><small class="muted">Successes</small><div class="use-checks">'+checksS+'</div></div>'+
-      '<div><small class="muted">Failures</small><div class="use-checks">'+checksF+'</div></div>'+
-      (canEdit?'<button type="button" class="primary" id="rollDeathSaveBtn">Roll Death Save</button>'+
-        (ds.stable?'':'<button type="button" id="stabilizeBtn">Stabilise</button>')+
-        (hasFeature("stone-hard")&&!Number(s.resourceUses.stoneHard||0)?'<button type="button" id="stoneHardDeathBtn">Stone-Hard: Drop to 1 HP</button>':''):'')+
-      '</div><p class="muted" style="margin-top:6px">At 0 HP, roll a d20 at the start of each turn: 10+ is a success, below 10 a failure; a Nat 20 regains 1 HP, a Nat 1 counts as 2 failures. 3 successes = stable; 3 failures = dead.</p></div>';
+    const stabilised=Boolean(ds.stable)||ds.successes>=3;
+    if(ds.successes>=3&&!ds.stable){ds.stable=true;if(highDest)s.currentHp=Math.min(Number(s.maxHp||9),Number(s.currentHp||0)+1);queueSave();}
+    if(stabilised){
+      if(hpNumbers)hpNumbers.hidden=false;
+      panel.innerHTML='<div style="margin-top:8px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">'+
+        '<strong style="color:#63c78d">Stabilised at 0 HP'+(highDest?' — High Destiny regained 1 HP':'')+'</strong>'+
+        (canEdit?'<button type="button" id="stoneHardDeathBtn"'+(hasFeature("stone-hard")&&!Number(s.resourceUses.stoneHard||0)?'':' hidden')+'>Stone-Hard: Rise at 1 HP</button>':'')+'</div>';
+    }else{
+      panel.innerHTML='<div style="margin-top:8px"><div class="block-head"><strong>Death Saving Throws</strong>'+(highDest?' · High Destiny: rolled with Advantage':'')+'</div>'+
+        '<div style="display:flex;gap:16px;flex-wrap:wrap;align-items:center;margin-top:6px">'+
+        '<div><small class="muted">Successes</small><div class="use-checks">'+checksS+'</div></div>'+
+        '<div><small class="muted">Failures</small><div class="use-checks">'+checksF+'</div></div>'+
+        (canEdit?'<button type="button" class="primary" id="rollDeathSaveBtn">Roll Death Save</button>'+
+          '<button type="button" id="stabilizeBtn">Stabilise</button>'+
+          (hasFeature("stone-hard")&&!Number(s.resourceUses.stoneHard||0)?'<button type="button" id="stoneHardDeathBtn">Stone-Hard: Drop to 1 HP</button>':''):'')+
+        '</div><p class="muted" style="margin-top:6px">At 0 HP, roll a d20 at the start of each turn: 10+ is a success, below 10 a failure; a Nat 20 regains 1 HP, a Nat 1 counts as 2 failures. 3 successes = stable; 3 failures = dead.</p></div>';
+    }
     if(!canEdit)return;
-    panel.querySelectorAll("[data-ds]").forEach(function(cb){cb.addEventListener("change",function(){ds[cb.dataset.ds]=cb.parentElement.querySelectorAll("input:checked").length;queueSave();});});
-    document.getElementById("rollDeathSaveBtn").addEventListener("click",function(){
+    panel.querySelectorAll("[data-ds]").forEach(function(cb){cb.addEventListener("change",function(){ds[cb.dataset.ds]=cb.parentElement.querySelectorAll("input:checked").length;queueSave();renderAll();});});
+    const rollBtn=document.getElementById("rollDeathSaveBtn");
+    if(rollBtn)rollBtn.addEventListener("click",function(){
       const r1=Math.floor(Math.random()*20)+1, r2=Math.floor(Math.random()*20)+1, kept=highDest?Math.max(r1,r2):r1;
       if(window.SPDice)SPDice.rollVisual(highDest?[{sides:20,value:r1,kept:r1===kept},{sides:20,value:r2,kept:r2===kept}]:[{sides:20,value:r1,kept:true}]);
       const tag=kept===20?"NAT 20!":kept===1?"NAT 1 (2 Failures)":kept>=10?"Success":"Failure";
@@ -400,7 +416,6 @@
       else if(kept>=10)ds.successes=Math.min(3,ds.successes+1);
       else ds.failures=Math.min(3,ds.failures+1);
       if(ds.failures>=3){openModal(""+currentChar.name+" Has Fallen","<p>Three failed Death Saving Throws — per the rules, " +esc(currentChar.name)+ " is dead. The Loremaster may offer a dramatic alternative (capture, corruption, or a mournful departure).</p>");}
-      else if(ds.successes>=3&&!ds.stable){ds.stable=true;if(highDest)s.currentHp=Math.min(Number(s.maxHp||9),Number(s.currentHp||0)+1);}
       queueSave(); renderAll();
     });
     const stabBtn=document.getElementById("stabilizeBtn");
