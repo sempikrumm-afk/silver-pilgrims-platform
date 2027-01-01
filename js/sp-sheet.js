@@ -243,70 +243,7 @@
   }
   function closeModal(){document.getElementById("sheetModal").hidden=true;}
 
-  function compressImageFile(file){
-    return new Promise(function(resolve,reject){
-      if(!file||!file.type.startsWith("image/")){reject(new Error("Drop a valid image file."));return;}
-      const r=new FileReader();
-      r.onload=function(){
-        const img=new Image();
-        img.onload=function(){
-          const max=420, sc=Math.min(1,max/Math.max(img.naturalWidth,img.naturalHeight));
-          const cv=document.createElement("canvas"); cv.width=Math.max(1,Math.round(img.naturalWidth*sc)); cv.height=Math.max(1,Math.round(img.naturalHeight*sc));
-          cv.getContext("2d").drawImage(img,0,0,cv.width,cv.height);
-          resolve(cv.toDataURL("image/jpeg",0.84));
-        };
-        img.src=String(r.result);
-      };
-      r.readAsDataURL(file);
-    });
-  }
-  function portraitStyleAttr(crop){
-    const sc=Number(crop&&crop.scale||1), tx=(50-Number(crop&&crop.x!=null?crop.x:50))*0.7, ty=(50-Number(crop&&crop.y!=null?crop.y:50))*0.7;
-    return "transform:translate("+tx+"%,"+ty+"%) scale("+sc+")";
-  }
-
-  /* RESTORED PORTRAIT CROP MODAL */
-  function openPortraitModal(){
-    if(!canEdit)return;
-    const s=currentChar.sheet, crop=Object.assign({scale:1,x:50,y:50},s.portraitCrop||{});
-    let tempUrl=currentChar.portrait_url||"";
-    openModal("Customize Portrait & Frame",
-      '<div style="display:flex;gap:16px;align-items:center;flex-wrap:wrap;margin-bottom:12px">'+
-        '<div class="portrait-wrap" id="cropPreviewWrap" data-frame="'+esc(s.portraitFrame)+'" style="width:96px;height:96px;flex:0 0 96px"><div class="portrait-inner" id="cropPreviewBox"></div></div>'+
-        '<div style="flex:1;min-width:210px"><label style="display:block;font-size:12px;margin-bottom:6px">Upload image:<input type="file" id="pFileInput" accept="image/*" style="width:100%;margin-top:4px"></label>'+
-        '<label style="display:block;font-size:12px">Or paste URL:<input type="url" id="pUrlInput" value="'+esc(/^https?:\/\//i.test(tempUrl)?tempUrl:"")+'" placeholder="https://…" style="width:100%;margin-top:4px"></label></div>'+
-      '</div><div class="manage-grid">'+
-        '<label>Zoom (<span id="pZoomVal">'+Math.round(crop.scale*100)+'%</span>)<input type="range" id="pZoom" min="1" max="2.6" step="0.05" value="'+crop.scale+'"></label>'+
-        '<label>Left / Right<input type="range" id="pX" min="0" max="100" value="'+crop.x+'"></label>'+
-        '<label>Up / Down<input type="range" id="pY" min="0" max="100" value="'+crop.y+'"></label>'+
-        '<label>Portrait Frame<select id="pFrame"><option value="silver-ring">Ring of Silver</option><option value="elven-leaf">Elven Leaf</option><option value="dwarven-knot">Dwarven Stone</option><option value="ranger-crest">Ranger Crest</option></select></label>'+
-      '</div>',
-      [
-        {label:"Remove Portrait",danger:true,onClick:function(){currentChar.portrait_url="";queueSave();renderAll();}},
-        {label:"Cancel"},
-        {label:"Save Portrait",primary:true,onClick:function(){
-          currentChar.portrait_url=tempUrl; s.portraitFrame=document.getElementById("pFrame").value;
-          s.portraitCrop={scale:Number(document.getElementById("pZoom").value),x:Number(document.getElementById("pX").value),y:Number(document.getElementById("pY").value)};
-          queueSave(); renderAll();
-        }}
-      ]
-    );
-    document.getElementById("pFrame").value=s.portraitFrame||"silver-ring";
-    function updatePreview(){
-      const box=document.getElementById("cropPreviewBox");
-      const nc={scale:Number(document.getElementById("pZoom").value),x:Number(document.getElementById("pX").value),y:Number(document.getElementById("pY").value)};
-      document.getElementById("pZoomVal").textContent=Math.round(nc.scale*100)+"%";
-      document.getElementById("cropPreviewWrap").setAttribute("data-frame",document.getElementById("pFrame").value);
-      if(tempUrl)box.innerHTML='<img src="'+esc(tempUrl)+'" style="'+portraitStyleAttr(nc)+'">';
-      else box.textContent=(currentChar.name||"?").trim().charAt(0).toUpperCase();
-    }
-    updatePreview();
-    document.getElementById("pFileInput").addEventListener("change",async function(){if(this.files&&this.files[0]){tempUrl=await compressImageFile(this.files[0]);updatePreview();}});
-    document.getElementById("pUrlInput").addEventListener("change",function(){tempUrl=this.value.trim();updatePreview();});
-    ["pZoom","pX","pY","pFrame"].forEach(function(id){document.getElementById(id).addEventListener("input",updatePreview);});
-  }
-
-  /* GUIDED LEVEL-UP WIZARD */
+  /* GUIDED LEVEL-UP WIZARD WITH UNCLIPPED PREVIEWS */
   function openLevelUpWizard(){
     if(!canEdit)return;
     const curLvl=Number(currentChar.level||1);
@@ -353,7 +290,7 @@
     }
     if(ch.includes("fightingStyle")){
       html+='<div class="lvl-box"><strong>Choose Fighting Style</strong>'+
-        '<select id="wizStyleSel">'+(RULES.FIGHTING_STYLES||[]).map(function(fs){return '<option value="'+fs.id+'">'+esc(fs.name)+' — '+esc(fs.desc)+'</option>';}).join("")+'</select>'+
+        '<select id="wizStyleSel">'+(RULES.FIGHTING_STYLES||[]).map(function(fs){return '<option value="'+fs.id+'">'+esc(fs.name)+'</option>';}).join("")+'</select>'+
         '<div id="wizStyleDesc" class="muted" style="margin-top:8px"></div></div>';
     }
     if(cal==="warden"&&[6,10].includes(nextLvl)){
@@ -375,7 +312,7 @@
     }
     if((ch.includes("craft")||ch.includes("craftOrVirtue"))&&availCrafts.length){
       html+='<div class="lvl-box" id="wizCraftBox" '+(ch.includes("craftOrVirtue")?'hidden':'')+'><strong>Learn a Craft (+1 Craft Slot)</strong>'+
-        '<select id="wizCraftSel">'+availCrafts.map(function(cr){return '<option value="'+cr.id+'">'+esc(cr.name)+' — '+esc(cr.desc)+'</option>';}).join("")+'</select>'+
+        '<select id="wizCraftSel">'+availCrafts.map(function(cr){return '<option value="'+cr.id+'">'+esc(cr.name)+'</option>';}).join("")+'</select>'+
         '<div id="wizCraftDesc" class="muted" style="margin-top:8px"></div></div>';
     }
     if(ch.includes("expertise2")){
@@ -618,7 +555,7 @@
         '<label>Background<select data-s="bgTheme">'+bgs.map(function(b){return '<option value="'+b[0]+'"'+(s.bgTheme===b[0]?" selected":"")+'>'+b[1]+'</option>';}).join("")+'</select></label>'+
         '<label>Outline Color<select data-s="outlineTheme">'+outs.map(function(o){return '<option value="'+o[0]+'"'+(s.outlineTheme===o[0]?" selected":"")+'>'+o[1]+'</option>';}).join("")+'</select></label>'+
         '<label>Portrait Frame<select data-s="portraitFrame"><option value="silver-ring">Ring of Silver</option><option value="elven-leaf">Elven Leaf</option><option value="dwarven-knot">Dwarven Stone</option><option value="ranger-crest">Ranger Crest</option></select></label>'+
-      '</div><p class="muted" style="margin-top:12px">Each Background subtly shifts card geometry &amp; filigree, and your 3D dice match your Background &amp; Outline Color.</p>';
+      '</div><p class="muted" style="margin-top:12px">Every box outline, filigree mark, and 3D dice set dynamically matches your chosen Background &amp; Outline Color.</p>';
       document.querySelector('#manageBody [data-s="portraitFrame"]').value=s.portraitFrame||"silver-ring";
     }else if(manageTab==="levels"){
       box.innerHTML=
@@ -626,10 +563,10 @@
           '<div><strong>Level '+Number(currentChar.level||1)+'</strong><div class="muted">Proficiency '+fmtMod(profBonus())+' · Hit Die '+esc(s.hitDie)+'</div></div>'+
           '<button type="button" class="primary" id="drawerLevelUpBtn">Open Level-Up Wizard</button></div>'+
         '<div class="manage-grid">'+
-          '<label>Level (Manual)<input data-m="level" type="number" min="1" max="10" value="'+Number(currentChar.level||1)+'"></label>'+
+          '<label>Level (Manual)<input data-m="level" type="number" min="1" max="10" value="' + Number(currentChar.level || 1) + '"></label>' +
           '<label>Hit Die<select data-s="hitDie">'+["1d6","1d8","1d10","1d12"].map(function(v){return '<option'+(s.hitDie===v?' selected':'')+'>'+v+'</option>';}).join("")+'</select></label>'+
-          '<label>Max HP<input data-s="maxHp" type="number" min="1" value="'+Number(s.maxHp||9)+'"></label>'+
-          '<label>Base Speed (ft)<input data-s="speed" type="number" min="5" step="5" value="'+Number(s.speed||25)+'"></label>'+
+          '<label>Max HP<input data-s="maxHp" type="number" min="1" value="' + Number(s.maxHp || 9) + '"></label>' +
+          '<label>Base Speed (ft)<input data-s="speed" type="number" min="5" step="5" value="' + Number(s.speed || 25) + '"></label>' +
           '<label>AC Override<input data-s="acOverride" type="number" placeholder="Auto" value="' + esc(s.acOverride == null ? "" : s.acOverride) + '"></label>' +
           ABILITIES.map(function(p){return '<label>'+p[1]+'<input data-ab="'+p[0]+'" type="number" min="1" max="30" value="'+Number(s.abilities[p[0]]||10)+'"></label>';}).join("")+
         '</div><p class="muted" style="margin-top:10px">While Manage Character is open, click any Saving Throw or Skill circle on the sheet to toggle Proficiency or Expertise.</p>';
@@ -851,39 +788,27 @@
     document.getElementById("manageToggleBtn").hidden=!canEdit;
   }
 
-  /* EVENT LISTENERS */
   const pWrap=document.getElementById("portraitWrap");
-  if(pWrap){
-    pWrap.addEventListener("click",openPortraitModal);
-    pWrap.addEventListener("dragover",function(e){e.preventDefault();});
-    pWrap.addEventListener("drop",async function(e){e.preventDefault();if(!canEdit)return;const f=e.dataTransfer&&e.dataTransfer.files&&e.dataTransfer.files[0];if(f){currentChar.portrait_url=await compressImageFile(f);queueSave();renderAll();}});
-  }
+  pWrap.addEventListener("click",openPortraitModal);
+  pWrap.addEventListener("dragover",function(e){e.preventDefault();});
+  pWrap.addEventListener("drop",async function(e){e.preventDefault();if(!canEdit)return;const f=e.dataTransfer&&e.dataTransfer.files&&e.dataTransfer.files[0];if(f){currentChar.portrait_url=await compressImageFile(f);queueSave();renderAll();}});
 
   const sndBtn=document.getElementById("soundToggleBtn");
-  if(sndBtn){
-    function syncSoundBtn(){const sp=sndBtn.querySelector("span");if(sp)sp.textContent=(!window.SPDice||SPDice.isSoundEnabled())?"Dice Sound: On":"Dice Sound: Off";}
-    sndBtn.addEventListener("click",function(){if(window.SPDice)SPDice.setSoundEnabled(!SPDice.isSoundEnabled());syncSoundBtn();}); syncSoundBtn();
-  }
+  function syncSoundBtn(){const sp=sndBtn.querySelector("span");if(sp)sp.textContent=(!window.SPDice||SPDice.isSoundEnabled())?"Dice Sound: On":"Dice Sound: Off";}
+  sndBtn.addEventListener("click",function(){if(window.SPDice)SPDice.setSoundEnabled(!SPDice.isSoundEnabled());syncSoundBtn();}); syncSoundBtn();
 
-  const lvlHdrBtn=document.getElementById("levelUpHeaderBtn");
-  if(lvlHdrBtn)lvlHdrBtn.addEventListener("click",openLevelUpWizard);
+  document.getElementById("levelUpHeaderBtn").addEventListener("click",openLevelUpWizard);
 
   const drawer=document.getElementById("manageDrawer");
-  const manageTog=document.getElementById("manageToggleBtn");
-  if(manageTog)manageTog.addEventListener("click",function(){if(drawer){drawer.hidden=false;renderManageDrawerBody();}});
-  const closeMBtn=document.getElementById("closeManageBtn");
-  if(closeMBtn)closeMBtn.addEventListener("click",function(){if(drawer)drawer.hidden=true;});
-  if(drawer)drawer.addEventListener("click",function(e){if(e.target===drawer)drawer.hidden=true;});
-
-  const mTabs=document.getElementById("manageTabs");
-  if(mTabs)mTabs.addEventListener("click",function(e){
+  document.getElementById("manageToggleBtn").addEventListener("click",function(){drawer.hidden=false;renderManageDrawerBody();});
+  document.getElementById("closeManageBtn").addEventListener("click",function(){drawer.hidden=true;});
+  drawer.addEventListener("click",function(e){if(e.target===drawer)drawer.hidden=true;});
+  document.getElementById("manageTabs").addEventListener("click",function(e){
     const btn=e.target.closest("[data-mtab]"); if(!btn)return; manageTab=btn.dataset.mtab;
     document.querySelectorAll("#manageTabs button").forEach(function(b){b.setAttribute("aria-pressed",String(b===btn));});
     renderManageDrawerBody();
   });
-
-  const mBody=document.getElementById("manageBody");
-  if(mBody)mBody.addEventListener("change",function(e){
+  document.getElementById("manageBody").addEventListener("change",function(e){
     if(!canEdit)return;
     if(e.target.dataset.m)currentChar[e.target.dataset.m]=e.target.dataset.m==="level"?Number(e.target.value):e.target.value;
     if(e.target.dataset.s){
@@ -894,36 +819,28 @@
     queueSave(); renderAll();
   });
 
-  const addCaBtn=document.getElementById("addCustomActionBtn");
-  if(addCaBtn)addCaBtn.addEventListener("click",function(){
+  document.getElementById("addCustomActionBtn").addEventListener("click",function(){
     if(!canEdit)return;
     openModal("Add Custom Action or Resource",'<div class="manage-grid"><label style="grid-column:1 / -1">Name<input id="caName" placeholder="e.g. Second Wind"></label><label>Uses per Rest<input id="caUses" type="number" min="0" max="10" value="1"></label><label>Notes<input id="caDesc"></label></div>',[
       {label:"Cancel"},{label:"Add",primary:true,onClick:function(){const n=document.getElementById("caName").value.trim();if(!n)return;currentChar.sheet.customActions.push({id:"ca-"+Date.now(),name:n,maxUses:Math.max(0,Number(document.getElementById("caUses").value||0)),used:0,desc:document.getElementById("caDesc").value.trim()});queueSave();renderAll();}}
     ]);
   });
-
-  const oppBtn=document.getElementById("oppAttackBtn");
-  if(oppBtn)oppBtn.addEventListener("click",function(){
+  document.getElementById("oppAttackBtn").addEventListener("click",function(){
     const w=currentChar.sheet.inventory.find(function(i){return i.equipped&&i.category==="Weapon"&&!/\//.test(i.range||"");});
     const ab=w&&/finesse/i.test(w.properties||"")?Math.max(modOf(currentChar.sheet.abilities.str),modOf(currentChar.sheet.abilities.dex)):modOf(currentChar.sheet.abilities.str);
     executeRoll({kind:"d20",label:"Opportunity Attack ("+(w?w.name:"Unarmed")+")",bonus:ab+profBonus(),weapon:w?{name:w.name,damage:w.damage||"1d6",dmgBonus:ab,keen:w.reward==="keen",fell:w.reward==="fell"}:null},"normal");
   });
 
-  const mgTogBtn=document.getElementById("manageGearToggleBtn");
-  if(mgTogBtn)mgTogBtn.addEventListener("click",function(){manageGearOpen=!manageGearOpen;const d=document.getElementById("manageGearDrawer");if(d)d.hidden=!manageGearOpen;});
-  const clMgBtn=document.getElementById("closeManageGearBtn");
-  if(clMgBtn)clMgBtn.addEventListener("click",function(){manageGearOpen=false;const d=document.getElementById("manageGearDrawer");if(d)d.hidden=true;});
-
-  const opCustBtn=document.getElementById("openCustomItemBtn");
-  if(opCustBtn)opCustBtn.addEventListener("click",function(){
+  document.getElementById("manageGearToggleBtn").addEventListener("click",function(){manageGearOpen=!manageGearOpen;document.getElementById("manageGearDrawer").hidden=!manageGearOpen;});
+  document.getElementById("closeManageGearBtn").addEventListener("click",function(){manageGearOpen=false;document.getElementById("manageGearDrawer").hidden=true;});
+  document.getElementById("openCustomItemBtn").addEventListener("click",function(){
     if(!canEdit)return;
     openModal("Add Custom Item",'<div class="manage-grid"><label>Item Name<input id="cName"></label><label>Category<select id="cCat"><option>Gear</option><option>Weapon</option><option>Armor</option><option>Shield</option><option>Consumable</option></select></label><label>Quantity<input id="cQty" type="number" min="1" value="1"></label><label>Load (lb)<input id="cLoad" type="number" min="0" step="0.5" value="1"></label><label>Damage / AC Base<input id="cStat" placeholder="1d8 or 12"></label><label>Properties<input id="cProps"></label><label style="grid-column:1 / -1">Description<textarea id="cDesc" rows="2"></textarea></label></div>',[
       {label:"Cancel"},{label:"Add Item",primary:true,onClick:function(){const name=document.getElementById("cName").value.trim();if(!name)return;const cat=document.getElementById("cCat").value,stat=document.getElementById("cStat").value.trim(),item={id:"itm-"+Date.now(),name:name,category:cat,qty:Math.max(1,Number(document.getElementById("cQty").value||1)),load:Math.max(0,Number(document.getElementById("cLoad").value||0)),properties:document.getElementById("cProps").value.trim(),desc:document.getElementById("cDesc").value.trim(),equipped:false};if(cat==="Weapon")item.damage=stat||"1d6";if(cat==="Armor"||cat==="Shield")item.acBase=Number(stat)||(cat==="Shield"?2:11);currentChar.sheet.inventory.push(item);queueSave();renderAll();}}
     ]);
   });
 
-  const srBtn=document.getElementById("shortRestBtn");
-  if(srBtn)srBtn.addEventListener("click",function(){
+  document.getElementById("shortRestBtn").addEventListener("click",function(){
     if(!canEdit)return;
     const con=modOf(currentChar.sheet.abilities.con), die=currentChar.sheet.hitDie||"1d8";
     const cal=callingSlug(), lvl=Number(currentChar.level||1), isMessenger10=cal==="messenger"&&lvl>=10;
@@ -939,16 +856,14 @@
         queueSave(); renderAll();
       }}]
     );
-    const rHBtn=document.getElementById("rollHitDieBtn");
-    if(rHBtn)rHBtn.addEventListener("click",function(){
+    document.getElementById("rollHitDieBtn").addEventListener("click",function(){
       const sides=Number((die.match(/d(\d+)/)||[0,8])[1]), r=Math.floor(Math.random()*sides)+1;
       if(window.SPDice)SPDice.rollVisual([{sides:sides,value:r,kept:true}]);
       document.getElementById("srHealInput").value=String(Math.max(1,r+con));
     });
   });
 
-  const lrBtn=document.getElementById("longRestBtn");
-  if(lrBtn)lrBtn.addEventListener("click",function(){
+  document.getElementById("longRestBtn").addEventListener("click",function(){
     if(!canEdit)return;
     const s=currentChar.sheet, exh=Number(s.exhaustion||0);
     openModal("Take a Long Rest",
@@ -960,96 +875,72 @@
     );
   });
 
-  const inspBtn=document.getElementById("inspirationBtn");
-  if(inspBtn)inspBtn.addEventListener("click",function(e){e.stopPropagation();if(!canEdit)return;currentChar.sheet.inspiration=!currentChar.sheet.inspiration;queueSave();renderAll();});
-  const healBtn=document.getElementById("healBtn");
-  if(healBtn)healBtn.addEventListener("click",function(){if(!canEdit)return;const d=Math.max(1,Number(document.getElementById("hpDeltaInput").value||1));currentChar.sheet.currentHp=Math.min(Number(currentChar.sheet.maxHp||9),Number(currentChar.sheet.currentHp||0)+d);queueSave();renderAll();});
-  const dmgBtn=document.getElementById("dmgBtn");
-  if(dmgBtn)dmgBtn.addEventListener("click",function(){if(!canEdit)return;const d=Math.max(1,Number(document.getElementById("hpDeltaInput").value||1));currentChar.sheet.currentHp=Math.max(0,Number(currentChar.sheet.currentHp||0)-d);queueSave();renderAll();});
-  const exhUpBtn=document.getElementById("exhUpBtn");
-  if(exhUpBtn)exhUpBtn.addEventListener("click",function(){if(!canEdit)return;currentChar.sheet.exhaustion=Math.min(6,Number(currentChar.sheet.exhaustion||0)+1);queueSave();renderAll();});
-  const exhDnBtn=document.getElementById("exhDownBtn");
-  if(exhDnBtn)exhDnBtn.addEventListener("click",function(){if(!canEdit)return;currentChar.sheet.exhaustion=Math.max(0,Number(currentChar.sheet.exhaustion||0)-1);queueSave();renderAll();});
-  const shadUpBtn=document.getElementById("shadUpBtn");
-  if(shadUpBtn)shadUpBtn.addEventListener("click",function(){if(!canEdit)return;currentChar.sheet.shadow=Number(currentChar.sheet.shadow||0)+1;queueSave();renderAll();});
-  const shadDnBtn=document.getElementById("shadDownBtn");
-  if(shadDnBtn)shadDnBtn.addEventListener("click",function(){if(!canEdit)return;currentChar.sheet.shadow=Math.max(0,Number(currentChar.sheet.shadow||0)-1);queueSave();renderAll();});
+  document.getElementById("inspirationBtn").addEventListener("click",function(e){e.stopPropagation();if(!canEdit)return;currentChar.sheet.inspiration=!currentChar.sheet.inspiration;queueSave();renderAll();});
+  document.getElementById("healBtn").addEventListener("click",function(){if(!canEdit)return;const d=Math.max(1,Number(document.getElementById("hpDeltaInput").value||1));currentChar.sheet.currentHp=Math.min(Number(currentChar.sheet.maxHp||9),Number(currentChar.sheet.currentHp||0)+d);queueSave();renderAll();});
+  document.getElementById("dmgBtn").addEventListener("click",function(){if(!canEdit)return;const d=Math.max(1,Number(document.getElementById("hpDeltaInput").value||1));currentChar.sheet.currentHp=Math.max(0,Number(currentChar.sheet.currentHp||0)-d);queueSave();renderAll();});
+  document.getElementById("exhUpBtn").addEventListener("click",function(){if(!canEdit)return;currentChar.sheet.exhaustion=Math.min(6,Number(currentChar.sheet.exhaustion||0)+1);queueSave();renderAll();});
+  document.getElementById("exhDownBtn").addEventListener("click",function(){if(!canEdit)return;currentChar.sheet.exhaustion=Math.max(0,Number(currentChar.sheet.exhaustion||0)-1);queueSave();renderAll();});
+  document.getElementById("shadUpBtn").addEventListener("click",function(){if(!canEdit)return;currentChar.sheet.shadow=Number(currentChar.sheet.shadow||0)+1;queueSave();renderAll();});
+  document.getElementById("shadDownBtn").addEventListener("click",function(){if(!canEdit)return;currentChar.sheet.shadow=Math.max(0,Number(currentChar.sheet.shadow||0)-1);queueSave();renderAll();});
 
-  const tabsContainer=document.querySelector(".tabs");
-  if(tabsContainer)tabsContainer.addEventListener("click",function(e){
+  document.querySelector(".tabs").addEventListener("click",function(e){
     const btn=e.target.closest("[data-tab]"); if(!btn)return;
     document.querySelectorAll(".tabs button").forEach(function(b){b.setAttribute("aria-pressed",String(b===btn));});
     document.querySelectorAll(".tab-panel").forEach(function(p){p.hidden=p.id!=="tab-"+btn.dataset.tab;});
   });
-
-  const afTabs=document.getElementById("actionFilterTabs");
-  if(afTabs)afTabs.addEventListener("click",function(e){const b=e.target.closest("[data-af]");if(!b)return;actionFilter=b.dataset.af;document.querySelectorAll("#actionFilterTabs button").forEach(function(x){x.setAttribute("aria-pressed",String(x===b));});renderAll();});
-  const ifTabs=document.getElementById("invFilterTabs");
-  if(ifTabs)ifTabs.addEventListener("click",function(e){const b=e.target.closest("[data-if]");if(!b)return;invFilter=b.dataset.if;document.querySelectorAll("#invFilterTabs button").forEach(function(x){x.setAttribute("aria-pressed",String(x===b));});renderAll();});
-  const ffTabs=document.getElementById("featFilterTabs");
-  if(ffTabs)ffTabs.addEventListener("click",function(e){const b=e.target.closest("[data-ff]");if(!b)return;featFilter=b.dataset.ff;document.querySelectorAll("#featFilterTabs button").forEach(function(x){x.setAttribute("aria-pressed",String(x===b));});renderAll();});
-  const bfTabs=document.getElementById("bgSubTabs");
-  if(bfTabs)bfTabs.addEventListener("click",function(e){
+  document.getElementById("actionFilterTabs").addEventListener("click",function(e){const b=e.target.closest("[data-af]");if(!b)return;actionFilter=b.dataset.af;document.querySelectorAll("#actionFilterTabs button").forEach(function(x){x.setAttribute("aria-pressed",String(x===b));});renderAll();});
+  document.getElementById("invFilterTabs").addEventListener("click",function(e){const b=e.target.closest("[data-if]");if(!b)return;invFilter=b.dataset.if;document.querySelectorAll("#invFilterTabs button").forEach(function(x){x.setAttribute("aria-pressed",String(x===b));});renderAll();});
+  document.getElementById("featFilterTabs").addEventListener("click",function(e){const b=e.target.closest("[data-ff]");if(!b)return;featFilter=b.dataset.ff;document.querySelectorAll("#featFilterTabs button").forEach(function(x){x.setAttribute("aria-pressed",String(x===b));});renderAll();});
+  document.getElementById("bgSubTabs").addEventListener("click",function(e){
     const b=e.target.closest("[data-bf]"); if(!b)return; bgSub=b.dataset.bf;
     document.querySelectorAll("#bgSubTabs button").forEach(function(x){x.setAttribute("aria-pressed",String(x===b));});
     document.getElementById("bgBlockJourney").hidden=bgSub!=="journey"; document.getElementById("bgBlockShadow").hidden=bgSub!=="shadow"; document.getElementById("bgBlockNotes").hidden=bgSub!=="notes";
   });
 
-  const sheetMainEl=document.getElementById("sheetMain");
-  if(sheetMainEl){
-    sheetMainEl.addEventListener("click",function(e){
-      const ctxM=document.getElementById("rollCtxMenu"); if(ctxM)ctxM.hidden=true;
-      const manageOpenNow=drawer&&!drawer.hidden;
-      if(e.target.id==="initiativeBtn"){executeRoll({kind:"d20",label:"Initiative",bonus:modOf(currentChar.sheet.abilities.dex)},"normal");return;}
-      const saveLbl=e.target.closest("[data-save-key]");
-      if(saveLbl&&manageOpenNow&&canEdit){const k=saveLbl.dataset.saveKey;currentChar.sheet.savingThrows[k]=!currentChar.sheet.savingThrows[k];queueSave();renderAll();return;}
-      const togSkill=e.target.closest("[data-toggle-skill]");
-      if(togSkill&&manageOpenNow&&canEdit){
-        const k=togSkill.dataset.toggleSkill, isExp=currentChar.sheet.expertise.includes(k), isProf=Boolean(currentChar.sheet.skills[k]);
-        if(!isProf&&!isExp)currentChar.sheet.skills[k]=true;
-        else if(isProf&&!isExp)currentChar.sheet.expertise.push(k);
-        else{currentChar.sheet.skills[k]=false;currentChar.sheet.expertise=currentChar.sheet.expertise.filter(function(x){return x!==k;});}
-        queueSave();renderAll();return;
-      }
-      const rollEl=e.target.closest("[data-roll-spec]");
-      if(rollEl){const spec=JSON.parse(rollEl.dataset.rollSpec);if(spec.sneakEligible)spec.sneak=document.getElementById("sneakToggle").checked;executeRoll(spec,"normal");return;}
-      const itemInfo=e.target.closest("[data-item-info]"); if(itemInfo){openItemModal(itemInfo.dataset.itemInfo);return;}
-      const inspEl=e.target.closest("[data-inspect]"); if(inspEl){inspectStat(inspEl.dataset.inspect);return;}
-      const useCa=e.target.closest("[data-use-ca]");
-      if(useCa&&canEdit){const ca=currentChar.sheet.customActions.find(function(x){return x.id===useCa.dataset.useCa;});if(ca){ca.used=useCa.parentElement.querySelectorAll("input:checked").length;queueSave();}return;}
-      const delCa=e.target.closest("[data-del-ca]"); if(delCa&&canEdit){currentChar.sheet.customActions=currentChar.sheet.customActions.filter(function(x){return x.id!==delCa.dataset.delCa;});queueSave();renderAll();return;}
-      const eqBtn=e.target.closest("[data-equip-id]");
-      if(eqBtn&&canEdit){
-        const item=currentChar.sheet.inventory.find(function(i){return i.id===eqBtn.dataset.equipId;});
-        if(item){if(!item.equipped&&item.category==="Armor")currentChar.sheet.inventory.forEach(function(i){if(i.category==="Armor")i.equipped=false;});item.equipped=!item.equipped;queueSave();renderAll();}
-        return;
-      }
-      const delFeat=e.target.closest("[data-del-feat]"); if(delFeat&&canEdit){currentChar.sheet.features.splice(Number(delFeat.dataset.delFeat),1);queueSave();renderAll();}
-    });
+  document.getElementById("sheetMain").addEventListener("click",function(e){
+    document.getElementById("rollCtxMenu").hidden=true;
+    const manageOpenNow=!drawer.hidden;
+    if(e.target.id==="initiativeBtn"){executeRoll({kind:"d20",label:"Initiative",bonus:modOf(currentChar.sheet.abilities.dex)},"normal");return;}
+    const saveLbl=e.target.closest("[data-save-key]");
+    if(saveLbl&&manageOpenNow&&canEdit){const k=saveLbl.dataset.saveKey;currentChar.sheet.savingThrows[k]=!currentChar.sheet.savingThrows[k];queueSave();renderAll();return;}
+    const togSkill=e.target.closest("[data-toggle-skill]");
+    if(togSkill&&manageOpenNow&&canEdit){
+      const k=togSkill.dataset.toggleSkill, isExp=currentChar.sheet.expertise.includes(k), isProf=Boolean(currentChar.sheet.skills[k]);
+      if(!isProf&&!isExp)currentChar.sheet.skills[k]=true;
+      else if(isProf&&!isExp)currentChar.sheet.expertise.push(k);
+      else{currentChar.sheet.skills[k]=false;currentChar.sheet.expertise=currentChar.sheet.expertise.filter(function(x){return x!==k;});}
+      queueSave();renderAll();return;
+    }
+    const rollEl=e.target.closest("[data-roll-spec]");
+    if(rollEl){const spec=JSON.parse(rollEl.dataset.rollSpec);if(spec.sneakEligible)spec.sneak=document.getElementById("sneakToggle").checked;executeRoll(spec,"normal");return;}
+    const itemInfo=e.target.closest("[data-item-info]"); if(itemInfo){openItemModal(itemInfo.dataset.itemInfo);return;}
+    const inspEl=e.target.closest("[data-inspect]"); if(inspEl){inspectStat(inspEl.dataset.inspect);return;}
+    const useCa=e.target.closest("[data-use-ca]");
+    if(useCa&&canEdit){const ca=currentChar.sheet.customActions.find(function(x){return x.id===useCa.dataset.useCa;});if(ca){ca.used=useCa.parentElement.querySelectorAll("input:checked").length;queueSave();}return;}
+    const delCa=e.target.closest("[data-del-ca]"); if(delCa&&canEdit){currentChar.sheet.customActions=currentChar.sheet.customActions.filter(function(x){return x.id!==delCa.dataset.delCa;});queueSave();renderAll();return;}
+    const eqBtn=e.target.closest("[data-equip-id]");
+    if(eqBtn&&canEdit){
+      const item=currentChar.sheet.inventory.find(function(i){return i.id===eqBtn.dataset.equipId;});
+      if(item){if(!item.equipped&&item.category==="Armor")currentChar.sheet.inventory.forEach(function(i){if(i.category==="Armor")i.equipped=false;});item.equipped=!item.equipped;queueSave();renderAll();}
+      return;
+    }
+    const delFeat=e.target.closest("[data-del-feat]"); if(delFeat&&canEdit){currentChar.sheet.features.splice(Number(delFeat.dataset.delFeat),1);queueSave();renderAll();}
+  });
 
-    sheetMainEl.addEventListener("contextmenu",function(e){
-      let spec=null;
-      if(e.target.id==="initiativeBtn")spec={kind:"d20",label:"Initiative",bonus:modOf(currentChar.sheet.abilities.dex)};
-      else{const rollEl=e.target.closest("[data-roll-spec]");if(rollEl)spec=JSON.parse(rollEl.dataset.rollSpec);}
-      if(!spec||spec.kind!=="d20")return;
-      e.preventDefault(); pendingCtxRoll=spec;
-      const menu=document.getElementById("rollCtxMenu");
-      if(menu){
-        menu.hidden=false;
-        menu.style.left=Math.min(window.innerWidth-205,e.clientX)+"px";
-        menu.style.top=Math.min(window.innerHeight-135,e.clientY)+"px";
-      }
-    });
-  }
+  document.getElementById("sheetMain").addEventListener("contextmenu",function(e){
+    let spec=null;
+    if(e.target.id==="initiativeBtn")spec={kind:"d20",label:"Initiative",bonus:modOf(currentChar.sheet.abilities.dex)};
+    else{const rollEl=e.target.closest("[data-roll-spec]");if(rollEl)spec=JSON.parse(rollEl.dataset.rollSpec);}
+    if(!spec||spec.kind!=="d20")return;
+    e.preventDefault(); pendingCtxRoll=spec;
+    const menu=document.getElementById("rollCtxMenu"); menu.hidden=false;
+    menu.style.left=Math.min(window.innerWidth-205,e.clientX)+"px";
+    menu.style.top=Math.min(window.innerHeight-135,e.clientY)+"px";
+  });
+  document.getElementById("rollCtxMenu").addEventListener("click",function(e){const b=e.target.closest("[data-ctx-mode]");if(!b||!pendingCtxRoll)return;executeRoll(pendingCtxRoll,b.dataset.ctxMode);pendingCtxRoll=null;this.hidden=true;});
+  document.addEventListener("click",function(e){if(!e.target.closest("#rollCtxMenu"))document.getElementById("rollCtxMenu").hidden=true;});
 
-  const ctxMenu=document.getElementById("rollCtxMenu");
-  if(ctxMenu){
-    ctxMenu.addEventListener("click",function(e){const b=e.target.closest("[data-ctx-mode]");if(!b||!pendingCtxRoll)return;executeRoll(pendingCtxRoll,b.dataset.ctxMode);pendingCtxRoll=null;this.hidden=true;});
-  }
-  document.addEventListener("click",function(e){const m=document.getElementById("rollCtxMenu");if(m&&!e.target.closest("#rollCtxMenu"))m.hidden=true;});
-
-  const qAddBtn=document.getElementById("quickAddGearBtn");
-  if(qAddBtn)qAddBtn.addEventListener("click",function(){
+  document.getElementById("quickAddGearBtn").addEventListener("click",function(){
     if(!canEdit)return;
     const val=document.getElementById("quickGearSelect").value; if(!val)return;
     const kind=val.slice(0,2), key=val.slice(2);
@@ -1061,8 +952,7 @@
     currentChar.sheet.inventory.push(item); document.getElementById("quickGearSelect").value=""; queueSave(); renderAll();
   });
 
-  const aFeatBtn=document.getElementById("addFeatBtn");
-  if(aFeatBtn)aFeatBtn.addEventListener("click",function(){
+  document.getElementById("addFeatBtn").addEventListener("click",function(){
     if(!canEdit)return;
     const t=document.getElementById("newFeatTitle").value.trim(), d=document.getElementById("newFeatDesc").value.trim(), k=document.getElementById("newFeatKind").value;
     if(!t)return;
@@ -1071,8 +961,7 @@
   });
 
   ["shadowPathInput","bondsInput","mountNameInput","mountConInput","daysMountedInput","dutyGuideInput","dutyScoutInput","dutyLookoutInput","dutyHunterInput","charNotesInput"].forEach(function(id){
-    const node=document.getElementById(id);
-    if(node)node.addEventListener("change",function(){
+    document.getElementById(id).addEventListener("change",function(){
       if(!canEdit)return;
       const s=currentChar.sheet;
       s.shadowPath=document.getElementById("shadowPathInput").value.trim(); s.bonds=document.getElementById("bondsInput").value.trim();
@@ -1082,10 +971,8 @@
     });
   });
 
-  const clToast=document.getElementById("closeToastBtn");
-  if(clToast)clToast.addEventListener("click",function(){document.getElementById("rollToast").hidden=true;});
-  const shModal=document.getElementById("sheetModal");
-  if(shModal)shModal.addEventListener("click",function(e){if(e.target===this)closeModal();});
+  document.getElementById("closeToastBtn").addEventListener("click",function(){document.getElementById("rollToast").hidden=true;});
+  document.getElementById("sheetModal").addEventListener("click",function(e){if(e.target===this)closeModal();});
 
   async function boot(){
     session=await SPStore.getSession();
