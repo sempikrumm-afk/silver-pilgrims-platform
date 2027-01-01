@@ -83,6 +83,15 @@
     notify("change", db);
   }
 
+  function readLocalSession() {
+    try {
+      const s = JSON.parse(localStorage.getItem(LOCAL_SESSION_KEY) || "null");
+      return s && s.role ? Object.assign({ mode: "local" }, s) : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
   function makeId(prefix) {
     if (window.crypto && typeof window.crypto.randomUUID === "function") {
       return window.crypto.randomUUID();
@@ -97,7 +106,7 @@
       culture: "Hobbits of the Shire",
       subculture: "Fallohide",
       calling: "Treasure Hunter",
-      background: "Folklorist",
+      background: "Tookish Blood",
       level: 1,
       standard_of_living: "Common",
       theme: "ranger-dark",
@@ -113,12 +122,15 @@
         inspiration: false,
         exhaustion: 0,
         shadow: 0,
-        shadowPath: "Dragon-Sickness",
+        shadowScars: 0,
+        shadowFlaws: [],
+        shadowPath: "Dragon-sickness",
+        coins: { g: 0, s: 15, c: 0 },
         abilities: { str: 12, dex: 16, con: 12, int: 14, wis: 14, cha: 16 },
         savingThrows: { str: false, dex: true, con: false, int: true, wis: false, cha: false },
         shadowAdvantages: ["int", "wis", "cha"],
         skills: {
-          acrobatics: false, animalHandling: false, athletics: false, deception: false,
+          acrobatics: false, animalHandling: false, athletics: false, deception: true,
           explore: false, hunting: false, insight: true, intimidation: false,
           investigation: true, medicine: false, nature: false, oldLore: true,
           perception: true, performance: false, persuasion: false, riddle: true,
@@ -128,10 +140,10 @@
         dutyBonuses: { guide: 2, scout: 2, lookout: 4, hunter: 2 },
         mount: { name: "", conMod: 0, daysMounted: 0 },
         inventory: [
-          { id: "itm-1", name: "Short Bow", category: "Weapon", equipped: true, qty: 1, load: 2, damage: "1d6", ability: "dex", range: "80/320", properties: "Simple, Two-Handed" },
-          { id: "itm-2", name: "Short Sword", category: "Weapon", equipped: true, qty: 1, load: 2, damage: "1d6", ability: "dex", range: "5 ft.", properties: "Finesse, Light" },
-          { id: "itm-3", name: "Dagger", category: "Weapon", equipped: true, qty: 1, load: 1, damage: "1d4", ability: "dex", range: "20/60", properties: "Finesse, Light, Thrown" },
-          { id: "itm-4", name: "Leather Corslet", category: "Armor", equipped: true, qty: 1, load: 5, acBase: 11 },
+          { id: "itm-1", name: "Bow", category: "Weapon", cost: "25 s", equipped: true, qty: 1, load: 2, damage: "1d6", ability: "dex", range: "80/320", properties: "Simple, Ammunition, Two-Handed" },
+          { id: "itm-2", name: "Short Sword", category: "Weapon", cost: "10 s", equipped: true, qty: 1, load: 2, damage: "1d6", ability: "dex", range: "5 ft.", properties: "Martial, Finesse, Light" },
+          { id: "itm-3", name: "Dagger", category: "Weapon", cost: "2 s", equipped: true, qty: 1, load: 1, damage: "1d4", ability: "dex", range: "20/60", properties: "Simple, Finesse, Light, Thrown" },
+          { id: "itm-4", name: "Leather corslet", category: "Armor", cost: "45 s", equipped: true, qty: 1, load: 10, acBase: 12, maxDex: 3, properties: "Light Armour" },
           { id: "itm-5", name: "Travelling Gear & Rations", category: "Gear", equipped: false, qty: 7, load: 4 }
         ],
         notes: ""
@@ -142,17 +154,11 @@
 
   async function getSession() {
     const env = await ensureInit();
-    if (env.mode === "local") {
-      try {
-        const s = JSON.parse(localStorage.getItem(LOCAL_SESSION_KEY) || "null");
-        return s && s.role ? Object.assign({ mode: "local" }, s) : null;
-      } catch (_) {
-        return null;
-      }
-    }
+    if (env.mode === "local") return readLocalSession();
     const { data, error } = await env.client.auth.getSession();
     if (error) throw error;
-    if (!data.session) return null;
+    if (!data.session) return readLocalSession();
+    localStorage.removeItem(LOCAL_SESSION_KEY);
     const user = data.session.user;
     const { data: profile, error: pErr } = await env.client
       .from("profiles")
@@ -168,22 +174,26 @@
       role: (profile && profile.role) || "player"
     };
   }
-async function signInWithGoogle() {
+
+  async function signInWithGoogle() {
     const env = await ensureInit();
     if (env.mode === "local") {
       throw new Error("Google Sign-In requires Supabase to be configured in js/sp-config.js.");
     }
+    localStorage.removeItem(LOCAL_SESSION_KEY);
     const { error } = await env.client.auth.signInWithOAuth({
       provider: "google",
       options: { redirectTo: window.location.origin + window.location.pathname }
     });
     if (error) throw error;
   }
+
   async function signIn(email, password) {
     const env = await ensureInit();
     if (env.mode === "local") {
       throw new Error("Cloud Sign-In requires Supabase URL & key in js/sp-config.js. Use Local Preview Mode below to test right away.");
     }
+    localStorage.removeItem(LOCAL_SESSION_KEY);
     const { error } = await env.client.auth.signInWithPassword({ email: email, password: password });
     if (error) throw error;
     const session = await getSession();
@@ -236,7 +246,7 @@ async function signInWithGoogle() {
     const env = await ensureInit();
     const session = await getSession();
     if (!session) return [];
-    if (env.mode === "local") {
+    if (session.mode === "local" || env.mode === "local") {
       const db = readLocalDb();
       if (session.role === "lorekeeper") return db.characters.slice();
       return db.characters.filter(function (c) {
@@ -260,7 +270,7 @@ async function signInWithGoogle() {
       owner_id: character.owner_id || session.userId,
       updated_at: now
     });
-    if (env.mode === "local") {
+    if (session.mode === "local" || env.mode === "local") {
       const db = readLocalDb();
       if (!record.id) record.id = makeId("char");
       const idx = db.characters.findIndex(function (c) { return c.id === record.id; });
@@ -280,7 +290,8 @@ async function signInWithGoogle() {
 
   async function deleteCharacter(characterId) {
     const env = await ensureInit();
-    if (env.mode === "local") {
+    const session = await getSession();
+    if (env.mode === "local" || (session && session.mode === "local")) {
       const db = readLocalDb();
       db.characters = db.characters.filter(function (c) { return c.id !== characterId; });
       writeLocalDb(db);
@@ -293,7 +304,8 @@ async function signInWithGoogle() {
 
   async function getCampaignState() {
     const env = await ensureInit();
-    if (env.mode === "local") return readLocalDb().campaignState;
+    const session = await getSession();
+    if (env.mode === "local" || (session && session.mode === "local")) return readLocalDb().campaignState;
     const { data, error } = await env.client
       .from("campaign_state")
       .select("*")
@@ -310,7 +322,7 @@ async function signInWithGoogle() {
       throw new Error("Only the Lorekeeper can update shared campaign state.");
     }
     const next = Object.assign({ id: "main" }, patch, { updated_at: new Date().toISOString() });
-    if (env.mode === "local") {
+    if (session.mode === "local" || env.mode === "local") {
       const db = readLocalDb();
       db.campaignState = Object.assign({}, db.campaignState, next);
       writeLocalDb(db);
@@ -331,7 +343,7 @@ async function signInWithGoogle() {
       event_type: String(eventType || "note"),
       payload: payload || {}
     };
-    if (env.mode === "local") {
+    if (session.mode === "local" || env.mode === "local") {
       const db = readLocalDb();
       db.tableEvents.unshift(Object.assign({ id: makeId("evt"), created_at: new Date().toISOString() }, row));
       db.tableEvents = db.tableEvents.slice(0, 60);
