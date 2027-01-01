@@ -57,7 +57,7 @@
     savedId: null,
     cultureId: "hobbits", subcultureId: "fallohide", rangerAnyAsi: "dex",
     cultureSkillPicks: [], cultureToolPick: "",
-    backgroundIdx: 0, bgToolPick: "",
+    backgroundIdx: 0, bgSkillPicks: [], bgToolPick: "",
     callingId: "treasure-hunter", callingSkillPicks: [], callingToolPick1: "", callingToolPick2: "", scholarCraftId: "leech-craft",
     instrumentPick: DATA.INSTRUMENTS[4],
     gamingSetPick: DATA.GAMING_SETS[0],
@@ -215,7 +215,8 @@
 
   function baseSkillsBeforeVirtueSet(){
     const c=getCulture(),sc=getSubculture(),bg=getBackground();
-    return new Set([].concat(c.skills||[],(sc&&sc.skills)||[],bg.skills||[],draft.cultureSkillPicks||[],draft.callingSkillPicks||[]));
+    const bgSkills=bg.skillChoices?(draft.bgSkillPicks||[]):(bg.skills||[]);
+    return new Set([].concat(c.skills||[],(sc&&sc.skills)||[],bgSkills,draft.cultureSkillPicks||[],draft.callingSkillPicks||[]));
   }
   function grantedSkillsSet(){
     const set=baseSkillsBeforeVirtueSet(), v=getChosenVirtue();
@@ -245,7 +246,8 @@
     function addSrc(item,src){if(!item)return;sources[item]=sources[item]?sources[item]+"; "+src:src;}
     (c.skills||[]).forEach(function(s){addSrc("skill:"+s,c.name+" Cultural Trait");});
     (sc&&sc.skills||[]).forEach(function(s){addSrc("skill:"+s,sc.name+" Subculture");});
-    (bg.skills||[]).forEach(function(s){addSrc("skill:"+s,"Background: "+bg.name);});
+    const bgSkills=bg.skillChoices?(draft.bgSkillPicks||[]):(bg.skills||[]);
+    bgSkills.forEach(function(s){addSrc("skill:"+s,"Background: "+bg.name);});
     (draft.cultureSkillPicks||[]).forEach(function(s){addSrc("skill:"+s,c.name+" Skill Choice");});
     (draft.callingSkillPicks||[]).forEach(function(s){addSrc("skill:"+s,"Calling: "+cal.name);});
     if(v){
@@ -315,8 +317,9 @@
   }
 
   function getMissingItems(){
-    const c=getCulture(),cal=getCalling(),missing=[];
+    const c=getCulture(),bg=getBackground(),cal=getCalling(),missing=[];
     if(!draft.name.trim())missing.push("Hero Name");
+    if(bg.skillChoices&&draft.bgSkillPicks.length<bg.skillChoices.count)missing.push(bg.name+" Skills ("+draft.bgSkillPicks.length+"/"+bg.skillChoices.count+")");
     if(c.skillChoices&&draft.cultureSkillPicks.length<c.skillChoices.count)missing.push(c.name+" Skills ("+draft.cultureSkillPicks.length+"/"+c.skillChoices.count+")");
     if(draft.callingSkillPicks.length<cal.skillCount)missing.push(cal.name+" Skills ("+draft.callingSkillPicks.length+"/"+cal.skillCount+")");
     if(cal.id==="treasure-hunter"&&draft.expertisePicks.length<2)missing.push("Treasure Hunter Expertise ("+draft.expertisePicks.length+"/2)");
@@ -363,6 +366,7 @@
       if(cr){crafts=[{id:cr.id,name:cr.name,desc:cr.desc}];features.push({title:"Craft: "+cr.name,kind:"calling",desc:cr.desc});}
     }
     const weaponList=[cal.weaponProfs,c.weaponProfs,(v&&v.id==="mastery"&&draft.virtueMasteryProfType==="weapon"?draft.virtueMasteryNewPick:"")].filter(Boolean);
+    const startSilver=c.living==="Prosperous"?20:c.living==="Frugal"?10:15;
     const missing=getMissingItems();
     const charObj=SPStore.createStarterCharacter({
       id:draft.savedId||undefined,
@@ -375,6 +379,7 @@
       isDraft:isFinal?false:missing.length>0,
       missingItems:isFinal?[]:missing,
       draftSnapshot:Object.assign({},draft),
+      coins:{g:0,s:startSilver,c:0},
       speed:st.speed, hitDie:"1d"+cal.hitDie, ac:st.ac, maxHp:st.maxHp, currentHp:st.maxHp,
       shadowPath:cal.shadowPath, abilities:st.ab, savingThrows:saveMap,
       shadowAdvantages:c.shadowAdv||[], skills:skillMap, expertise:Array.from(finalExpertiseSet()),
@@ -443,7 +448,7 @@
 
   function validateStep(sIdx){
     showError("");
-    const c=getCulture(),cal=getCalling();
+    const c=getCulture(),bg=getBackground(),cal=getCalling();
     if(sIdx===3){
       if(draft.abilityMethod==="pointbuy"){
         const spent=AB_KEYS.reduce(function(sum,k){return sum+(POINT_COST[draft.baseScores[k]]||0);},0);
@@ -452,6 +457,7 @@
       if(draft.abilityMethod==="colville"&&!draft.colvillePool){showError("Click 'Roll 4d6 Drop Lowest' first.");return false;}
     }
     if(sIdx===4){
+      if(bg.skillChoices&&draft.bgSkillPicks.length<bg.skillChoices.count){showError("Select "+bg.skillChoices.count+" background skill(s) for "+bg.name+".");return false;}
       if(c.skillChoices&&draft.cultureSkillPicks.length<c.skillChoices.count){showError("Select "+c.skillChoices.count+" cultural skill(s).");return false;}
       if(draft.callingSkillPicks.length<cal.skillCount){showError("Select "+cal.skillCount+" calling skill(s).");return false;}
       if(cal.id==="treasure-hunter"&&draft.expertisePicks.length<2){showError("Treasure Hunters choose 2 Expertise proficiencies.");return false;}
@@ -499,7 +505,7 @@
           AB_KEYS.map(function(k){return '<option value="'+k+'"'+(draft.rangerAnyAsi===k?' selected':'')+'>'+AB_NAMES[k]+'</option>';}).join("")+'</select></label></div>';
       }
       body.innerHTML=html;
-      body.querySelectorAll("[data-culture]").forEach(function(b){b.addEventListener("click",function(){draft.cultureId=b.dataset.culture;const nc=getCulture();draft.subcultureId=nc.subcultures[0]?nc.subcultures[0].id:"";draft.backgroundIdx=0;draft.cultureSkillPicks=[];draft.cultureToolPick="";draft.bgToolPick="";draft.virtueId=nc.startingVirtue?getAllVirtuesForCulture()[0].id:"";renderStep();});});
+      body.querySelectorAll("[data-culture]").forEach(function(b){b.addEventListener("click",function(){draft.cultureId=b.dataset.culture;const nc=getCulture();draft.subcultureId=nc.subcultures[0]?nc.subcultures[0].id:"";draft.backgroundIdx=0;draft.bgSkillPicks=[];draft.cultureSkillPicks=[];draft.cultureToolPick="";draft.bgToolPick="";draft.virtueId=nc.startingVirtue?getAllVirtuesForCulture()[0].id:"";renderStep();});});
       body.querySelectorAll("[data-sub]").forEach(function(b){b.addEventListener("click",function(){draft.subcultureId=b.dataset.sub;draft.cultureToolPick="";renderStep();});});
       const rSel=document.getElementById("rangerAsiSel"); if(rSel)rSel.addEventListener("change",function(){draft.rangerAnyAsi=this.value;scheduleDraftSave();});
     }
@@ -508,18 +514,22 @@
       document.getElementById("stepTitle").textContent="2. Background ("+c.name+")";
       document.getElementById("stepIntro").textContent="Each background grants two skill proficiencies, a starting tool, and two distinctive features.";
       let html='<div class="choice-grid">'+c.backgrounds.map(function(item,idx){
+        const skillText=item.skillChoices
+          ? "Choose "+item.skillChoices.count+" of "+item.skillChoices.pool.map(function(s){return DATA.SKILLS.find(function(x){return x[0]===s;})[2];}).join(", ")
+          : item.skills.map(function(s){return DATA.SKILLS.find(function(x){return x[0]===s;})[2];}).join(", ");
         return '<button type="button" class="choice-card" data-bg-idx="'+idx+'" aria-pressed="'+(idx===draft.backgroundIdx)+'"><div class="choice-body">'+
           '<strong>'+esc(item.name)+'</strong>'+
           (item.goodAt?'<span class="muted"><strong>Good for:</strong> '+esc(item.goodAt)+'</span>':'')+
-          '<span class="muted">Skills: '+item.skills.map(function(s){return DATA.SKILLS.find(function(x){return x[0]===s;})[2];}).join(", ")+' · Tool: '+esc(item.tools.join(" or "))+'</span>'+
+          '<span class="muted">Skills: '+esc(skillText)+' · Tool: '+esc(item.tools.join(" or "))+'</span>'+
           '<div class="tags"><span class="tag">'+esc(item.features)+'</span></div></div></button>';
       }).join("")+'</div>';
       const bgToolSelected=(bg.tools&&bg.tools.includes(draft.bgToolPick))?draft.bgToolPick:((bg.tools&&bg.tools[0])||"");
+      const previewSkills=bg.skillChoices?bg.skillChoices.pool:bg.skills;
       html+='<div class="lore-box"><strong class="serif" style="font-size:18px">'+esc(bg.name)+'</strong>'+
         '<p style="margin:6px 0">'+esc(bg.lore||"")+'</p>'+
         (bg.goodAt?'<p style="margin:6px 0"><strong>What this background is good at:</strong> '+esc(bg.goodAt)+'</p>':'')+
-        '<div class="inline-chip-row"><strong style="font-size:13px">Skills (click to inspect):</strong>'+
-        bg.skills.map(function(s){const meta=DATA.SKILLS.find(function(x){return x[0]===s;});return '<button type="button" class="inline-chip" data-inspect-skill="'+s+'">'+esc(meta?meta[2]:s)+' ⓘ</button>';}).join("")+
+        '<div class="inline-chip-row"><strong style="font-size:13px">'+(bg.skillChoices?'Choose 2 of these skills on Step 5 (click to inspect):':'Skills (click to inspect):')+'</strong>'+
+        previewSkills.map(function(s){const meta=DATA.SKILLS.find(function(x){return x[0]===s;});return '<button type="button" class="inline-chip" data-inspect-skill="'+s+'">'+esc(meta?meta[2]:s)+' ⓘ</button>';}).join("")+
         '</div>'+
         '<div class="inline-chip-row"><strong style="font-size:13px">Tool:</strong>'+
         bg.tools.map(function(t){return '<button type="button" class="inline-chip" data-inspect-tool="'+esc(t)+'">'+esc(t)+' ⓘ</button>';}).join("")+
@@ -529,7 +539,7 @@
         html+='<div class="form-grid"><label>Choose Background Tool<div class="tool-row"><select id="bgToolSel">'+bg.tools.map(function(t){return '<option'+((bgToolSelected)===t?' selected':'')+'>'+esc(t)+'</option>';}).join("")+'</select><button type="button" class="info-btn" data-inspect-tool-select="bgToolSel" title="Read what this tool does">ⓘ</button></div></label></div>';
       }
       body.innerHTML=html;
-      body.querySelectorAll("[data-bg-idx]").forEach(function(b){b.addEventListener("click",function(){draft.backgroundIdx=Number(b.dataset.bgIdx);draft.bgToolPick="";renderStep();});});
+      body.querySelectorAll("[data-bg-idx]").forEach(function(b){b.addEventListener("click",function(){draft.backgroundIdx=Number(b.dataset.bgIdx);draft.bgSkillPicks=[];draft.bgToolPick="";renderStep();});});
       const tSel=document.getElementById("bgToolSel"); if(tSel)tSel.addEventListener("change",function(){draft.bgToolPick=this.value;scheduleDraftSave();});
     }
 
@@ -610,21 +620,29 @@
     else if(step===4){
       document.getElementById("stepTitle").textContent="5. Skills, Tool Proficiency, and Starting Virtues";
       document.getElementById("stepIntro").textContent="Each skill shows its governing ability and your live modifier. Click ⓘ on any skill or tool to see what it does before choosing.";
-      const fixed=new Set([].concat(c.skills||[],(sc&&sc.skills)||[],bg.skills||[]));
+      const fixed=new Set([].concat(c.skills||[],(sc&&sc.skills)||[],bg.skillChoices?[]:(bg.skills||[])));
       let html='<div class="inline-chip-row"><strong style="font-size:13.5px">Already Granted by Culture &amp; Background:</strong>'+
         Array.from(fixed).map(function(sk){return '<button type="button" class="inline-chip" data-inspect-skill="'+sk+'">'+skillLabelWithStat(sk)+' ⓘ</button>';}).join("")+'</div>';
+
+      if(bg.skillChoices){
+        html+='<h3 style="margin-top:16px">Background Skill Picks — '+esc(bg.name)+' ('+draft.bgSkillPicks.length+' / '+bg.skillChoices.count+')</h3><div class="check-grid">'+
+          bg.skillChoices.pool.map(function(sk){
+            const isFixed=fixed.has(sk), checked=isFixed||draft.bgSkillPicks.includes(sk);
+            return renderSkillCheckPill(sk,"data-bg-skill",checked,isFixed);
+          }).join("")+'</div>';
+      }
 
       if(c.skillChoices){
         html+='<h3 style="margin-top:16px">Culture Skill Picks ('+draft.cultureSkillPicks.length+' / '+c.skillChoices.count+')</h3><div class="check-grid">'+
           c.skillChoices.pool.map(function(sk){
-            const isFixed=fixed.has(sk), checked=isFixed||draft.cultureSkillPicks.includes(sk);
+            const isFixed=fixed.has(sk)||draft.bgSkillPicks.includes(sk), checked=isFixed||draft.cultureSkillPicks.includes(sk);
             return renderSkillCheckPill(sk,"data-c-skill",checked,isFixed);
           }).join("")+'</div>';
       }
 
       html+='<h3 style="margin-top:16px">'+cal.name+' Skill Picks ('+draft.callingSkillPicks.length+' / '+cal.skillCount+')</h3><div class="check-grid">'+
         cal.skillPool.map(function(sk){
-          const isFixed=fixed.has(sk)||draft.cultureSkillPicks.includes(sk), checked=isFixed||draft.callingSkillPicks.includes(sk);
+          const isFixed=fixed.has(sk)||draft.bgSkillPicks.includes(sk)||draft.cultureSkillPicks.includes(sk), checked=isFixed||draft.callingSkillPicks.includes(sk);
           return renderSkillCheckPill(sk,"data-k-skill",checked,isFixed);
         }).join("")+'</div>';
 
@@ -682,7 +700,23 @@
       }
 
       body.innerHTML=html;
-      body.querySelectorAll("[data-c-skill]").forEach(function(cb){cb.addEventListener("change",function(){if(this.checked&&draft.cultureSkillPicks.length<c.skillChoices.count)draft.cultureSkillPicks.push(this.dataset.cSkill);else draft.cultureSkillPicks=draft.cultureSkillPicks.filter(function(x){return x!==cb.dataset.cSkill;});renderStep();});});
+      body.querySelectorAll("[data-bg-skill]").forEach(function(cb){cb.addEventListener("change",function(){
+        const sk=cb.dataset.bgSkill;
+        if(this.checked&&draft.bgSkillPicks.length<bg.skillChoices.count){
+          draft.bgSkillPicks.push(sk);
+          draft.cultureSkillPicks=draft.cultureSkillPicks.filter(function(x){return x!==sk;});
+          draft.callingSkillPicks=draft.callingSkillPicks.filter(function(x){return x!==sk;});
+        }else draft.bgSkillPicks=draft.bgSkillPicks.filter(function(x){return x!==sk;});
+        renderStep();
+      });});
+      body.querySelectorAll("[data-c-skill]").forEach(function(cb){cb.addEventListener("change",function(){
+        const sk=cb.dataset.cSkill;
+        if(this.checked&&draft.cultureSkillPicks.length<c.skillChoices.count){
+          draft.cultureSkillPicks.push(sk);
+          draft.callingSkillPicks=draft.callingSkillPicks.filter(function(x){return x!==sk;});
+        }else draft.cultureSkillPicks=draft.cultureSkillPicks.filter(function(x){return x!==sk;});
+        renderStep();
+      });});
       body.querySelectorAll("[data-k-skill]").forEach(function(cb){cb.addEventListener("change",function(){if(this.checked&&draft.callingSkillPicks.length<cal.skillCount)draft.callingSkillPicks.push(this.dataset.kSkill);else draft.callingSkillPicks=draft.callingSkillPicks.filter(function(x){return x!==cb.dataset.kSkill;});renderStep();});});
       body.querySelectorAll("[data-exp-skill]").forEach(function(cb){cb.addEventListener("change",function(){if(this.checked&&draft.expertisePicks.length<2)draft.expertisePicks.push(this.dataset.expSkill);else draft.expertisePicks=draft.expertisePicks.filter(function(x){return x!==cb.dataset.expSkill;});renderStep();});});
       const ct=document.getElementById("cToolSel"); if(ct)ct.addEventListener("change",function(){draft.cultureToolPick=this.value;renderStep();});
@@ -712,7 +746,7 @@
         '• Click <strong>one option</strong> in each group below—this sets your starting armour and weapons.<br>'+
         '• <strong>Finesse</strong> weapons (Dagger, Short Sword, Sword) let you use Dexterity instead of Strength for attack &amp; damage.<br>'+
         '• <strong>Heavy</strong> armour (like Ring-mail) gives high AC but imposes Disadvantage on Stealth and Journey fatigue saves (unless Dwarven <em>Make Light of Burdens</em> applies).<br>'+
-        '• Everything can still be swapped or expanded later in your Character Sheet’s <strong>Inventory</strong> tab.</div>';
+        '• Everything can still be swapped, bought with coins, or expanded later in your Character Sheet’s <strong>Inventory</strong> tab.</div>';
       html+=cal.equipGroups.map(function(grp,gi){
         const chosen=draft.equipChoices[gi]||0;
         return '<h3 style="margin:14px 0 4px">'+esc(grp.label)+'</h3><div class="choice-grid">'+
