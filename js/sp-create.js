@@ -53,7 +53,7 @@
     abilityMethod: "standard",
     baseScores: { str:8, dex:15, con:12, int:13, wis:14, cha:10 },
     overrides: { str:null, dex:null, con:null, int:null, wis:null, cha:null },
-    colvillePool: null, colvilleDiscards: 0,
+    colvillePool: null, colvilleDice: null, colvilleDiscards: 0,
     colvilleAssign: { str:5, dex:0, con:2, int:3, wis:1, cha:4 },
     expertisePicks: [],
     virtueId: "", virtueAsiPick: "str", virtueAsiPick2: "dex", virtueSkillPick: "insight",
@@ -74,17 +74,23 @@
   function getAllVirtuesForCulture(){const c=getCulture(),list=DATA.COMMON_VIRTUES.slice();return DATA.CULTURAL_VIRTUES[c.id]?list.concat(DATA.CULTURAL_VIRTUES[c.id]):list;}
   function getChosenVirtue(){const c=getCulture();if(!c.startingVirtue)return null;const all=getAllVirtuesForCulture();return all.find(function(v){return v.id===draft.virtueId;})||all[0];}
 
-  function roll4d6DropLowest(){const d=[1,2,3,4].map(function(){return Math.floor(Math.random()*6)+1;}).sort(function(a,b){return a-b;});return d[1]+d[2]+d[3];}
+  function roll4d6DropLowestEntry(){
+    const dice=[1,2,3,4].map(function(){return Math.floor(Math.random()*6)+1;});
+    let minIdx=0;
+    for(let i=1;i<4;i++){if(dice[i]<dice[minIdx])minIdx=i;}
+    const total=dice.reduce(function(sum,v,idx){return idx===minIdx?sum:sum+v;},0);
+    return{dice:dice,droppedIdx:minIdx,total:total};
+  }
   function rollColvilleArray(){
-    let discards=0,pool=null;
-    for(let a=0;a<250;a++){
-      const set=[0,1,2,3,4,5].map(roll4d6DropLowest).sort(function(x,y){return y-x;});
-      if(set.filter(function(x){return x>=16;}).length>=2){pool=set;break;}
-      discards++;
+    const entries=[0,1,2,3,4,5].map(roll4d6DropLowestEntry).sort(function(a,b){return b.total-a.total;});
+    draft.colvilleDice=entries;
+    draft.colvillePool=entries.map(function(e){return e.total;});
+    draft.colvilleDiscards=0;
+    if(window.SPDice&&entries[0]){
+      SPDice.rollVisual(entries[0].dice.map(function(val,idx){
+        return{sides:6,value:val,kept:idx!==entries[0].droppedIdx,crit:val===6&&idx!==entries[0].droppedIdx};
+      }));
     }
-    if(!pool)pool=[17,16,13,12,10,9];
-    draft.colvillePool=pool; draft.colvilleDiscards=discards;
-    if(window.SPDice)SPDice.rollVisual(pool.map(function(val){return{sides:6,value:val,kept:val>=16,crit:val>=16};}));
   }
   function getBaseScore(k){return(draft.abilityMethod==="colville"&&draft.colvillePool)?(draft.colvillePool[draft.colvilleAssign[k]]||10):draft.baseScores[k];}
   function getBonusBreakdown(k){
@@ -210,7 +216,7 @@
     if(c.skillChoices&&draft.cultureSkillPicks.length<c.skillChoices.count)missing.push(c.name+" Skills ("+draft.cultureSkillPicks.length+"/"+c.skillChoices.count+")");
     if(draft.callingSkillPicks.length<cal.skillCount)missing.push(cal.name+" Skills ("+draft.callingSkillPicks.length+"/"+cal.skillCount+")");
     if(cal.id==="treasure-hunter"&&draft.expertisePicks.length<2)missing.push("Treasure Hunter Expertise ("+draft.expertisePicks.length+"/2)");
-    if(draft.abilityMethod==="colville"&&!draft.colvillePool)missing.push("Heroic Ability Rolls");
+    if(draft.abilityMethod==="colville"&&!draft.colvillePool)missing.push("Ability Rolls");
     return missing;
   }
 
@@ -315,7 +321,7 @@
         const spent=AB_KEYS.reduce(function(sum,k){return sum+(POINT_COST[draft.baseScores[k]]||0);},0);
         if(spent>27){showError("Point Buy allows at most 27 points (currently "+spent+").");return false;}
       }
-      if(draft.abilityMethod==="colville"&&!draft.colvillePool){showError("Click 'Roll Heroic Array' first.");return false;}
+      if(draft.abilityMethod==="colville"&&!draft.colvillePool){showError("Click 'Roll 4d6 Drop Lowest' first.");return false;}
     }
     if(sIdx===4){
       if(c.skillChoices&&draft.cultureSkillPicks.length<c.skillChoices.count){showError("Select "+c.skillChoices.count+" cultural skill(s).");return false;}
@@ -408,13 +414,20 @@
 
       html+='<div class="form-grid" style="align-items:end"><label>Generation Method<select id="abMethodSel">'+
         '<option value="standard"'+(draft.abilityMethod==="standard"?" selected":"")+'>Standard Array (15, 14, 13, 12, 10, 8)</option>'+
-        '<option value="colville"'+(draft.abilityMethod==="colville"?" selected":"")+'>Matthew Colville Heroic Roll (4d6 drop lowest, ≥ two 16+)</option>'+
+        '<option value="colville"'+(draft.abilityMethod==="colville"?" selected":"")+'>Matthew Colville</option>'+
         '<option value="pointbuy"'+(draft.abilityMethod==="pointbuy"?" selected":"")+'>Point Buy ('+spent+' / 27 pts)</option>'+
         '<option value="manual"'+(draft.abilityMethod==="manual"?" selected":"")+'>Manual Entry</option>'+
       '</select></label>';
       if(draft.abilityMethod==="colville"){
-        html+='<div><button type="button" class="primary" id="rollColvilleBtn">Roll Heroic Array</button>'+
-          (draft.colvillePool?'<div class="muted" style="font-size:12px;margin-top:4px">Rolled: <strong>['+draft.colvillePool.join(", ")+']</strong> ('+draft.colvilleDiscards+' set(s) discarded)</div>':'')+'</div>';
+        const diceSummary=draft.colvilleDice
+          ? '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px">'+draft.colvilleDice.map(function(entry){
+              const parts=entry.dice.map(function(d,i){
+                return i===entry.droppedIdx?'<span style="opacity:.45;text-decoration:line-through">'+d+'</span>':'<span>'+d+'</span>';
+              }).join(" + ");
+              return '<span class="tag" style="text-transform:none;letter-spacing:0;font-size:12px">['+parts+'] = <strong>'+entry.total+'</strong></span>';
+            }).join("")+'</div>'
+          : (draft.colvillePool?'<div class="muted" style="font-size:12px;margin-top:4px">Rolled: <strong>['+draft.colvillePool.join(", ")+']</strong></div>':'');
+        html+='<div><button type="button" class="primary" id="rollColvilleBtn">Roll 4d6 Drop Lowest</button>'+diceSummary+'</div>';
       }
       html+='</div><div class="ab-grid">';
 
