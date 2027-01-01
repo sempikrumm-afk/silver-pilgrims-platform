@@ -143,7 +143,8 @@
   .carved::after{bottom:5px;right:6px}
 
   .hero-header{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;padding:18px 22px;margin-bottom:14px}
-  .hero-id{display:flex;align-items:center;gap:16px}
+  .hero-id{display:flex;align-items:center;gap:16px;min-width:0;flex:1 1 320px}
+  .hero-id > div:last-child{min-width:0}
   .portrait-wrap{position:relative;width:78px;height:78px;flex:0 0 78px;cursor:pointer}
   .portrait-inner{width:100%;height:100%;overflow:hidden;border-radius:10px;background:var(--card-inner);border:2px solid var(--accent);display:grid;place-items:center;font:600 28px "Lora",serif;color:var(--accent-ink)}
   .portrait-inner img{width:100%;height:100%;object-fit:cover;transform-origin:center;display:block}
@@ -160,27 +161,30 @@
   .hero-controls{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 
   .top-grid{display:grid;grid-template-columns:repeat(6,minmax(95px,1fr));gap:10px;margin-bottom:12px}
+  .top-grid > *,.vitals-grid > *,.sheet-body > *{min-width:0}
   .stat-card{padding:12px 8px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;cursor:pointer}
   .stat-card:hover{border-color:var(--line-strong)}
   .stat-label{font-size:10px;letter-spacing:1.4px;text-transform:uppercase;color:var(--muted);font-weight:600}
   .stat-mod{margin:7px 0;width:70px;height:44px;display:flex;align-items:center;justify-content:center;border:1.5px solid var(--line-inner);border-radius:6px;background:var(--card-inner);font-size:23px;font-weight:700;padding:0;line-height:1}
   .stat-score{display:inline-flex;align-items:center;justify-content:center;min-width:42px;height:23px;border:1.5px solid var(--line-inner);border-radius:999px;background:var(--card-inner);font-size:12px;font-weight:600}
 
-  .vitals-grid{display:grid;grid-template-columns:115px 115px 115px 115px 115px minmax(250px,1.4fr) minmax(240px,1.2fr);gap:10px;margin-bottom:14px}
+  .vitals-grid{display:grid;grid-template-columns:repeat(5,minmax(84px,98px)) minmax(265px,1.35fr) minmax(225px,1fr);gap:10px;margin-bottom:14px}
   .vital-box{padding:11px 12px;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center}
   .vital-box.inspectable{cursor:pointer}
   .vital-box.inspectable:hover{border-color:var(--line-strong)}
   .vital-big{font-size:23px;font-weight:700;margin:4px 0;line-height:1.1}
-  .hp-box{flex-direction:row;justify-content:space-between;align-items:center;gap:12px;text-align:left}
-  .hp-controls{display:grid;gap:4px;width:82px}
+  .hp-box{flex-direction:row;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;text-align:left}
+  .hp-controls{display:grid;gap:4px;flex:0 0 74px;width:74px}
   .hp-controls input{text-align:center;padding:4px}
-  .hp-numbers{display:flex;gap:12px;align-items:center;cursor:pointer;padding:6px 10px;border:1.5px solid var(--line-inner);border-radius:6px;background:var(--card-inner)}
+  .hp-numbers{display:flex;flex:1 1 155px;min-width:0;justify-content:space-evenly;gap:6px;align-items:center;cursor:pointer;padding:6px 8px;border:1.5px solid var(--line-inner);border-radius:6px;background:var(--card-inner)}
+  .hp-numbers .vital-big{font-size:clamp(18px,1.6vw,22px)}
+  .hp-numbers .stat-label{font-size:9.5px;letter-spacing:.7px}
   .hp-numbers div{text-align:center}
   .cond-box{align-items:stretch;text-align:left;gap:6px}
   .mini-stepper{display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:12px;padding:4px 7px;border:1.5px solid var(--line-inner);border-radius:5px;background:var(--card-inner)}
   .mini-stepper button{padding:2px 8px;font-size:12px}
 
-  .sheet-body{display:grid;grid-template-columns:286px 316px 1fr;gap:14px;align-items:start}
+  .sheet-body{display:grid;grid-template-columns:260px 286px minmax(0,1fr);gap:14px;align-items:start}
   .panel{padding:14px 15px;margin-bottom:14px}
   .panel-title{margin:11px 0 0;padding-top:8px;border-top:1.5px solid var(--line-inner);text-align:center;font-family:"Lora",serif;font-size:11px;letter-spacing:1.6px;text-transform:uppercase;color:var(--accent-ink);cursor:pointer}
   .panel-title:hover{text-decoration:underline}
@@ -214,16 +218,19 @@
   .skill-name:hover{color:var(--accent-ink);text-decoration:underline}
   .skill-btn{padding:2px 9px;min-width:44px;height:24px;font-weight:700}
 
-  .tabs{display:flex;gap:4px;flex-wrap:wrap;border-bottom:1.5px solid var(--line);padding-bottom:0;margin-bottom:14px}
+  .tabs{display:flex;gap:3px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin;border-bottom:1.5px solid var(--line);padding-bottom:0;margin-bottom:14px}
   .tabs button{
     background:var(--card-inner);border:1.5px solid var(--line-inner);border-bottom:0;border-radius:6px 6px 0 0;
-    color:var(--muted);font-size:11px;letter-spacing:.9px;text-transform:uppercase;font-weight:600;padding:9px 12px;box-shadow:none;
+    color:var(--muted);font-size:10px;letter-spacing:.4px;text-transform:uppercase;font-weight:600;padding:8px 8px;box-shadow:none;
+    white-space:nowrap;flex:0 0 auto;
   }
+  .tabs .ico{width:13px;height:13px;flex-basis:13px}
   .tabs button[aria-pressed="true"]{color:var(--ink);background:var(--accent-btn);border-color:var(--accent);position:relative;top:1px;padding-bottom:10px}
   .subtabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:11px}
   .subtabs button{padding:5px 11px;font-size:10.5px;letter-spacing:.8px;text-transform:uppercase}
   .subtabs button[aria-pressed="true"]{background:var(--accent-btn);border-color:var(--accent)}
   .tab-panel[hidden]{display:none !important}
+  #actionsAttackBlock{overflow-x:auto}
 
   .action-table{width:100%;border-collapse:separate;border-spacing:0 6px;font-size:13px}
   .action-table th{text-align:left;font-size:10px;letter-spacing:1.4px;text-transform:uppercase;color:var(--accent-ink);padding:4px 8px;border-bottom:1px solid var(--line-inner)}
@@ -278,6 +285,7 @@
 
   @media (max-width:1120px){
     .vitals-grid{grid-template-columns:repeat(auto-fit,minmax(140px,1fr))}
+    .hp-box,.cond-box{grid-column:1 / -1}
     .sheet-body{grid-template-columns:1fr}
     .top-grid{grid-template-columns:repeat(3,1fr)}
   }
