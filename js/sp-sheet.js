@@ -307,7 +307,7 @@
     const takenFeatNames=new Set((s.features||[]).map(function(f){return (f.title||"").toLowerCase();}));
     const cultKey=Object.keys(DATA.CULTURAL_VIRTUES||{}).find(function(k){return (currentChar.culture||"").toLowerCase().includes(k.slice(0,4));});
     const allVirtues=(DATA.COMMON_VIRTUES||[]).concat((cultKey&&DATA.CULTURAL_VIRTUES[cultKey])||[]);
-    const availVirtues=allVirtues.filter(function(v){return v.id==="prowess"||!takenFeatNames.has(("virtue: "+v.name).toLowerCase());});
+    const availVirtues=allVirtues.filter(function(v){return !takenFeatNames.has(("virtue: "+v.name).toLowerCase());});
     const availCrafts=(DATA.CRAFTS||[]).filter(function(cr){return !(s.crafts||[]).some(function(owned){return owned.id===cr.id;});});
 
     let html='<div class="lvl-box"><strong>Advancing from Level '+curLvl+' → Level '+nextLvl+' ('+esc(currentChar.calling)+')</strong>'+
@@ -417,13 +417,48 @@
             if(a1)s.abilities[a1]=Math.min(20,Number(s.abilities[a1]||10)+1);
             if(v.prowess){const a2=document.getElementById("wizVAbi2").value;if(a2)s.abilities[a2]=Math.min(20,Number(s.abilities[a2]||10)+1);}
             if(v.hpPerLevel){s.maxHp+=nextLvl;s.currentHp+=nextLvl;}
-            const extraSave=document.getElementById("wizConfSaveSel");
-            if(extraSave){s.savingThrows[extraSave.value]=true;s.proficiencySources["save:"+extraSave.value]="Virtue: Confidence";}
-            const extraSkill=document.getElementById("wizMastSkillSel");
-            if(extraSkill){s.skills[extraSkill.value]=true;s.proficiencySources["skill:"+extraSkill.value]="Virtue: Mastery";}
-            const extraExp=document.getElementById("wizMastExpSel");
-            if(extraExp&&!s.expertise.includes(extraExp.value))s.expertise.push(extraExp.value);
-            s.features.push({title:"Virtue: "+v.name,kind:"virtue",desc:v.desc});
+            let extraNote="";
+            if(v.id==="confidence"){
+              const extraSave=document.getElementById("wizConfSaveSel");
+              if(extraSave){s.savingThrows[extraSave.value]=true;s.proficiencySources["save:"+extraSave.value]="Virtue: Confidence";extraNote=" (Chosen save: "+extraSave.value.toUpperCase()+")";}
+            }else if(v.id==="mastery"){
+              const mType=document.getElementById("wizMastTypeSel")?document.getElementById("wizMastTypeSel").value:"skill";
+              const mNew=document.getElementById("wizMastNewSel")?document.getElementById("wizMastNewSel").value:"";
+              const mExp=document.getElementById("wizMastExpSel")?document.getElementById("wizMastExpSel").value:"";
+              if(mType==="skill"&&mNew){s.skills[mNew]=true;s.proficiencySources["skill:"+mNew]="Virtue: Mastery";}
+              else if(mType==="tool"&&mNew){s.toolLangs=[s.toolLangs,mNew].filter(Boolean).join(", ");s.proficiencySources[mNew]="Virtue: Mastery";}
+              else if(mType==="weapon"&&mNew){s.weaponProfs=[s.weaponProfs,mNew].filter(Boolean).join(", ");s.proficiencySources[mNew]="Virtue: Mastery";}
+              if(mExp.startsWith("skill:")){const sk=mExp.slice(6);if(!s.expertise.includes(sk))s.expertise.push(sk);}
+              else if(mExp.startsWith("tool:")){extraNote=" (Tool Expertise: "+mExp.slice(5)+")";}
+            }else if(v.id==="broken-spells"){
+              const b1=document.getElementById("wizBroken1")?.value, b2=document.getElementById("wizBroken2")?.value, b3=document.getElementById("wizBroken3")?.value;
+              const picked=[b1,b2,b3].filter(Boolean);
+              if(picked.length)extraNote=" (Chosen: "+picked.join(", ")+")";
+            }else if(v.id==="ways-of-the-wild"){
+              const wPick=document.getElementById("wizWaysSel")?.value||"explore";
+              const allThree=["explore","hunting","travel"].every(function(k){return Boolean(s.skills[k]);});
+              if(allThree){
+                if(!s.expertise.includes(wPick))s.expertise.push(wPick);
+                extraNote=" (Expertise: "+wPick+")";
+              }else{
+                s.skills[wPick]=true; s.proficiencySources["skill:"+wPick]="Virtue: Ways of the Wild";
+                extraNote=" (Proficiency: "+wPick+")";
+              }
+            }else if(v.id==="dwarf-friend"){
+              s.skills.persuasion=true; if(!s.expertise.includes("persuasion"))s.expertise.push("persuasion");
+              s.proficiencySources["skill:persuasion"]="Virtue: Dwarf-Friend";
+            }else if(v.id==="art-of-disappearing"){
+              s.skills.stealth=true; if(!s.expertise.includes("stealth"))s.expertise.push("stealth");
+              s.proficiencySources["skill:stealth"]="Virtue: Art of Disappearing";
+            }else if(v.id==="friendly-familiar"){
+              s.skills.insight=true; if(!s.expertise.includes("insight"))s.expertise.push("insight");
+              s.proficiencySources["skill:insight"]="Virtue: Friendly and Familiar";
+            }else if(v.id==="news-from-bree"){
+              if(s.skills.investigation){if(!s.expertise.includes("investigation"))s.expertise.push("investigation");}
+              else s.skills.investigation=true;
+              s.proficiencySources["skill:investigation"]="Virtue: Strange as News from Bree";
+            }
+            s.features.push({title:"Virtue: "+v.name,kind:"virtue",desc:v.desc+extraNote});
           }
         }else if((ch.includes("craft")||ch.includes("craftOrVirtue"))&&document.getElementById("wizCraftSel")){
           const crId=document.getElementById("wizCraftSel").value, cr=DATA.CRAFTS.find(function(x){return x.id===crId;});
@@ -480,7 +515,7 @@
     if(vSel){
       const updV=function(){
         const v=allVirtues.find(function(x){return x.id===vSel.value;}); if(!v)return;
-        document.getElementById("wizVirtueDesc").textContent=v.desc;
+        document.getElementById("wizVirtueDesc").innerHTML=(v.quote?'<em>'+esc(v.quote)+'</em><br>':'')+(v.lore?esc(v.lore)+'<br>':'')+'<strong>Mechanics:</strong> '+esc(v.desc);
         const aList=(v.asi&&v.asi.length)?v.asi:["str","dex","con","int","wis","cha"];
         document.getElementById("wizVAbi1").innerHTML=aList.map(function(k){return '<option value="'+k+'">'+k.toUpperCase()+'</option>';}).join("");
         document.getElementById("wizVAbi2Wrap").hidden=!v.prowess;
@@ -489,8 +524,27 @@
         if(v.id==="confidence"){
           ex.innerHTML='<label>Saving Throw Proficiency<select id="wizConfSaveSel"><option value="int">INT</option><option value="wis">WIS</option><option value="cha">CHA</option></select></label>';
         }else if(v.id==="mastery"){
-          ex.innerHTML='<div class="manage-grid"><label>New Skill Proficiency<select id="wizMastSkillSel">'+(DATA.SKILLS||[]).map(function(sk){return '<option value="'+sk[0]+'">'+sk[2]+'</option>';}).join("")+'</select></label>'+
-            '<label>Expertise Skill<select id="wizMastExpSel">'+(DATA.SKILLS||[]).map(function(sk){return '<option value="'+sk[0]+'">'+sk[2]+'</option>';}).join("")+'</select></label></div>';
+          const profSk=(DATA.SKILLS||[]).filter(function(sk){return s.skills[sk[0]];}).map(function(sk){return{val:"skill:"+sk[0],label:"Skill: "+sk[2]};});
+          const profTl=String(s.toolLangs||"").split(/[,·]+/).map(function(x){return x.trim();}).filter(function(x){return x && !/westron|dalish|khuzdul|sindarin/i.test(x);}).map(function(t){return{val:"tool:"+t,label:"Tool: "+t};});
+          const expChoices=profSk.concat(profTl);
+          ex.innerHTML='<div class="manage-grid"><label>New Proficiency Type<select id="wizMastTypeSel"><option value="skill">Skill</option><option value="tool">Tool</option><option value="weapon">Weapon</option></select></label>'+
+            '<label>New Proficiency<select id="wizMastNewSel"></select></label>'+
+            '<label style="grid-column:1 / -1">Expertise (Proficient Skill or Tool)<select id="wizMastExpSel">'+expChoices.map(function(o){return '<option value="'+esc(o.val)+'">'+esc(o.label)+'</option>';}).join("")+'</select></label></div>';
+          const fillMastNew=function(){
+            const mt=document.getElementById("wizMastTypeSel").value;
+            const list=mt==="skill"?(DATA.SKILLS||[]).map(function(sk){return{v:sk[0],l:sk[2]};}):mt==="tool"?(DATA.ALL_TOOLS||[]).map(function(t){return{v:t,l:t};}):Object.keys(DATA.WEAPONS||{}).map(function(w){return{v:w,l:w};});
+            document.getElementById("wizMastNewSel").innerHTML=list.map(function(o){return '<option value="'+esc(o.v)+'">'+esc(o.l)+'</option>';}).join("");
+          };
+          document.getElementById("wizMastTypeSel").addEventListener("change",fillMastNew);
+          fillMastNew();
+        }else if(v.id==="broken-spells"){
+          const profOpts=(DATA.SKILLS||[]).filter(function(sk){return s.skills[sk[0]];}).map(function(sk){return sk[2];})
+            .concat(String(s.toolLangs||"").split(/[,·]+/).map(function(x){return x.trim();}).filter(function(x){return x && !/westron|dalish|khuzdul|sindarin/i.test(x);}));
+          const optHtml=profOpts.map(function(p){return '<option>'+esc(p)+'</option>';}).join("");
+          ex.innerHTML='<div class="manage-grid"><label>Magical Success Pick 1<select id="wizBroken1">'+optHtml+'</select></label><label>Pick 2<select id="wizBroken2">'+optHtml+'</select></label><label>Pick 3<select id="wizBroken3">'+optHtml+'</select></label></div>';
+        }else if(v.id==="ways-of-the-wild"){
+          const allThree=["explore","hunting","travel"].every(function(k){return Boolean(s.skills[k]);});
+          ex.innerHTML='<label>'+(allThree?'All 3 proficient — choose Expertise':'Choose Proficiency (Explore, Hunting, or Travel)')+'<select id="wizWaysSel"><option value="explore">Explore</option><option value="hunting">Hunting</option><option value="travel">Travel</option></select></label>';
         }else ex.innerHTML="";
       };
       vSel.addEventListener("change",updV); updV();
@@ -542,6 +596,45 @@
       const fMax=Math.max(1,modOf(s.abilities.wis));
       activeCards.push({id:"foresight",title:"Foresight of their Kindred",max:fMax,desc:"Spend 1 point after a check, attack, save, or Journey Event d20 to reroll ("+fMax+"/Long Rest)."});
     }
+    if(hasFeature("royalty revealed")){
+      const rHp=Math.max(1,modOf(s.abilities.str),modOf(s.abilities.cha));
+      activeCards.push({id:"royalty",title:"Royalty Revealed (1/Rest)",max:1,desc:"Bonus action: up to "+(pb*2)+" allies within 30 ft gain Adv on attacks & Intimidation, immunity to frightened, and "+rHp+" Temp HP until end of next turn.",btnLabel:"Grant Temp HP (+"+rHp+")",onRun:function(){
+        s.tempHp=Math.max(Number(s.tempHp||0),rHp); s.resourceUses.royalty=1; queueSave(); renderAll();
+      }});
+    }
+    if(hasFeature("ways of the wild")){
+      activeCards.push({id:"waysWild",title:"Ways of the Wild (Magical Success)",max:pb,desc:"Obtain a magical success on a proficient Wisdom skill check ("+pb+"/Long Rest)."});
+    }
+    if(hasFeature("language of birds")){
+      activeCards.push({id:"birds",title:"The Language of Birds (Outdoors)",max:pb,desc:"Outdoors, gain Advantage on a check, attack roll, or saving throw ("+pb+"/Long Rest)."});
+    }
+    if(hasFeature("baruk khaz")){
+      activeCards.push({id:"baruk",title:"Baruk Khazâd! (1/Rest)",max:1,desc:"Bonus action: hostiles within 30 ft make CHA (Intimidation) DC "+(8+pb+Math.max(modOf(s.abilities.str),modOf(s.abilities.cha)))+" or are frightened until end of your next turn."});
+    }
+    if(hasFeature("broken spells")){
+      activeCards.push({id:"brokenSpells",title:"Broken Spells (Magical Success)",max:pb,desc:"Obtain a magical success with one of your three chosen skills or tools ("+pb+"/Long Rest)."});
+    }
+    if(hasFeature("dark for dark business")){
+      activeCards.push({id:"darkBusiness",title:"Dark for Dark Business",max:pb,desc:"In dim light, darkness, or underground, gain Advantage on a check, attack, or save ("+pb+"/Long Rest)."});
+    }
+    if(hasFeature("stone-hard")){
+      activeCards.push({id:"stoneHard",title:"Stone-Hard (1/Rest)",max:1,desc:"When reduced to 0 HP (not killed outright), drop to 1 HP instead."});
+    }
+    if(hasFeature("elbereth gilthoniel")){
+      activeCards.push({id:"elbereth",title:"Elbereth Gilthoniel!",max:pb,desc:"While not Miserable, gain Advantage on a check, attack, or save ("+pb+"/Long Rest)."});
+    }
+    if(hasFeature("elvish spirit")){
+      activeCards.push({id:"elvishSpirit",title:"Elvish Spirit (1/Long Rest)",max:1,desc:"Meditate 4+ hours to reduce Exhaustion by 1 and regain all HP (unless Long Rest in last 24h or 0 HP)."});
+    }
+    if(hasFeature("defiance")){
+      const sides=Number((s.hitDie.match(/d(\d+)/)||[0,8])[1]), con=modOf(s.abilities.con);
+      activeCards.push({id:"defiance",title:"Defiance (Bonus Action)",max:0,desc:"Bonus action: spend 1 Hit Die ("+s.hitDie+fmtMod(con)+") to heal yourself.",btnLabel:"Spend Hit Die",onRun:function(){
+        const r=hasFeature("tough as old tree")?sides:(Math.floor(Math.random()*sides)+1), heal=Math.max(1,r+con);
+        if(window.SPDice)SPDice.rollVisual([{sides:sides,value:r,kept:true}]);
+        s.currentHp=Math.min(Number(s.maxHp||9),Number(s.currentHp||0)+heal);
+        showRollToast("Defiance (Hit Die Heal)",heal,"1d"+sides+" ("+r+") "+fmtMod(con)+" CON"); queueSave(); renderAll();
+      }});
+    }
     if(/pipe/i.test(s.toolLangs||"")){
       const pMax=hasFeature("art of smoking")?pb:1;
       activeCards.push({id:"pipeInsp",title:"Smoke Pipe for Inspiration",max:pMax,desc:"Spend 1 use of pipe-weed & 1 hour smoking to gain Heroic Inspiration.",btnLabel:"Smoke Pipe",onRun:function(){
@@ -556,7 +649,7 @@
       const curUsed=Number(s.resourceUses[card.id]||0);
       let checks=""; for(let i=0;i<card.max;i++)checks+='<input type="checkbox" data-res-id="'+card.id+'" '+(i<curUsed?'checked':'')+'>';
       html+='<div class="resource-row"><div><strong>'+esc(card.title)+'</strong><small class="muted" style="display:block">'+esc(card.desc)+'</small></div>'+
-        '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><div class="use-checks">'+checks+'</div>'+
+        '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">'+(checks?'<div class="use-checks">'+checks+'</div>':'')+
         (card.btnLabel?'<button type="button" class="primary" data-run-res="'+card.id+'">'+esc(card.btnLabel)+'</button>':'')+'</div></div>';
     });
 
@@ -707,8 +800,10 @@
 
     const savesBox=document.getElementById("savesGrid"); savesBox.replaceChildren();
     const valiantBonus=(callingSlug()==="captain"&&Number(currentChar.level||1)>=3)?Math.floor(pb/2):0;
+    const strWillBonus=hasFeature("strength of will")?Math.max(1,modOf(s.abilities.wis)):0;
     ABILITIES.forEach(function(pair){
-      const key=pair[0], prof=Boolean(s.savingThrows[key]), bonus=modOf(s.abilities[key])+(prof?pb:valiantBonus);
+      const key=pair[0], prof=Boolean(s.savingThrows[key]), extra=(key==="cha"?strWillBonus:0);
+      const bonus=modOf(s.abilities[key])+(prof?pb:valiantBonus)+extra;
       const pill=document.createElement("div"); pill.className="save-pill";
       pill.innerHTML='<span class="save-label" data-save-key="'+key+'" data-inspect="save:'+key+'"><span class="dot'+(prof?' prof':'')+'"></span>'+key.toUpperCase()+'</span>'+
         '<button type="button" class="save-roll-btn" data-roll-spec=\''+esc(JSON.stringify({kind:"d20",label:key.toUpperCase()+" Saving Throw",bonus:bonus}))+'\'>'+fmtMod(bonus)+'</button>';
@@ -834,7 +929,6 @@
     document.getElementById("manageToggleBtn").hidden=!canEdit;
   }
 
-  /* ---- Restored after revert ---- */
   function compressImageFile(file){
     return new Promise(function(resolve,reject){
       if(!file||!file.type.startsWith("image/")){reject(new Error("Choose a valid image file."));return;}
@@ -907,22 +1001,25 @@
     const ability=ABILITIES.find(function(a){return a[0]===arg;});
     const skill=(DATA.SKILLS||[]).find(function(k){return k[0]===arg;});
     const valiantBonus=(callingSlug()==="captain"&&Number(currentChar.level||1)>=3)?Math.floor(pb/2):0;
+    const strWillBonus=hasFeature("strength of will")?Math.max(1,modOf(s.abilities.wis)):0;
 
     if(kind==="ab"&&ability){
       const sc=Number(s.abilities[arg]||10), m=modOf(sc), saveProf=Boolean(s.savingThrows[arg]);
-      const saveMod=m+(saveProf?pb:valiantBonus);
+      const extra=(arg==="cha"?strWillBonus:0);
+      const saveMod=m+(saveProf?pb:valiantBonus)+extra;
       title=ability[1];
       body='<p><strong>Ability Checks:</strong> '+esc(ability[2])+'</p>'+
         '<p><strong>Score:</strong> '+sc+' · <strong>Modifier:</strong> '+fmtMod(m)+' (click the modifier box on the card to roll an ability check).</p>'+
-        '<p><strong>Saving Throw ('+arg.toUpperCase()+'):</strong> '+esc(ability[3])+' Your save bonus is <strong>'+fmtMod(saveMod)+'</strong>'+(saveProf?' (Proficient)':valiantBonus?' (Valiant: half proficiency)':'')+'.</p>';
+        '<p><strong>Saving Throw ('+arg.toUpperCase()+'):</strong> '+esc(ability[3])+' Your save bonus is <strong>'+fmtMod(saveMod)+'</strong>'+(saveProf?' (Proficient)':valiantBonus?' (Valiant: half proficiency)':'')+(extra?' + '+extra+' (Strength of Will)':'')+'.</p>';
     }else if(kind==="save"&&ability){
       const sc=Number(s.abilities[arg]||10), m=modOf(sc), saveProf=Boolean(s.savingThrows[arg]);
-      const saveMod=m+(saveProf?pb:valiantBonus);
+      const extra=(arg==="cha"?strWillBonus:0);
+      const saveMod=m+(saveProf?pb:valiantBonus)+extra;
       const src=findProfSource(s.proficiencySources,"save:"+arg);
       const hasShadowAdv=(s.shadowAdvantages||[]).includes(arg);
       title=ability[1]+" Saving Throw";
       body='<p>'+esc(ability[3])+'</p>'+
-        '<p><strong>Modifier:</strong> '+fmtMod(m)+(saveProf?' + '+pb+' Proficiency':valiantBonus?' + '+valiantBonus+' Valiant':'')+' = <strong>'+fmtMod(saveMod)+'</strong>.</p>'+
+        '<p><strong>Modifier:</strong> '+fmtMod(m)+(saveProf?' + '+pb+' Proficiency':valiantBonus?' + '+valiantBonus+' Valiant':'')+(extra?' + '+extra+' Strength of Will (WIS)':'')+' = <strong>'+fmtMod(saveMod)+'</strong>.</p>'+
         (src?'<p><strong>Source:</strong> '+esc(src)+'</p>':'')+
         (hasShadowAdv?'<p><strong>Shadow Advantage:</strong> You have Advantage on '+arg.toUpperCase()+' saving throws against Shadow.</p>':'')+
         '<p class="muted">Click the '+fmtMod(saveMod)+' button next to '+arg.toUpperCase()+' to roll this saving throw (right-click for Advantage/Disadvantage).</p>';
@@ -932,6 +1029,7 @@
       body='<p>Roll <strong>d20 + ability modifier</strong> (plus your Proficiency Bonus of '+fmtMod(pb)+' if proficient) to resist hazards, attacks, or Shadow effects.</p>'+
         '<p><strong>Proficient Saves:</strong> '+esc(profList.length?profList.join(", "):"None")+'.</p>'+
         (valiantBonus?'<p><strong>Valiant (Captain):</strong> Adds half proficiency ('+fmtMod(valiantBonus)+') to non-proficient saves.</p>':'')+
+        (strWillBonus?'<p><strong>Strength of Will:</strong> Advantage and '+fmtMod(strWillBonus)+' (WIS) bonus on Charisma saving throws.</p>':'')+
         ((s.shadowAdvantages&&s.shadowAdvantages.length)?'<p><strong>Shadow Advantage:</strong> Advantage on '+esc(s.shadowAdvantages.join(", ").toUpperCase())+' saves against Shadow.</p>':'')+
         '<p class="muted">Click any save name (e.g. CON) for details, or click its number button to roll.</p>';
     }else if((kind==="skill"||kind==="sense")&&skill){
@@ -1102,20 +1200,22 @@
     if(!canEdit)return;
     const con=modOf(currentChar.sheet.abilities.con), die=currentChar.sheet.hitDie||"1d8";
     const cal=callingSlug(), lvl=Number(currentChar.level||1), isMessenger10=cal==="messenger"&&lvl>=10;
+    const sides=Number((die.match(/d(\d+)/)||[0,8])[1]), maxHd=hasFeature("tough as old tree");
     openModal("Take a Short Rest",
-      '<p>Catch your breath and bind wounds. Roll a Hit Die (<strong>'+esc(die)+' '+fmtMod(con)+' CON</strong>) or enter HP healed:</p>'+
+      '<p>Catch your breath and bind wounds. Roll a Hit Die (<strong>'+esc(die)+' '+fmtMod(con)+' CON</strong>'+(maxHd?' — <em>Tough as Old Tree-Roots</em> gives max '+sides:'')+') or enter HP healed:</p>'+
       '<div style="display:flex;gap:8px;align-items:center;margin-top:10px"><button type="button" id="rollHitDieBtn">Roll '+esc(die)+fmtMod(con)+'</button><input id="srHealInput" type="number" min="0" value="0" style="width:90px"> HP</div>'+
-      '<p class="muted" style="margin-top:8px">Short rests reset Leadership, Surge of Vigour, Craft Slots'+(isMessenger10?', and reduce Exhaustion by 1 (Messenger 10th)':'')+'.</p>',
+      '<p class="muted" style="margin-top:8px">Short rests reset Leadership, Surge of Vigour, Craft Slots, Royalty Revealed, Baruk Khazâd!, Stone-Hard'+(isMessenger10?', and reduce Exhaustion by 1 (Messenger 10th)':'')+'.</p>',
       [{label:"Cancel"},{label:"Complete Short Rest",primary:true,onClick:function(){
         const heal=Math.max(0,Number(document.getElementById("srHealInput").value||0)), s=currentChar.sheet;
         s.currentHp=Math.min(Number(s.maxHp||9),Number(s.currentHp||0)+heal);
         s.resourceUses.leadership=0; s.resourceUses.surge=0; s.resourceUses.craftSlots=0;
+        s.resourceUses.baruk=0; s.resourceUses.stoneHard=0; s.resourceUses.royalty=0;
         if(isMessenger10)s.exhaustion=Math.max(0,Number(s.exhaustion||0)-1);
         queueSave(); renderAll();
       }}]
     );
     document.getElementById("rollHitDieBtn").addEventListener("click",function(){
-      const sides=Number((die.match(/d(\d+)/)||[0,8])[1]), r=Math.floor(Math.random()*sides)+1;
+      const r=maxHd?sides:(Math.floor(Math.random()*sides)+1);
       if(window.SPDice)SPDice.rollVisual([{sides:sides,value:r,kept:true}]);
       document.getElementById("srHealInput").value=String(Math.max(1,r+con));
     });
