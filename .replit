@@ -5,3 +5,31 @@ channel = "stable-25_05"
 
 [agent]
 expertMode = true
+
+[workflows]
+runButton = "Project"
+
+[[workflows.workflow]]
+name = "Project"
+mode = "parallel"
+author = "agent"
+
+[[workflows.workflow.tasks]]
+task = "workflow.run"
+args = "Static campaign pages"
+
+[[workflows.workflow]]
+name = "Static campaign pages"
+author = "agent"
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "node -e 'const http=require(\"node:http\"),fs=require(\"node:fs\"),path=require(\"node:path\"),root=process.cwd(),types={\".html\":\"text/html; charset=utf-8\",\".js\":\"text/javascript; charset=utf-8\",\".css\":\"text/css; charset=utf-8\",\".svg\":\"image/svg+xml\",\".png\":\"image/png\",\".jpg\":\"image/jpeg\",\".jpeg\":\"image/jpeg\"};http.createServer((req,res)=>{let route=new URL(req.url,\"http://replit.local\").pathname;if(route===\"/\")route=\"/hub.html\";const file=path.resolve(root,\".\"+decodeURIComponent(route));if(!file.startsWith(root+path.sep)){res.writeHead(403);res.end(\"Forbidden\");return;}fs.readFile(file,(err,data)=>{if(err){res.writeHead(404);res.end(\"Not found\");return;}res.setHeader(\"Content-Type\",types[path.extname(file)]||\"application/octet-stream\");res.end(data);});}).listen(5000,\"0.0.0.0\")'"
+waitForPort = 5000
+
+[workflows.workflow.metadata]
+outputType = "webview"
+
+[[ports]]
+localPort = 5000
+externalPort = 80

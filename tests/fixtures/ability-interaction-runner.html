@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Temporary combat ability checks</title>
+  <style>
+    body{font:16px system-ui,sans-serif;max-width:850px;margin:32px auto;padding:0 20px}
+    li{margin:8px 0}.pass{color:#176b36}.fail{color:#b42318}
+    iframe{display:none}
+  </style>
+</head>
+<body>
+  <h1>Combat ability browser checks</h1>
+  <p>Uses browser-local demo characters only. This page is temporary.</p>
+  <ol id="results"><li>Starting the test sheet…</li></ol>
+  <iframe id="sheetFrame" title="Temporary test sheet"></iframe>
+<script>
+(async function(){
+  const frame=document.getElementById("sheetFrame"), list=document.getElementById("results");
+  const wait=function(ms){return new Promise(function(resolve){setTimeout(resolve,ms);});};
+  const check=function(condition,message){if(!condition)throw new Error(message);};
+  const record=function(name,fn){const row=document.createElement("li");row.textContent=name+" — running";list.appendChild(row);try{fn();row.className="pass";row.textContent=name+" — PASS";console.log("QA PASS: "+name);}catch(error){row.className="fail";row.textContent=name+" — FAIL: "+error.message;console.error("QA FAIL: "+name,error);}};
+  const waitFor=async function(fn,label){
+    const start=Date.now();
+    while(Date.now()-start<12000){try{if(fn())return;}catch(_){}await wait(40);}
+    throw new Error("Timed out waiting for "+label);
+  };
+  const frameWindow=function(){return frame.contentWindow;};
+  const frameDocument=function(){return frameWindow().document;};
+  const click=function(selector){
+    const element=frameDocument().querySelector(selector);
+    check(Boolean(element),"Missing control: "+selector);
+    check(!element.disabled,"Disabled control: "+selector);
+    element.click();
+    return element;
+  };
+  const clickText=function(selector,text){
+    const element=Array.from(frameDocument().querySelectorAll(selector)).find(function(item){return item.textContent.trim().includes(text);});
+    check(Boolean(element),"Missing button: "+text);
+    check(!element.disabled,"Disabled button: "+text);
+    element.click();
+    return element;
+  };
+  const setValue=function(selector,value){
+    const element=frameDocument().querySelector(selector);
+    check(Boolean(element),"Missing field: "+selector);
+    element.value=value;
+    element.dispatchEvent(new (frameWindow().Event)("change",{bubbles:true}));
+    return element;
+  };
+  const setRandom=function(values){
+    let index=0;
+    frameWindow().Math.random=function(){return index<values.length?values[index++]:0.5;};
+  };
+  const tab=function(name){clickText("button",name);};
+  const attack=function(name){
+    const button=Array.from(frameDocument().querySelectorAll("[data-roll-spec]")).find(function(el){
+      try{const spec=JSON.parse(el.dataset.rollSpec);return spec.roll==="attack"&&spec.weapon&&spec.weapon.name===name;}catch(_){return false;}
+    });
+    check(Boolean(button),"Missing attack row: "+name);
+    button.click();
+  };
+  const resolveHit=function(){
+    const hit=frameDocument().getElementById("resolveAttackHitBtn");
+    check(Boolean(hit),"No hit confirmation for this d20 result");
+    hit.click();
+    return frameDocument().getElementById("modalBody").textContent;
+  };
+  const damageButton=function(critical){
+    const label=critical?"Roll Critical Damage":"Roll Damage";
+    clickText("#modalActions button",label);
+    return frameDocument().getElementById("rollBreakdown").textContent;
+  };
+  const startTurn=function(){tab("Crafts & Abilities");click('[data-combat-action="start-turn"]');};
+  const loadHero=async function(id){
+    frame.src="/sheet.html?id="+encodeURIComponent(id);
+    await waitFor(function(){return frameDocument().getElementById("sheetMain")&&!frameDocument().getElementById("sheetMain").hidden;},id+" sheet");
+    await wait(80);
+  };
+
+  frame.src="/tests/fixtures/ability-preview.html";
+  await waitFor(function(){return frameDocument().getElementById("sheetMain")&&!frameDocument().getElementById("sheetMain").hidden;}, "seeded demo sheet");
+  await wait(80);
+  list.replaceChildren();
+
+  record("Mighty Shot subtracts its die and adds two damage dice",function(){
+    tab("Actions");setRandom([0.5,0.5,0.5,0.5,0.5]);
+    attack("Bow");clickText("#modalActions button","Use Mighty Shot");
+    check(frameDocument().getElementById("rollBreakdown").textContent.includes("Mighty Shot d6 (4) subtracted"),"Attack breakdown omitted the subtracted d6.");
+    resolveHit();const breakdown=damageButton(false);
+    check(breakdown.startsWith("3d6"),"Expected base weapon die plus two Mighty Shot dice.");
+  });
+
+  record("True Shot marks the next ranged hit critical",function(){
+    startTurn();click('[data-combat-action="true-shot"]');tab("Actions");
+    setRandom([0.5,0.5]);
+    attack("Bow");clickText("#modalActions button","Normal Attack");
+    const dialog=resolveHit();
+    check(dialog.includes("next ranged hit is a critical")||dialog.includes("critical hit"),"True Shot was not identified as a critical hit.");
+    const breakdown=damageButton(true);
+    check(breakdown.startsWith("2d6"),"Expected critical damage to double the Bow die.");
+  });
+
+  record("A natural 1 cannot be confirmed as a damaging hit",function(){
+    startTurn();tab("Actions");setRandom([0,0.25]);
+    attack("Bow");clickText("#modalActions button","Normal Attack");
+    check(!frameDocument().getElementById("resolveAttackHitBtn"),"A natural 1 still offered Hit — Roll Damage.");
+  });
+
+  await loadHero("qa-hunter");
+  record("Hunter’s Prey offers all three options and limits Foe-Hammer",function(){
+    tab("Crafts & Abilities");
+    const prey=frameDocument().querySelector('[data-combat-setting="hunterPrey"]');
+    check(["foe-hammer","goblin-cleaver","troll-killer"].every(function(value){return Array.from(prey.options).some(function(option){return option.value===value;});}),"One or more Hunter’s Prey options are missing.");
+    setRandom([0.5,0.5]);attack("Short Sword");resolveHit();
+    check(Boolean(frameDocument().getElementById("hitFoeHammer")),"Foe-Hammer was not offered on a hit.");
+    frameDocument().getElementById("hitFoeHammer").checked=true;
+    check(damageButton(false).startsWith("2d6"),"Foe-Hammer did not add one weapon die.");
+    tab("Actions");setRandom([0.5,0.5]);attack("Short Sword");resolveHit();
+    check(!frameDocument().getElementById("hitFoeHammer"),"Foe-Hammer could be used twice in one turn.");
+  });
+
+  record("Goblin-Cleaver and Troll-Killer create their extra attacks",function(){
+    tab("Crafts & Abilities");setValue('[data-combat-setting="hunterPrey"]',"goblin-cleaver");startTurn();
+    tab("Actions");setRandom([0.5,0.5]);attack("Bow");
+    click("#hunterPreyAttackBtn");
+    check(frameDocument().getElementById("rollTitle").textContent.includes("Goblin-Cleaver Extra Attack"),"Goblin-Cleaver did not start its additional attack.");
+    tab("Crafts & Abilities");setValue('[data-combat-setting="hunterPrey"]',"troll-killer");startTurn();
+    tab("Actions");setRandom([0.5,0.5]);attack("Bow");
+    check(frameDocument().getElementById("hunterPreyAttackBtn").textContent.includes("Large+ Foe"),"Troll-Killer did not present its size requirement.");
+  });
+
+  record("Multiattack Defence persists through the attacker’s turn only",function(){
+    tab("Crafts & Abilities");setValue('[data-combat-setting="defensiveTactic"]',"multiattack");startTurn();
+    const before=Number(frameDocument().getElementById("acVal").textContent);
+    setValue("#multiattackAttacker","Orc A");click('[data-combat-action="multiattack"]');
+    const boosted=Number(frameDocument().getElementById("acVal").textContent);
+    check(boosted-before===3,"AC did not gain the level 7 proficiency bonus.");
+    click('[data-combat-action="end-turn"]');
+    check(Number(frameDocument().getElementById("acVal").textContent)===boosted,"Ending the hero’s turn removed Multiattack Defence too early.");
+    setValue("#multiattackAttacker","Orc A");click('[data-combat-action="end-attacker-turn"]');
+    check(Number(frameDocument().getElementById("acVal").textContent)===before,"Ending Orc A’s turn did not clear its AC bonus.");
+  });
+
+  record("Stout Resistance and Swift to Fly apply and reset",function(){
+    tab("Crafts & Abilities");setValue('[data-combat-setting="defensiveTactic"]',"stout");
+    setValue('[data-combat-setting="stoutResistanceSave"]',"con");
+    const con=Array.from(frameDocument().querySelectorAll("[data-roll-spec]")).map(function(el){try{return JSON.parse(el.dataset.rollSpec);}catch(_){return null;}}).find(function(spec){return spec&&spec.label==="CON Saving Throw";});
+    check(Boolean(con)&&con.bonus===4,"Stout Resistance did not add proficiency to the CON save.");
+    setValue('[data-combat-setting="defensiveTactic"]',"swift");
+    click('[data-combat-action="swift"]');
+    check(frameDocument().querySelector('[data-combat-action="swift"]').disabled,"Swift to Fly could be used twice during one turn.");
+    click('[data-combat-action="start-turn"]');
+    check(!frameDocument().querySelector('[data-combat-action="swift"]').disabled,"Swift to Fly did not reset on the next turn.");
+  });
+
+  await loadHero("qa-scholar-bow");
+  record("Weapon-Craft uses the chosen ability and spends its Craft Slot",function(){
+    tab("Actions");
+    const bow=Array.from(frameDocument().querySelectorAll("[data-roll-spec]")).map(function(el){try{return{el:el,spec:JSON.parse(el.dataset.rollSpec)};}catch(_){return null;}}).find(function(x){return x&&x.spec.roll==="attack"&&x.spec.weapon&&x.spec.weapon.name==="Bow";});
+    check(Boolean(bow)&&bow.spec.ability==="wis"&&bow.spec.bonus===8,"Bow attack did not use WIS + proficiency (+8).");
+    setRandom([0.5,0.5]);bow.el.click();resolveHit();
+    const craft=frameDocument().getElementById("hitWeaponCraft");
+    check(Boolean(craft),"Weapon-Craft did not offer its optional Craft Slot damage.");
+    craft.checked=true;const breakdown=damageButton(false);
+    check(breakdown.startsWith("5d6"),"Weapon-Craft did not add four dice at proficiency bonus +4.");
+    check(frameDocument().getElementById("craftsTabBody").textContent.includes("4 / 5 available"),"Craft Slot use did not persist.");
+  });
+
+  await loadHero("qa-scholar-axe");
+  record("Weapon-Craft adds its dice to a non-finesse chosen weapon",function(){
+    tab("Actions");
+    const axe=Array.from(frameDocument().querySelectorAll("[data-roll-spec]")).map(function(el){try{return{el:el,spec:JSON.parse(el.dataset.rollSpec)};}catch(_){return null;}}).find(function(x){return x&&x.spec.roll==="attack"&&x.spec.weapon&&x.spec.weapon.name==="Great Axe";});
+    check(Boolean(axe)&&axe.spec.bonus===5,"Chosen Great Axe did not gain proficiency while retaining its normal ability.");
+    setRandom([0.5,0.5]);axe.el.click();resolveHit();
+    check(Boolean(frameDocument().getElementById("hitWeaponCraft")),"A non-finesse chosen weapon could not use Weapon-Craft damage dice.");
+    const breakdown=damageButton(false);
+    check(breakdown.startsWith("5d12"),"Great Axe did not add the proficiency-bonus dice.");
+  });
+
+  await loadHero("qa-scholar-bow");
+  record("Hands of a Healer rolls each ally separately with Wise Leechcraft",function(){
+    setRandom([0.5,0.5,0.5,0.5,0.5,0.5]);
+    click("#shortRestBtn");
+    click("#rollHitDieBtn");
+    click("#handsSelfTarget");
+    setValue("#handsOtherDiceByTarget","1, 2");
+    clickText("#modalActions button","Complete Short Rest");
+    const details=frameDocument().getElementById("rollBreakdown").textContent;
+    check(details.includes("You regain")&&details.includes("Ally 1 regains")&&details.includes("Ally 2 regains"),"The rest did not report separate healing totals for self and each ally.");
+    check(details.includes("+4 per die from Healing Tradition"),"Wise Leechcraft’s Wisdom bonus was missing.");
+  });
+
+  await loadHero("qa-messenger");
+  record("Durin’s Way cover and Uncanny Dodge affect AC, saves, and damage",function(){
+    tab("Crafts & Abilities");
+    const acBefore=Number(frameDocument().getElementById("acVal").textContent);
+    const dexBefore=Array.from(frameDocument().querySelectorAll("[data-roll-spec]")).map(function(el){try{return JSON.parse(el.dataset.rollSpec);}catch(_){return null;}}).find(function(spec){return spec&&spec.label==="DEX Saving Throw";}).bonus;
+    const cover=frameDocument().querySelector('[data-combat-setting="durinsCover"]');
+    check(Boolean(cover),"Durin’s Way cover toggle is missing.");
+    cover.checked=true;cover.dispatchEvent(new (frameWindow().Event)("change",{bubbles:true}));
+    const dexAfter=Array.from(frameDocument().querySelectorAll("[data-roll-spec]")).map(function(el){try{return JSON.parse(el.dataset.rollSpec);}catch(_){return null;}}).find(function(spec){return spec&&spec.label==="DEX Saving Throw";}).bonus;
+    check(Number(frameDocument().getElementById("acVal").textContent)===acBefore+1&&dexAfter===dexBefore+1,"Cover did not add +1 AC and +1 DEX save.");
+    check(frameDocument().getElementById("craftsTabBody").textContent.includes("Unseen attackers do not gain advantage"),"The unseen-attacker rule reminder is missing.");
+    const hpBefore=Number(frameDocument().getElementById("curHpVal").textContent);
+    frameDocument().getElementById("uncannyDodgeToggle").checked=true;
+    frameDocument().getElementById("hpDeltaInput").value="5";
+    click("#dmgBtn");
+    check(Number(frameDocument().getElementById("curHpVal").textContent)===hpBefore-2,"Uncanny Dodge did not halve 5 damage down to 2.");
+    check(frameDocument().getElementById("uncannyDodgeWrap").hidden,"Uncanny Dodge did not mark the reaction spent.");
+    click('[data-combat-action="start-turn"]');
+    check(!frameDocument().getElementById("uncannyDodgeWrap").hidden,"Uncanny Dodge did not refresh at the start of the next turn.");
+  });
+
+  const fails=list.querySelectorAll(".fail").length;
+  const summary=document.createElement("p");
+  summary.textContent=fails?"Finished with "+fails+" failed check(s).":"All temporary browser checks passed.";
+  summary.className=fails?"fail":"pass";
+  list.parentNode.appendChild(summary);
+  console.log(summary.textContent);
+})().catch(function(error){
+  const row=document.createElement("li");
+  row.className="fail";
+  row.textContent="Test harness failed: "+error.message;
+  document.getElementById("results").appendChild(row);
+});
+</script>
+</body>
+</html>
