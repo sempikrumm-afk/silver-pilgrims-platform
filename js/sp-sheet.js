@@ -788,6 +788,85 @@
     document.getElementById("manageToggleBtn").hidden=!canEdit;
   }
 
+  /* ---- Restored after revert ---- */
+  function compressImageFile(file){
+    return new Promise(function(resolve,reject){
+      if(!file||!file.type.startsWith("image/")){reject(new Error("Choose a valid image file."));return;}
+      const r=new FileReader();
+      r.onerror=function(){reject(new Error("Could not read that file."));};
+      r.onload=function(){
+        const img=new Image();
+        img.onerror=function(){reject(new Error("Could not open that image."));};
+        img.onload=function(){
+          const max=420,sc=Math.min(1,max/Math.max(img.naturalWidth,img.naturalHeight));
+          const cv=document.createElement("canvas"); cv.width=Math.max(1,Math.round(img.naturalWidth*sc)); cv.height=Math.max(1,Math.round(img.naturalHeight*sc));
+          cv.getContext("2d").drawImage(img,0,0,cv.width,cv.height); resolve(cv.toDataURL("image/jpeg",0.84));
+        };
+        img.src=String(r.result);
+      };
+      r.readAsDataURL(file);
+    });
+  }
+  function portraitStyleAttr(crop){const sc=Number(crop&&crop.scale||1),tx=(50-Number(crop&&crop.x!=null?crop.x:50))*0.7,ty=(50-Number(crop&&crop.y!=null?crop.y:50))*0.7;return "transform:translate("+tx+"%,"+ty+"%) scale("+sc+")";}
+
+  function openPortraitModal(){
+    if(!canEdit||!currentChar)return;
+    const s=currentChar.sheet, crop=Object.assign({scale:1,x:50,y:50},s.portraitCrop);
+    let picked=null;
+    const frames=[["silver-ring","Ring of Silver"],["elven-leaf","Elven Leaf"],["dwarven-knot","Dwarven Knot"],["ranger-crest","Ranger Crest"]];
+    function range(id,label,min,max,step,val){return '<label style="display:block;margin-top:8px">'+label+'<input type="range" id="'+id+'" min="'+min+'" max="'+max+'" step="'+step+'" value="'+Number(val)+'" style="width:100%"></label>';}
+    openModal("Portrait",
+      '<label>Image<input type="file" id="pFile" accept="image/*"></label><div id="pMsg" class="muted"></div>'+
+      '<label style="display:block;margin-top:8px">Frame<select id="pFrame">'+frames.map(function(f){return '<option value="'+f[0]+'"'+(s.portraitFrame===f[0]?' selected':'')+'>'+f[1]+'</option>';}).join("")+'</select></label>'+
+      range("pScale","Zoom",1,3,0.05,crop.scale)+range("pX","Left / right",0,100,1,crop.x)+range("pY","Up / down",0,100,1,crop.y),
+      [{label:"Remove image",danger:true,onClick:function(){currentChar.portrait_url="";queueSave();renderAll();}},
+       {label:"Cancel"},
+       {label:"Save",primary:true,onClick:function(){
+         if(picked)currentChar.portrait_url=picked;
+         s.portraitFrame=document.getElementById("pFrame").value;
+         s.portraitCrop={scale:Number(document.getElementById("pScale").value),x:Number(document.getElementById("pX").value),y:Number(document.getElementById("pY").value)};
+         queueSave();renderAll();
+       }}]);
+    document.getElementById("pFile").addEventListener("change",async function(e){
+      const msg=document.getElementById("pMsg"); if(!e.target.files[0])return;
+      try{picked=await compressImageFile(e.target.files[0]);msg.textContent="Image ready. Press Save.";}
+      catch(err){msg.textContent=err.message;}
+    });
+  }
+
+  function openItemModal(id){
+    const item=currentChar.sheet.inventory.find(function(i){return i.id===id;}); if(!item)return;
+    const facts=[["Category",item.category],["Quantity",item.qty||1],["Load",item.load||0],["Damage",item.damage],["Armour class",item.acBase],["Properties",item.properties]]
+      .filter(function(f){return f[1]!=null&&f[1]!=="";}).map(function(f){return '<div><strong>'+f[0]+':</strong> '+esc(f[1])+'</div>';}).join("");
+    const actions=[{label:"Close",primary:true}];
+    if(canEdit)actions.unshift({label:"Remove item",danger:true,onClick:function(){
+      if(!window.confirm("Remove "+item.name+"?"))return false;
+      currentChar.sheet.inventory=currentChar.sheet.inventory.filter(function(i){return i.id!==id;});queueSave();renderAll();
+    }});
+    openModal(item.name,facts+(item.desc?'<p>'+esc(item.desc)+'</p>':''),actions);
+  }
+
+  function inspectStat(key){
+    const s=currentChar.sheet, parts=String(key).split(":"), kind=parts[0], arg=parts.slice(1).join(":"), pb=profBonus();
+    let title=kind.replace(/([A-Z])/g," $1").replace(/^./,function(c){return c.toUpperCase();}), body="";
+    const ability=ABILITIES.find(function(a){return a[0]===arg;});
+    const skill=(DATA.SKILLS||[]).find(function(k){return k[0]===arg;});
+    if((kind==="ab"||kind==="save")&&ability){
+      title=ability[1]+(kind==="save"?" saving throw":"");
+      body='<p>'+esc(kind==="save"?ability[3]:ability[2])+'</p><p>Score '+Number(s.abilities[arg]||10)+', modifier '+fmtMod(modOf(s.abilities[arg]))+(kind==="save"&&s.savingThrows[arg]?', proficient '+fmtMod(pb):'')+'</p>';
+    }else if((kind==="skill"||kind==="sense")&&skill){
+      title=(kind==="sense"?"Passive ":"")+skill[2];
+      body='<p>'+esc(SKILL_DESCS[arg]||"")+'</p><p>Uses '+esc(skill[1].toUpperCase())+' ('+fmtMod(modOf(s.abilities[skill[1]]))+')'+(s.expertise.includes(arg)?', expertise '+fmtMod(pb*2):s.skills[arg]?', proficient '+fmtMod(pb):'')+(kind==="sense"?'. Passive score = 10 + skill bonus.':'')+'</p>';
+    }else if(kind==="ac"){title="Armour Class";body='<p>'+esc(computeAc().breakdown)+'</p>';}
+    else if(kind==="speed"){const sp=computeSpeed();body='<p>Base '+sp.base+' ft., current '+sp.eff+' ft.</p>';}
+    else if(kind==="exhaustion"){body='<p>'+esc(EXHAUSTION_NOTES[Number(s.exhaustion||0)]||EXHAUSTION_NOTES[0])+'</p>';}
+    else if(kind==="proficiency"){body='<p>Proficiency bonus at your level: '+fmtMod(pb)+'</p>';}
+    else if(kind==="initiative"){body='<p>Dexterity modifier: '+fmtMod(modOf(s.abilities.dex))+'</p>';}
+    else if(kind==="profchip"||kind==="props"){title=kind==="props"?"Weapon properties":"Proficiency";body='<p>'+esc(arg)+'</p>';}
+    else{body='<p>A detailed explanation for this has not been restored yet.</p>';}
+    openModal(title,body);
+  }
+
   const pWrap=document.getElementById("portraitWrap");
   pWrap.addEventListener("click",openPortraitModal);
   pWrap.addEventListener("dragover",function(e){e.preventDefault();});
