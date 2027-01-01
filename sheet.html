@@ -174,7 +174,8 @@
   .vital-box.inspectable:hover{border-color:var(--line-strong)}
   .vital-big{font-size:23px;font-weight:700;margin:4px 0;line-height:1.1}
   .hp-box{flex-direction:row;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;text-align:left}
-  .hp-controls{display:grid;gap:4px;flex:0 0 74px;width:74px}
+  .hp-controls{display:grid;grid-template-columns:minmax(0,1fr);gap:4px;flex:0 0 78px;width:78px}
+  .hp-controls button,.hp-controls input{width:100%;min-width:0}
   .hp-controls input{text-align:center;padding:4px}
   .hp-numbers{display:flex;flex:1 1 155px;min-width:0;justify-content:space-evenly;gap:6px;align-items:center;cursor:pointer;padding:6px 8px;border:1.5px solid var(--line-inner);border-radius:6px;background:var(--card-inner)}
   .hp-numbers .vital-big{font-size:clamp(18px,1.6vw,22px)}
