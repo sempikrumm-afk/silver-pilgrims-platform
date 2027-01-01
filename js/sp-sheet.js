@@ -75,6 +75,7 @@
     "rune-craft":{skill:"oldLore",btn:"Roll Old Lore"},
     "song-craft":{skill:"performance",btn:"Roll Performance"},
     "speech-craft":{skill:"intimidation",btn:"Roll Intimidation"},
+    "speech-persuade":{skill:"persuasion",btn:"Roll Persuasion"},
     "wood-craft":{skill:"nature",btn:"Roll Nature (INT)"}
   };
 
@@ -340,6 +341,47 @@
   }
   function initiativeSpec(){return{kind:"d20",label:"Initiative",bonus:initiativeBonus(),roll:"check",ability:"dex",initiative:true};}
 
+  // Things only the player knows about the scene. Each switch applies the matching rule.
+  let nextBoost=null;
+  function situationOn(id){return Boolean((currentChar.sheet.situations||{})[id]);}
+  function setSituation(id,on){const s=currentChar.sheet;s.situations=Object.assign({},s.situations);s.situations[id]=on;}
+  function availableSituations(){
+    const list=[], add=function(show,id,label,help){if(show)list.push({id:id,label:label,help:help});};
+    add(hasFeature("dragon-slayer"),"largeFoe","Attacking a Large or bigger foe","Advantage on attack rolls.");
+    add(hasFeature("battle-fury"),"battleFury","Battle-Fury (reckless)","Advantage and half Proficiency Bonus damage on Strength melee attacks. Foes have Advantage against you.");
+    add(situationOn("challenge"),"challenge","Attacking my Challenged foe","Advantage on melee attacks. Switch off when the Challenge ends.");
+    add(situationOn("brightBlade"),"brightBlade","Bright Blade is burning","Adds Charisma (min +1) to melee attack rolls. Switch off after 1 minute.");
+    add(hasFeature("quiet-footed")||hasFeature("sharp-eyed"),"halfMove","Moved half speed or less",(hasFeature("quiet-footed")?"Advantage on Sleight of Hand and Stealth.":"Advantage on Investigation and Perception."));
+    add(hasFeature("favoured foe"),"favouredFoe","Dealing with a Favoured Foe","Adds Wisdom to damage and to saves against their special abilities. Advantage on Hunting, Perception and Intelligence checks about them. Switch off for other rolls.");
+    add(hasFeature("warded land"),"wardedLand","In, or about, a Warded Land","Doubles proficiency on Intelligence and Wisdom skill checks.");
+    add((currentChar.sheet.crafts||[]).some(function(c){return c.id==="speech-craft";}),"withElves","Speaking with Elves","Advantage on Charisma checks.");
+    add(hasFeature("dwarf-friend"),"withDwarves","Speaking with Dwarves","Advantage on Persuasion.");
+    return list;
+  }
+  function activeSituation(id){return situationOn(id)&&availableSituations().some(function(x){return x.id===id;});}
+  function meleeAttackBonus(){return activeSituation("brightBlade")?Math.max(1,modOf(currentChar.sheet.abilities.cha)):0;}
+  function meleeDamageBonus(usesStrength){return auraOfValour()+(usesStrength&&activeSituation("battleFury")?Math.floor(profBonus()/2):0);}
+  function favouredDamageBonus(){return activeSituation("favouredFoe")?Math.max(0,modOf(currentChar.sheet.abilities.wis)):0;}
+  function situationModifiers(spec,adv){
+    const type=spec.roll, melee=type==="attack"&&!spec.ranged;
+    if(type==="attack"&&activeSituation("largeFoe"))adv.push("Dragon-Slayer");
+    if(melee&&spec.ability==="str"&&activeSituation("battleFury"))adv.push("Battle-Fury");
+    if(melee&&activeSituation("challenge"))adv.push("Challenge");
+    if(type!=="check")return;
+    if(activeSituation("halfMove")){
+      if(hasFeature("quiet-footed")&&(spec.skill==="sleightOfHand"||spec.skill==="stealth"))adv.push("Quiet-Footed");
+      if(hasFeature("sharp-eyed")&&(spec.skill==="investigation"||spec.skill==="perception"))adv.push("Sharp-Eyed");
+    }
+    if(activeSituation("favouredFoe")&&(spec.skill==="hunting"||spec.skill==="perception"||spec.ability==="int"))adv.push("Favoured Foe");
+    if(activeSituation("withElves")&&spec.ability==="cha")adv.push("Speech-Craft");
+    if(activeSituation("withDwarves")&&spec.skill==="persuasion")adv.push("Dwarf-Friend");
+  }
+  function renderSituations(){
+    const bar=document.getElementById("situationBar"), list=canEdit?availableSituations():[];
+    bar.hidden=!list.length;
+    bar.innerHTML=list.length?'<strong>What&#8217;s happening?</strong>'+list.map(function(x){return '<label title="'+esc(x.help)+'"><input type="checkbox" data-situation="'+x.id+'"'+(situationOn(x.id)?' checked':'')+'> '+esc(x.label)+'<small class="muted">'+esc(x.help)+'</small></label>';}).join(""):"";
+  }
+
   // Automatic Advantage / Disadvantage sources. spec.roll is "check", "save" or "attack".
   function rollModifiers(spec){
     const adv=[], dis=[], type=spec.roll, ab=spec.ability;
@@ -357,12 +399,15 @@
     const virtueSaves={cha:["Stout-Hearted","Against the Unseen","Strength of Will"],con:["Endurance of the Ranger"],int:["Untameable Spirit"]};
     if(type==="save")(virtueSaves[ab]||[]).forEach(function(name){if(hasFeature(name))adv.push(name);});
     if((spec.skill==="riddle"||spec.skill==="insight")&&hasFeature("a dangerous gift"))adv.push("A Dangerous Gift");
+    situationModifiers(spec,adv);
     return{adv:adv,dis:dis};
   }
 
   // mode "auto" applies the sheet's modifiers; "adv"/"dis" add to them; "normal" ignores them.
   function resolveRollMode(spec,mode){
+    if(spec.forced)return{mode:spec.forced,note:" · Foresight reroll"};
     const mods=rollModifiers(spec), override=mode==="normal";
+    if(!override&&spec.roll&&nextBoost&&(!nextBoost.ranged||(spec.roll==="attack"&&spec.ranged))){mods.adv.push(nextBoost.name);nextBoost=null;}
     const adv=!override&&(mode==="adv"||mods.adv.length>0), dis=!override&&(mode==="dis"||mods.dis.length>0);
     const notes=[];
     if(override){if(mods.adv.length||mods.dis.length)notes.push("Sheet modifiers ignored");}
@@ -372,6 +417,24 @@
       if(adv&&dis)notes.push("they cancel, roll one die");
     }
     return{mode:adv===dis?"normal":adv?"adv":"dis",note:notes.length?" · "+notes.join(" · "):""};
+  }
+
+  // Limited-use abilities that can be chosen once the d20 is on the table.
+  function afterRollOptions(spec,eff){
+    if(!canEdit||!spec.roll)return [];
+    const s=currentChar.sheet, out=[];
+    const offer=function(show,id,max,label,run){
+      const left=max-Number(s.resourceUses[id]||0);
+      if(show&&left>0)out.push({label:label+" ("+left+" left)",run:function(){
+        if(Number(s.resourceUses[id]||0)>=max)return;
+        s.resourceUses[id]=Number(s.resourceUses[id]||0)+1;run();queueSave();renderAll();
+      }});
+    };
+    const magic=function(name){return function(){showRollToast(spec.label,20+Number(spec.bonus||0),name+": magical success. It succeeds whatever the difficulty.","MAGICAL SUCCESS");};};
+    offer(hasFeature("foresight of their"),"foresight",Math.max(1,modOf(s.abilities.wis)),"Foresight: reroll",function(){executeRoll(Object.assign({},spec,{forced:eff}),"auto");});
+    offer(/elves/i.test(currentChar.culture||"")&&spec.proficient&&!getShadowState().isMiserable,"elvenSkill",profBonus(),"Elven-skill: magical success",magic("Elven-skill"));
+    offer(hasFeature("ways of the wild")&&spec.proficient&&spec.ability==="wis","waysWild",profBonus(),"Ways of the Wild: magical success",magic("Ways of the Wild"));
+    return out;
   }
 
   function executeRoll(spec,mode){
@@ -391,8 +454,11 @@
       let detail=(eff==="normal"?"d20 ("+r1+")":(eff==="adv"?"Advantage ["+r1+", "+r2+"] → "+kept:"Disadvantage ["+r1+", "+r2+"] → "+kept))+" "+fmtMod(Number(spec.bonus||0));
       detail+=resolved.note+(reliable?" · Reliable Talent: d20 counts as 10":"");
       const tag=isCrit?"CRITICAL HIT!":misFail?"Miserable (1–2 Fail)":isFumble?"Nat 1":"";
-      const extraHtml=isCrit&&spec.weapon?'<button type="button" class="primary" id="rollCritDmgBtn">Roll Critical Damage (2× Dice)</button>':"";
+      const options=afterRollOptions(spec,eff);
+      const extraHtml=(isCrit&&spec.weapon?'<button type="button" class="primary" id="rollCritDmgBtn">Roll Critical Damage (2× Dice)</button> ':"")+
+        options.map(function(o,i){return '<button type="button" id="afterRoll'+i+'">'+esc(o.label)+'</button> ';}).join("");
       showRollToast(spec.label,total,detail,tag,extraHtml);
+      options.forEach(function(o,i){document.getElementById("afterRoll"+i).addEventListener("click",o.run);});
       if(isCrit&&spec.weapon){
         document.getElementById("rollCritDmgBtn").addEventListener("click",function(){
           executeRoll({kind:"damage",label:spec.weapon.name+" Critical Damage",dice:spec.weapon.damage,bonus:spec.weapon.dmgBonus,sneak:document.getElementById("sneakToggle").checked,crit:true,fell:spec.weapon.fell},"normal");
@@ -453,7 +519,10 @@
     const a=currentChar.sheet.abilities, sk=(DATA.SKILLS||[]).find(function(x){return x[0]===key;});
     if(!sk)return modOf(a.wis);
     const isExp=currentChar.sheet.expertise.includes(key);
-    let bonus=modOf(a[sk[1]])+(isExp?profBonus()*2:isProficient(key)?profBonus():errandBonus());
+    const doubled=isExp||(isProficient(key)&&((activeSituation("wardedLand")&&(sk[1]==="int"||sk[1]==="wis"))||
+      (key==="stealth"&&currentChar.sheet.subclass==="forayer"&&activeSituation("wardedLand"))||
+      (key==="hunting"&&currentChar.sheet.subclass==="hunter"&&activeSituation("favouredFoe"))));
+    let bonus=modOf(a[sk[1]])+(doubled?profBonus()*2:isProficient(key)?profBonus():errandBonus());
     if((key==="insight"||key==="perception")&&hasFeature("cunning eye"))bonus+=Math.max(0,modOf(a.int));
     if(key==="medicine"&&hasFeature("wise leechcraft"))bonus+=Math.max(1,modOf(a.wis));
     return bonus;
@@ -854,15 +923,16 @@
     if(cal==="champion"){
       const con=modOf(s.abilities.con);
       activeCards.push({id:"surge",title:"Surge of Vigour (1/Rest)",max:1,desc:"Bonus action: Attack/Dash/Disengage/Dodge OR regain 1d8 + "+lvl+" + "+con+" HP.",btnLabel:"Roll Heal",onRun:function(){
+        if(Number(s.currentHp||0)<=0){showRollToast("Surge of Vigour",0,"You cannot take a bonus action at 0 HP.");return;}
         const r=Math.floor(Math.random()*8)+1, heal=Math.max(1,r+lvl+con);
         if(window.SPDice)SPDice.rollVisual([{sides:8,value:r,kept:true}]);
-        s.currentHp=Math.min(Number(s.maxHp||9),Number(s.currentHp||0)+heal); s.resourceUses.surge=1;
+        s.currentHp=Math.min(maxHpNow(),Number(s.currentHp||0)+heal); s.resourceUses.surge=1;
         showRollToast("Surge of Vigour",heal,"1d8 ("+r+") + "+lvl+" + "+con+" CON"); queueSave(); renderAll();
       }});
     }
     if(cal==="scholar"){
-      const die=lvl>=10?10:lvl>=5?8:6, uses=Math.max(1,modOf(s.abilities.int));
-      activeCards.push({id:"rhymes",title:"Rhymes of Lore (d"+die+")",max:uses,desc:"Bonus action: grant ally within 30 ft a d"+die+" Lore die ("+uses+"/rest).",btnLabel:"Roll Lore Die (d"+die+")",onRun:function(){
+      const die=lvl>=10?10:lvl>=5?8:6, wiseUses=hasFeature("wise leechcraft")?Math.max(1,modOf(s.abilities.wis)):0, uses=Math.max(1,modOf(s.abilities.int))+wiseUses;
+      activeCards.push({id:"rhymes",title:"Rhymes of Lore (d"+die+")",max:uses,desc:"Bonus action: grant a creature within 30 ft a d"+die+" Lore die, used within 1 minute on a check, attack or save. Returns on a "+(lvl>=5?"Short or Long":"Long")+" Rest."+(wiseUses?" "+wiseUses+" of these uses are for Medicine only, at the die\u2019s maximum.":""),btnLabel:"Roll Lore Die (d"+die+")",onRun:function(){
         const r=Math.floor(Math.random()*die)+1;
         if(window.SPDice)SPDice.rollVisual([{sides:die,value:r,kept:true}]);
         s.resourceUses.rhymes=Math.min(uses,Number(s.resourceUses.rhymes||0)+1);
@@ -883,10 +953,10 @@
       }});
     }
     if(hasFeature("challenge")){
-      activeCards.push({id:"challenge",title:"Chieftain: Challenge (1/Rest)",max:1,desc:"Bonus action: mark a foe within 10 ft for 1 min — gain Advantage on melee attacks vs it; it makes a Wisdom (Insight) check DC "+(8+pb+Math.max(0,modOf(s.abilities.cha)))+" or has Disadvantage attacking others.",btnLabel:"Mark Used",onRun:function(){s.resourceUses.challenge=1;queueSave();renderAll();}});
+      activeCards.push({id:"challenge",title:"Chieftain: Challenge (1/Rest)",max:1,desc:"Bonus action: mark a foe within 10 ft for 1 min — gain Advantage on melee attacks vs it; it makes a Wisdom (Insight) check DC "+(8+pb+Math.max(0,modOf(s.abilities.cha)))+" or has Disadvantage attacking others.",btnLabel:"Use Challenge",onRun:function(){s.resourceUses.challenge=1;setSituation("challenge",true);queueSave();renderAll();}});
     }
     if(hasFeature("bright blade")){
-      activeCards.push({id:"brightBlade",title:"Thane: Bright Blade (1/Rest)",max:1,desc:"Bonus action: imbue a melee weapon for 1 min — add "+fmtMod(Math.max(1,modOf(s.abilities.cha)))+" to its attack rolls (min +1), and hitting grants the next ally's attack Advantage.",btnLabel:"Mark Used",onRun:function(){s.resourceUses.brightBlade=1;queueSave();renderAll();}});
+      activeCards.push({id:"brightBlade",title:"Thane: Bright Blade (1/Rest)",max:1,desc:"Bonus action: imbue a melee weapon for 1 min — add "+fmtMod(Math.max(1,modOf(s.abilities.cha)))+" to its attack rolls (min +1), and hitting grants the next ally's attack Advantage.",btnLabel:"Light the Blade",onRun:function(){s.resourceUses.brightBlade=1;setSituation("brightBlade",true);queueSave();renderAll();}});
     }
     if(hasFeature("rumour of the earth")){
       activeCards.push({id:"rumour",title:"Warden: Rumour of the Earth (1/Rest)",max:1,desc:"Action: sense your Favoured Foes within "+Math.max(1,modOf(s.abilities.wis))+" miles (doubled in Warded Lands).",btnLabel:"Mark Used",onRun:function(){s.resourceUses.rumour=1;queueSave();renderAll();}});
@@ -928,6 +998,29 @@
         showRollToast("Defiance (Hit Die Heal)",heal,"1d"+sides+" ("+r+") "+fmtMod(con)+" CON"); queueSave(); renderAll();
       }});
     }
+    if(hasFeature("cure for weariness"))activeCards.push({id:"weariness",title:"A Cure for Weariness",max:Math.max(1,modOf(s.abilities.wis)),desc:"During a Short Rest, reduce a creature\u2019s Exhaustion by 1. Returns on a Long Rest."});
+    if(hasFeature("words of command"))activeCards.push({id:"command",title:"Words of Command",max:Math.max(1,modOf(s.abilities.int)),desc:"A Lore die added to a non-Medicine skill check gives a magical success. Returns on a Long Rest."});
+    // "Use on next roll" abilities.
+    const arm=function(card,name,ranged,blocked){
+      card.btnLabel=nextBoost&&nextBoost.name===name?"Ready for next roll":"Use on next roll";
+      card.onRun=function(){
+        if(blocked){showRollToast(name,0,blocked);return;}
+        if(nextBoost){showRollToast(name,0,nextBoost.name+" is already waiting for your next roll.");return;}
+        nextBoost={name:name,ranged:ranged};
+        if(card.max)s.resourceUses[card.id]=Number(s.resourceUses[card.id]||0)+1;
+        showRollToast(name,0,"Advantage on your next "+(ranged?"ranged attack":"roll")+"."); queueSave(); renderAll();
+      };
+    };
+    activeCards.forEach(function(card){
+      if(card.id==="elbereth")arm(card,"Elbereth Gilthoniel",false,shad.isMiserable?"You cannot call on Elbereth while Miserable.":"");
+      if(card.id==="birds")arm(card,"Language of Birds",false,"");
+      if(card.id==="darkBusiness")arm(card,"Dark for Dark Business",false,"");
+    });
+    [["deadlyArchery","deadly archery","Deadly Archery","Bonus action, only if you have not moved. Your speed is 0 for the rest of the turn."],
+     ["sureMark","sure at the mark","Sure at the Mark","Bonus action, only if you have taken no reaction. No reactions until your next turn."]].forEach(function(a){
+      if(!hasFeature(a[1]))return;
+      const card={id:a[0],title:a[2],max:0,desc:a[3]}; arm(card,a[2],true,""); activeCards.push(card);
+    });
     if(/pipe/i.test(s.toolLangs||"")){
       const pMax=hasFeature("art of smoking")?pb:1;
       activeCards.push({id:"pipeInsp",title:"Smoke Pipe for Inspiration",max:pMax,desc:"Spend 1 use of pipe-weed & 1 hour smoking to gain Heroic Inspiration ("+pMax+"/Long Rest).",btnLabel:"Smoke Pipe",onRun:function(){
@@ -974,7 +1067,7 @@
       s.crafts.forEach(function(cr){
         let btns="";
         if(cr.id==="leech-craft")btns='<button type="button" class="primary" data-craft-roll="leech-craft">Spend Slot &amp; Heal</button><button type="button" data-craft-kit="1">Healer&#8217;s Kit (=10)</button>';
-        else if(CRAFT_ROLLS[cr.id])btns='<button type="button" class="primary" data-craft-roll="'+cr.id+'">Spend Slot &amp; '+esc(CRAFT_ROLLS[cr.id].btn)+'</button>';
+        else if(CRAFT_ROLLS[cr.id])btns='<button type="button" class="primary" data-craft-roll="'+cr.id+'">Spend Slot &amp; '+esc(CRAFT_ROLLS[cr.id].btn)+'</button>'+(cr.id==="speech-craft"?'<button type="button" class="primary" data-craft-roll="speech-persuade">Spend Slot &amp; Roll Persuasion</button>':"");
         else if(cr.id==="hand-craft")btns='<button type="button" data-craft-spend="hand-craft">Spend Slot (Fellowship Phase)</button>';
         else if(cr.id==="weapon-craft")btns=wList.length?wList.map(function(w){return '<button type="button" data-craft-wpn="'+esc(w.id)+'">Spend Slot: Extra Damage ('+esc(w.name)+')</button>';}).join(""):'<span class="muted">Equip a weapon to spend slots for extra damage.</span>';
         html+='<div class="resource-row"><div><strong>'+esc(cr.name)+'</strong><small class="muted" style="display:block">'+esc(craftFullDesc(cr))+'</small></div>'+
@@ -985,7 +1078,9 @@
     box.innerHTML=html;
 
     box.querySelectorAll("[data-res-id]").forEach(function(cb){cb.addEventListener("change",function(){s.resourceUses[cb.dataset.resId]=cb.parentElement.querySelectorAll("input:checked").length;queueSave();});});
-    box.querySelectorAll("[data-run-res]").forEach(function(btn){btn.addEventListener("click",function(){const card=activeCards.find(function(c){return c.id===btn.dataset.runRes;});if(card&&card.onRun)card.onRun();});});
+    box.querySelectorAll("[data-run-res]").forEach(function(btn){btn.addEventListener("click",function(){const card=activeCards.find(function(c){return c.id===btn.dataset.runRes;});if(!card||!card.onRun||!canEdit)return;
+      if(card.max&&Number(s.resourceUses[card.id]||0)>=card.max){showRollToast(card.title,0,"No uses left. Rest to get them back.");return;}
+      card.onRun();});});
     const ponyBtn=document.getElementById("ponyActBtn");
     if(ponyBtn)ponyBtn.addEventListener("click",function(){
       executeRoll({kind:"d20",label:"Bree-Pony Initiative (acts on your turn)",bonus:pb2Safe()},"normal");
@@ -1015,10 +1110,12 @@
       btn.addEventListener("click",function(){
         if(btn.dataset.craftRoll==="leech-craft"){
           if(!spendCraftSlot())return;
-          const r=Math.floor(Math.random()*20)+1, med=modOf(s.abilities.int)+(s.expertise.includes("medicine")?pb*2:s.skills.medicine?pb:0);
-          const tot=r+med, healed=tot>=10?Math.max(1,tot-10):0;
+          const mode=resolveRollMode({roll:"check",ability:"int",skill:"medicine"},"auto");
+          const r1=Math.floor(Math.random()*20)+1, r2=Math.floor(Math.random()*20)+1;
+          const r=mode.mode==="adv"?Math.max(r1,r2):mode.mode==="dis"?Math.min(r1,r2):r1, med=skillBonusOf("medicine");
+          const tot=r+med, healed=tot>=10&&!(getShadowState().isMiserable&&r<=2)?Math.max(1,tot-10):0;
           if(window.SPDice)SPDice.rollVisual([{sides:20,value:r,kept:true}]);
-          showRollToast("Leech-Craft (Medicine)",healed?healed+" HP":"Failed","d20 ("+r+") + "+med+" = "+tot+" vs DC 10");
+          showRollToast("Leech-Craft (Medicine)",healed?healed+" HP":"Failed",(mode.mode==="normal"?"d20 ("+r+")":"d20 ["+r1+", "+r2+"] → "+r)+" "+fmtMod(med)+" = "+tot+" vs DC 10"+mode.note);
           queueSave(); renderAll(); return;
         }
         const conf=CRAFT_ROLLS[btn.dataset.craftRoll]; if(!conf)return;
@@ -1048,11 +1145,18 @@
     });
     box.querySelectorAll("[data-craft-kit]").forEach(function(btn){
       btn.addEventListener("click",function(){
+        const kit=s.inventory.find(function(i){return /healer.s kit/i.test(i.name||"");});
+        if(!kit){showRollToast("Leech-Craft",0,"You need a Healer\u2019s kit. Add one in your inventory.");return;}
         if(!spendCraftSlot())return;
-        const kit=s.inventory.find(function(i){return /healer/i.test(i.name||"");});
-        if(kit){if(Number(kit.qty||1)>1)kit.qty=Number(kit.qty)-1;else s.inventory=s.inventory.filter(function(i){return i!==kit;});}
-        const med=modOf(s.abilities.int)+(s.expertise.includes("medicine")?pb*2:s.skills.medicine?pb:0);
-        showRollToast("Leech-Craft (Healer's Kit =10)",Math.max(1,med)+" HP","10 + "+med+" Medicine = "+(10+med)+" vs DC 10"+(kit?" · kit use spent":""));
+        // A kit has 10 uses.
+        let left=Number(kit.uses==null?10:kit.uses)-1;
+        if(left<=0){
+          if(Number(kit.qty||1)>1){kit.qty=Number(kit.qty)-1;left=10;}
+          else s.inventory=s.inventory.filter(function(i){return i!==kit;});
+        }
+        kit.uses=left;
+        const med=skillBonusOf("medicine");
+        showRollToast("Leech-Craft (Healer\u2019s Kit)",Math.max(1,med)+" HP","10 "+fmtMod(med)+" Medicine vs DC 10 · "+(left>0?left+" kit uses left":"kit used up"));
         queueSave(); renderAll();
       });
     });
@@ -1266,7 +1370,7 @@
     const strWillBonus=hasFeature("strength of will")?Math.max(1,modOf(s.abilities.wis)):0;
     ABILITIES.forEach(function(pair){
       const key=pair[0], prof=Boolean(s.savingThrows[key]), extra=(key==="cha"?strWillBonus:0);
-      const bonus=modOf(s.abilities[key])+(prof?pb:valiantBonus)+extra;
+      const bonus=modOf(s.abilities[key])+(prof?pb:valiantBonus)+extra+favouredDamageBonus();
       const pill=document.createElement("div"); pill.className="save-pill";
       pill.innerHTML='<span class="save-label" data-save-key="'+key+'" data-inspect="save:'+key+'"><span class="dot'+(prof?' prof':'')+'"></span>'+key.toUpperCase()+'</span>'+
         '<button type="button" class="save-roll-btn" data-roll-spec=\''+esc(JSON.stringify({kind:"d20",label:key.toUpperCase()+" Saving Throw",bonus:bonus,roll:"save",ability:key}))+'\'>'+fmtMod(bonus)+'</button>';
@@ -1310,6 +1414,7 @@
     document.getElementById("sneakDiceLabel").textContent=sd+"d6";
 
     renderDeathSaves();
+    renderSituations();
 
     const body=document.getElementById("actionsBody"); body.replaceChildren();
     const equippedWeapons=s.inventory.filter(function(i){return i.equipped&&i.category==="Weapon";});
@@ -1319,20 +1424,21 @@
       const strM=modOf(s.abilities.str), dexM=modOf(s.abilities.dex);
       const useDex=isRanged&&hasFeature("fierce shot")?dexM>=strM:Boolean(w.ability==="dex"||isRanged||(finesse&&dexM>strM));
       const abMod=useDex?dexM:strM;
-      const hit=abMod+pb+((isRanged&&s.fightingStyle==="archery")?2:0);
+      const hit=abMod+pb+((isRanged&&s.fightingStyle==="archery")?2:0)+(isRanged?0:meleeAttackBonus());
       let dmgBonus=abMod+(w.reward==="grievous"?1:0);
       if(!useDex&&hasFeature("dour-handed"))dmgBonus+=1;
-      if(!isRanged)dmgBonus+=auraOfValour();
+      if(!isRanged)dmgBonus+=meleeDamageBonus(!useDex);
+      dmgBonus+=favouredDamageBonus();
       if(!isRanged&&s.fightingStyle==="duelling"&&equippedWeapons.length===1)dmgBonus+=2;
       const wPayload={name:w.name,damage:w.damage||"1d6",dmgBonus:dmgBonus,keen:w.reward==="keen"||/keen/i.test(w.properties||""),fell:w.reward==="fell"||/fell/i.test(w.properties||""),gwf:s.fightingStyle==="great-weapon"&&!isRanged&&/two-handed|versatile/i.test(w.properties||"")};
       const tr=document.createElement("tr");
       tr.innerHTML='<td><strong>'+esc(w.name)+'</strong></td><td>'+esc(w.range||"5 ft.")+'</td>'+
-        '<td><button type="button" data-roll-spec=\''+esc(JSON.stringify({kind:"d20",label:w.name+" Attack",bonus:hit,weapon:wPayload,roll:"attack",ability:useDex?"dex":"str",heavy:/heavy/i.test(w.properties||"")}))+'\'>'+fmtMod(hit)+'</button></td>'+
+        '<td><button type="button" data-roll-spec=\''+esc(JSON.stringify({kind:"d20",label:w.name+" Attack",bonus:hit,weapon:wPayload,roll:"attack",ability:useDex?"dex":"str",ranged:isRanged,heavy:/heavy/i.test(w.properties||"")}))+'\'>'+fmtMod(hit)+'</button></td>'+
         '<td><button type="button" data-roll-spec=\''+esc(JSON.stringify({kind:"damage",label:w.name+" Damage",weaponName:w.name,dice:w.damage||"1d6",bonus:dmgBonus,sneakEligible:true,fell:wPayload.fell,gwf:wPayload.gwf}))+'\'>'+esc((w.damage||"1d6")+fmtMod(dmgBonus))+'</button></td>'+
         '<td><span class="prop-link" data-inspect="props:'+esc(w.properties||"")+'">'+esc(w.properties||"Standard")+'</span></td>';
       body.appendChild(tr);
     });
-    const uHit=modOf(s.abilities.str)+pb, uDmg=Math.max(1,1+modOf(s.abilities.str))+auraOfValour();
+    const uHit=modOf(s.abilities.str)+pb+meleeAttackBonus(), uDmg=Math.max(1,1+modOf(s.abilities.str))+meleeDamageBonus(true)+favouredDamageBonus();
     const uTr=document.createElement("tr");
     uTr.innerHTML='<td>Unarmed Strike</td><td>5 ft.</td>'+
       '<td><button type="button" data-roll-spec=\''+esc(JSON.stringify({kind:"d20",label:"Unarmed Strike",roll:"attack",ability:"str",bonus:uHit,weapon:{name:"Unarmed Strike",damage:"1d1",dmgBonus:uDmg-1}}))+'\'>'+fmtMod(uHit)+'</button></td>'+
@@ -1694,7 +1800,7 @@
   document.getElementById("oppAttackBtn").addEventListener("click",function(){
     const w=currentChar.sheet.inventory.find(function(i){return i.equipped&&i.category==="Weapon"&&!/\//.test(i.range||"");});
     const ab=w&&/finesse/i.test(w.properties||"")?Math.max(modOf(currentChar.sheet.abilities.str),modOf(currentChar.sheet.abilities.dex)):modOf(currentChar.sheet.abilities.str);
-    executeRoll({kind:"d20",label:"Opportunity Attack ("+(w?w.name:"Unarmed")+")",bonus:ab+profBonus(),weapon:w?{name:w.name,damage:w.damage||"1d6",dmgBonus:ab+auraOfValour(),keen:w.reward==="keen",fell:w.reward==="fell"}:null,roll:"attack",ability:w&&/finesse/i.test(w.properties||"")&&modOf(currentChar.sheet.abilities.dex)>modOf(currentChar.sheet.abilities.str)?"dex":"str",heavy:Boolean(w&&/heavy/i.test(w.properties||""))},"auto");
+    executeRoll({kind:"d20",label:"Opportunity Attack ("+(w?w.name:"Unarmed")+")",bonus:ab+profBonus()+meleeAttackBonus(),weapon:w?{name:w.name,damage:w.damage||"1d6",dmgBonus:ab+meleeDamageBonus(true)+favouredDamageBonus(),keen:w.reward==="keen",fell:w.reward==="fell"}:null,roll:"attack",ability:w&&/finesse/i.test(w.properties||"")&&modOf(currentChar.sheet.abilities.dex)>modOf(currentChar.sheet.abilities.str)?"dex":"str",heavy:Boolean(w&&/heavy/i.test(w.properties||""))},"auto");
   });
 
   document.getElementById("manageGearToggleBtn").addEventListener("click",function(){manageGearOpen=!manageGearOpen;document.getElementById("manageGearDrawer").hidden=!manageGearOpen;});
@@ -1724,6 +1830,8 @@
         s.resourceUses.leadership=0; s.resourceUses.surge=0; s.resourceUses.craftSlots=0;
         s.resourceUses.baruk=0; s.resourceUses.stoneHard=0; s.resourceUses.royalty=0;
         s.resourceUses.challenge=0; s.resourceUses.brightBlade=0; s.resourceUses.rumour=0;
+        if(cal==="scholar"&&lvl>=5)s.resourceUses.rhymes=0;
+        s.situations={}; nextBoost=null;
         if(isMessenger10)s.exhaustion=Math.max(0,Number(s.exhaustion||0)-1);
         if(heal)s.currentHp=Math.min(maxHpNow(),Number(s.currentHp||0)+heal);
         queueSave(); renderAll();
@@ -1749,11 +1857,15 @@
       [{label:"Cancel"},{label:"Complete Long Rest",primary:true,onClick:function(){
         s.exhaustion=Math.max(0,exh-1); s.currentHp=maxHpNow(); s.tempHp=0;
         s.hitDiceSpent=Math.max(0,Number(s.hitDiceSpent||0)-Math.max(1,Math.floor(hitDiceTotal()/2))); s.resourceUses={};
-        (s.customActions||[]).forEach(function(ca){ca.used=0;}); queueSave(); renderAll();
+        (s.customActions||[]).forEach(function(ca){ca.used=0;}); s.situations={}; nextBoost=null; queueSave(); renderAll();
       }}]
     );
   });
 
+  document.getElementById("situationBar").addEventListener("change",function(e){
+    const box=e.target.closest("[data-situation]"); if(!box||!canEdit)return;
+    setSituation(box.dataset.situation,box.checked);queueSave();renderAll();
+  });
   document.getElementById("inspirationBtn").addEventListener("click",function(e){e.stopPropagation();if(!canEdit)return;currentChar.sheet.inspiration=!currentChar.sheet.inspiration;queueSave();renderAll();});
   function hpAmount(){return Math.max(1,Math.floor(Number(document.getElementById("hpDeltaInput").value||1)));}
   document.getElementById("healBtn").addEventListener("click",function(){if(!canEdit)return;healHero(hpAmount());});
