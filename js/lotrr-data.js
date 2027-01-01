@@ -101,7 +101,7 @@
 
   const CULTURES = [
     {
-      id:"bardings",name:"Bardings",summary:"Northmen of noble blood from rebuilt Dale and Esgaroth.",
+      id:"bardings",name:"Men of Dale (Bardings)",summary:"Northmen of noble blood from rebuilt Dale and Esgaroth.",
       quote:"He was a descendant in long line of Girion, Lord of Dale, whose wife and child had escaped down the Running River from the ruin long ago.",
       lore:"The Bardings are Northmen of noble origins hailing from Wilderland, far off to the east. They rebuilt their city of Dale from its ashes after the slaying of Smaug and earned a new prosperity trading with Elves and Dwarves. Strong in body and fearless in spirit, they favour swords over axes and naturally favour the great bow after the example of King Bard.",
       asi:{str:1,cha:1},anyAsi:0,age:"18–40",size:"Medium",speed:30,living:"Prosperous",
