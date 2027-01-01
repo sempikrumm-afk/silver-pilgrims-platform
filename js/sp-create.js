@@ -69,6 +69,7 @@
     colvilleAssign: { str:5, dex:0, con:2, int:3, wis:1, cha:4 },
     expertisePicks: [],
     virtueId: "", virtueAsiPick: "str", virtueAsiPick2: "dex",
+    fightingStylePick:"", favouredFoe:"", wardedLand:"", subToolPick:"", weaponPicks:{},
     virtueSavePick: "wis",
     virtueMasteryProfType: "skill",
     virtueMasteryNewPick: "perception",
@@ -185,10 +186,36 @@
     }
   }
 
+  const FOES=["Beasts","Evil Men","Giants","Monstrosities","Orcs","Undead"];
+  const LANDS=["Arthedain","Cardolan","Enedwaith","Eregion","Lindon","Rhudaur"];
+  // Dwarves of Erebor choose artisan's tools twice (culture, then Wrights of the Mountain).
+  function secondToolChoices(){const c=getCulture(),sc=getSubculture();return (c.toolChoice&&sc&&sc.toolChoice)||null;}
+  function secondTool(){const list=secondToolChoices();return list?(list.includes(draft.subToolPick)?draft.subToolPick:list[1]):"";}
+  function wrightsExpertise(){
+    const c=getCulture();
+    if(!secondToolChoices())return "";
+    const first=c.toolChoice.includes(draft.cultureToolPick)?draft.cultureToolPick:c.toolChoice[0];
+    return first===secondTool()?first:"";
+  }
+
+  // Equipment entries such as "@simple-melee:Spear" mean "any of that kind, Spear unless changed".
+  function weaponChoices(kind){
+    return Object.keys(DATA.WEAPONS).filter(function(n){
+      const p=DATA.WEAPONS[n].properties||"";
+      return new RegExp(kind.split("-")[0],"i").test(p)&&(!/melee/.test(kind)||!/ammunition/i.test(p));
+    });
+  }
+  function gearName(entry,key){
+    if(entry.charAt(0)!=="@")return entry;
+    const parts=entry.slice(1).split(":"), pick=(draft.weaponPicks||{})[key];
+    return weaponChoices(parts[0]).includes(pick)?pick:parts[1];
+  }
+
   function activeRawTools(){
     const c=getCulture(),sc=getSubculture(),bg=getBackground(),cal=getCalling(),v=getChosenVirtue(), raw=[];
     const cChoice=c.toolChoice||(sc&&sc.toolChoice)||null;
     if(cChoice)raw.push({src:sc?sc.name:c.name,val:cChoice.includes(draft.cultureToolPick)?draft.cultureToolPick:cChoice[0]});
+    if(secondTool())raw.push({src:"Wrights of the Mountain",val:secondTool()});
     if(sc&&sc.toolFixed)raw.push({src:sc.name,val:sc.toolFixed});
     const bgPick=(bg.tools&&bg.tools.includes(draft.bgToolPick))?draft.bgToolPick:((bg.tools&&bg.tools[0])||"");
     if(bgPick)raw.push({src:"Background: "+bg.name,val:bgPick});
@@ -230,7 +257,7 @@
     return set;
   }
   function finalExpertiseSet(){
-    const set=new Set(draft.expertisePicks||[]), v=getChosenVirtue(), base=baseSkillsBeforeVirtueSet();
+    const set=new Set((draft.expertisePicks||[]).filter(function(x){return x.indexOf("tool:")!==0;})), v=getChosenVirtue(), base=baseSkillsBeforeVirtueSet();
     if(v){
       if(v.id==="dwarf-friend")set.add("persuasion");
       else if(v.id==="friendly-familiar")set.add("insight");
@@ -289,7 +316,9 @@
     function pushItem(obj){list.push(Object.assign({id:"itm-"+Date.now()+"-"+(idx++)},obj));}
     cal.equipGroups.forEach(function(grp,gi){
       const opt=grp.options[draft.equipChoices[gi]||0]||grp.options[0];
-      opt.items.forEach(function(itemName){
+      const oi=grp.options.indexOf(opt);
+      opt.items.forEach(function(entry,ii){
+        const itemName=gearName(entry,cal.id+"-"+gi+"-"+oi+"-"+ii);
         if(DATA.WEAPONS[itemName])pushItem(Object.assign({equipped:true},DATA.WEAPONS[itemName]));
         else if(DATA.ARMOURS[itemName])pushItem(Object.assign({equipped:true},DATA.ARMOURS[itemName]));
         else if(DATA.EXTRA_GEAR[itemName])pushItem(Object.assign({equipped:false},DATA.EXTRA_GEAR[itemName]));
@@ -324,6 +353,9 @@
     if(c.skillChoices&&draft.cultureSkillPicks.length<c.skillChoices.count)missing.push(c.name+" Skills ("+draft.cultureSkillPicks.length+"/"+c.skillChoices.count+")");
     if(draft.callingSkillPicks.length<cal.skillCount)missing.push(cal.name+" Skills ("+draft.callingSkillPicks.length+"/"+cal.skillCount+")");
     if(cal.id==="treasure-hunter"&&draft.expertisePicks.length<2)missing.push("Treasure Hunter Expertise ("+draft.expertisePicks.length+"/2)");
+    if(cal.id==="champion"&&!draft.fightingStylePick)missing.push("Fighting Style");
+    if(cal.id==="warden"&&!draft.favouredFoe)missing.push("Favoured Foe");
+    if(cal.id==="warden"&&!draft.wardedLand)missing.push("Warded Land");
     if(draft.abilityMethod==="colville"&&!draft.colvillePool)missing.push("Ability Rolls");
     return missing;
   }
@@ -342,6 +374,16 @@
     return skills.concat(tools);
   }
 
+  function weaponSelects(grp,gi,chosen){
+    const oi=grp.options[chosen]?chosen:0, cal=getCalling();
+    const html=grp.options[oi].items.map(function(entry,ii){
+      if(entry.charAt(0)!=="@")return "";
+      const kind=entry.slice(1).split(":")[0], key=cal.id+"-"+gi+"-"+oi+"-"+ii, current=gearName(entry,key);
+      return '<label>'+(/^simple/.test(kind)?"Which simple weapon?":"Which martial weapon?")+'<select data-weapon-key="'+key+'">'+weaponChoices(kind).map(function(n){return '<option'+(n===current?' selected':'')+'>'+esc(n)+'</option>';}).join("")+'</select></label>';
+    }).join("");
+    return html?'<div class="form-grid">'+html+'</div>':"";
+  }
+
   function buildCharacterPayload(isFinal){
     const c=getCulture(),sc=getSubculture(),bg=getBackground(),cal=getCalling(),v=getChosenVirtue();
     const st=calculatePreviewStats(),skillMap={},saveMap={};
@@ -352,6 +394,11 @@
       c.traits.map(function(t){return{title:t.title,kind:"culture",desc:t.desc};}),
       cal.lvl1Features.map(function(f){return{title:f.title,kind:"calling",desc:f.desc};})
     );
+    const toolExpertise=(cal.id==="treasure-hunter"?draft.expertisePicks:[]).filter(function(x){return x.indexOf("tool:")===0;}).map(function(x){return x.slice(5);});
+    if(toolExpertise.length)features.push({title:"Tool Expertise: "+toolExpertise.join(", "),kind:"calling",desc:"Double proficiency bonus on checks with these tools."});
+    if(wrightsExpertise())features.push({title:"Wrights of the Mountain: "+wrightsExpertise(),kind:"culture",desc:"Double proficiency bonus on checks with these tools."});
+    if(cal.id==="warden"&&draft.favouredFoe)features.push({title:"Favoured Foe: "+draft.favouredFoe,kind:"calling",desc:"Add Wisdom modifier to damage and to saves against "+draft.favouredFoe+"."});
+    if(cal.id==="warden"&&draft.wardedLand)features.push({title:"Warded Land: "+draft.wardedLand,kind:"calling",desc:"Double proficiency on Intelligence and Wisdom checks related to "+draft.wardedLand+"."});
     if(v){
       let vDesc=v.desc;
       if(v.id==="confidence")vDesc+=" (Chosen save: "+draft.virtueSavePick.toUpperCase()+")";
@@ -381,7 +428,8 @@
       missingItems:isFinal?[]:missing,
       draftSnapshot:Object.assign({},draft),
       coins:{g:0,s:startSilver,c:0},
-      speed:st.speed, hitDie:"1d"+cal.hitDie, ac:st.ac, maxHp:st.maxHp, currentHp:st.maxHp,
+      // The sheet adds the Messenger's Tireless and Swift speed itself.
+      speed:c.speed, fightingStyle:cal.id==="champion"?draft.fightingStylePick:"", hitDie:"1d"+cal.hitDie, ac:st.ac, maxHp:st.maxHp, currentHp:st.maxHp,
       shadowPath:cal.shadowPath, abilities:st.ab, savingThrows:saveMap,
       shadowAdvantages:c.shadowAdv||[], skills:skillMap, expertise:Array.from(finalExpertiseSet()),
       armorProfs:(sc&&sc.armorProfs)||cal.armorProfs,
@@ -463,6 +511,8 @@
       if(c.skillChoices&&draft.cultureSkillPicks.length<c.skillChoices.count){showError("Select "+c.skillChoices.count+" cultural skill(s).");return false;}
       if(draft.callingSkillPicks.length<cal.skillCount){showError("Select "+cal.skillCount+" calling skill(s).");return false;}
       if(cal.id==="treasure-hunter"&&draft.expertisePicks.length<2){showError("Treasure Hunters choose 2 Expertise proficiencies.");return false;}
+      if(cal.id==="champion"&&!draft.fightingStylePick){showError("Choose a Fighting Style.");return false;}
+      if(cal.id==="warden"&&(!draft.favouredFoe||!draft.wardedLand)){showError("Choose a Favoured Foe and a Warded Land.");return false;}
     }
     if(sIdx===6&&!draft.name.trim()){showError("Give your hero a name (or click Suggest) before continuing.");return false;}
     return true;
@@ -674,17 +724,33 @@
         }).join("")+'</div>';
 
       if(cal.id==="treasure-hunter"){
-        const allProfs=Array.from(baseSkillsBeforeVirtueSet());
+        const allProfs=Array.from(baseSkillsBeforeVirtueSet()), tools=selectedToolList();
+        draft.expertisePicks=draft.expertisePicks.filter(function(x){return x.indexOf("tool:")===0?tools.includes(x.slice(5)):allProfs.includes(x);});
         html+='<h3 style="margin-top:16px">Expertise ('+draft.expertisePicks.length+' / 2)</h3>'+
-          '<p class="muted" style="margin:0 0 8px"><strong>What Expertise means:</strong> Pick 2 skills you are already proficient in to <strong>double your Proficiency Bonus</strong> (+4 instead of +2 at Level 1).</p>'+
+          '<p class="muted" style="margin:0 0 8px"><strong>What Expertise means:</strong> Pick 2 skills or tools you are already proficient in to <strong>double your Proficiency Bonus</strong> (+4 instead of +2 at Level 1).</p>'+
           '<div class="check-grid">'+
-          allProfs.map(function(sk){return renderSkillCheckPill(sk,"data-exp-skill",draft.expertisePicks.includes(sk),false);}).join("")+'</div>';
+          allProfs.map(function(sk){return renderSkillCheckPill(sk,"data-exp-skill",draft.expertisePicks.includes(sk),false);}).join("")+
+          tools.map(function(t){return '<label><input type="checkbox" data-exp-skill="tool:'+esc(t)+'"'+(draft.expertisePicks.includes("tool:"+t)?' checked':'')+'> Tool: '+esc(t)+'</label>';}).join("")+'</div>';
+      }
+
+      const pickOne=function(id,label,value,options){return '<label>'+label+'<select id="'+id+'"><option value="">Choose…</option>'+options.map(function(x){return '<option value="'+esc(x[0])+'"'+(value===x[0]?' selected':'')+'>'+esc(x[1])+'</option>';}).join("")+'</select></label>';};
+      const same=function(x){return [x,x];};
+      if(cal.id==="champion"){
+        const styles=(window.LOTRR_RULES||{}).FIGHTING_STYLES||[], chosen=styles.find(function(x){return x.id===draft.fightingStylePick;});
+        html+='<h3 style="margin-top:16px">Fighting Style</h3><div class="form-grid">'+pickOne("styleSel","Choose your style",draft.fightingStylePick,styles.map(function(x){return [x.id,x.name];}))+'</div>'+(chosen?'<p class="muted">'+esc(chosen.desc)+'</p>':'');
+      }
+      if(cal.id==="warden"){
+        html+='<h3 style="margin-top:16px">Shadow-Lore &amp; Warded Lands</h3><div class="form-grid">'+pickOne("foeSel","Favoured Foe",draft.favouredFoe,FOES.map(same))+pickOne("landSel","Warded Land",draft.wardedLand,LANDS.map(same))+'</div>'+
+          '<p class="muted">You also learn one language your foe speaks. Agree it with your Loremaster and add it to your notes.</p>';
       }
 
       const toolOpts=c.toolChoice||(sc&&sc.toolChoice)||null;
       let toolPickHtml="";
       if(toolOpts){
         toolPickHtml+='<label>Cultural Tool Proficiency<div class="tool-row"><select id="cToolSel">'+toolOpts.map(function(t){return '<option'+((draft.cultureToolPick||toolOpts[0])===t?' selected':'')+'>'+esc(t)+'</option>';}).join("")+'</select><button type="button" class="info-btn" data-inspect-tool-select="cToolSel" title="What does this tool do?">ⓘ</button></div></label>';
+      }
+      if(secondToolChoices()){
+        toolPickHtml+='<label>Wrights of the Mountain<div class="tool-row"><select id="subToolSel">'+secondToolChoices().map(function(t){return '<option'+(secondTool()===t?' selected':'')+'>'+esc(t)+'</option>';}).join("")+'</select><button type="button" class="info-btn" data-inspect-tool-select="subToolSel" title="What does this tool do?">ⓘ</button></div></label>';
       }
       if(cal.toolCount>=1){
         toolPickHtml+='<label>'+cal.name+' Tool'+(cal.toolCount>1?' 1':'')+'<div class="tool-row"><select id="calTool1Sel">'+cal.toolPool.map(function(t){return '<option'+((draft.callingToolPick1||cal.toolPool[0])===t?' selected':'')+'>'+esc(t)+'</option>';}).join("")+'</select><button type="button" class="info-btn" data-inspect-tool-select="calTool1Sel" title="What does this tool do?">ⓘ</button></div></label>';
@@ -749,6 +815,9 @@
       const ct=document.getElementById("cToolSel"); if(ct)ct.addEventListener("change",function(){draft.cultureToolPick=this.value;renderStep();});
       const ct1=document.getElementById("calTool1Sel"); if(ct1)ct1.addEventListener("change",function(){draft.callingToolPick1=this.value;renderStep();});
       const ct2=document.getElementById("calTool2Sel"); if(ct2)ct2.addEventListener("change",function(){draft.callingToolPick2=this.value;renderStep();});
+      [["styleSel","fightingStylePick"],["foeSel","favouredFoe"],["landSel","wardedLand"],["subToolSel","subToolPick"]].forEach(function(pair){
+        const el=document.getElementById(pair[0]); if(el)el.addEventListener("change",function(){draft[pair[1]]=this.value;renderStep();});
+      });
       const ins=document.getElementById("instSel"); if(ins)ins.addEventListener("change",function(){draft.instrumentPick=this.value;renderStep();});
       const gms=document.getElementById("gameSel"); if(gms)gms.addEventListener("change",function(){draft.gamingSetPick=this.value;renderStep();});
       const brw=document.getElementById("browseToolsBtn");
@@ -778,17 +847,19 @@
         const chosen=draft.equipChoices[gi]||0;
         return '<h3 style="margin:14px 0 4px">'+esc(grp.label)+'</h3><div class="choice-grid">'+
           grp.options.map(function(opt,oi){
-            const descLine=opt.items.map(function(name){
+            const descLine=opt.items.map(function(entry,ii){
+              const name=gearName(entry,cal.id+"-"+gi+"-"+oi+"-"+ii);
               const rec=DATA.WEAPONS[name]||DATA.ARMOURS[name]||DATA.EXTRA_GEAR[name];
               return rec?(esc(name)+": "+esc(rec.desc||rec.properties||"")):esc(name);
             }).join(" | ");
             return '<button type="button" class="choice-card" data-eq-g="'+gi+'" data-eq-o="'+oi+'" aria-pressed="'+(chosen===oi)+'"><div class="choice-body"><strong>'+esc(opt.label)+'</strong><span class="muted" style="font-size:13px">'+descLine+'</span></div></button>';
-          }).join("")+'</div>';
+          }).join("")+'</div>'+weaponSelects(grp,gi,chosen);
       }).join("");
       const pack=DATA.STARTING_PACKS[c.living]||DATA.STARTING_PACKS.Common;
       html+='<div class="lore-box"><strong>Included Tools:</strong> '+esc(selectedToolList().join(", ")||"None")+
         '<br><br><strong>Automatic '+c.living+' Starting Pack:</strong><br>'+pack.map(function(p){return "• <strong>"+esc(p.name)+(p.qty>1?" ×"+p.qty:"")+":</strong> "+esc(p.desc);}).join("<br>")+'</div>';
       body.innerHTML=html;
+      body.querySelectorAll("[data-weapon-key]").forEach(function(el){el.addEventListener("change",function(){draft.weaponPicks=Object.assign({},draft.weaponPicks);draft.weaponPicks[el.dataset.weaponKey]=el.value;renderStep();});});
       body.querySelectorAll("[data-eq-g]").forEach(function(b){b.addEventListener("click",function(){draft.equipChoices[Number(b.dataset.eqG)]=Number(b.dataset.eqO);renderStep();});});
     }
 
@@ -914,6 +985,7 @@
   document.getElementById("nextBtn").addEventListener("click",async function(){
     if(!validateStep(step))return;
     if(step<7){step++;renderStep();}
+    else if(getMissingItems().length){showError("Still to choose: "+getMissingItems().join(", ")+".");}
     else if(editing){
       const btn=document.getElementById("nextBtn"); btn.disabled=true;
       try{await submitEdit();window.location.href=sheetUrl();}
@@ -948,6 +1020,10 @@
         if(finished){
           editing=existing; draft.name=existing.name; draft.portraitUrl=existing.portrait_url||""; draft.joinCompany=Boolean(existing.is_active_company);
           ["bgTheme","outlineTheme","portraitFrame","portraitCrop","notes"].forEach(function(k){if(existing.sheet[k]!==undefined)draft[k]=existing.sheet[k];});
+          const titled=function(start){const f=(existing.sheet.features||[]).find(function(x){return String(x.title).indexOf(start)===0;});return f?f.title.slice(start.length):"";};
+          draft.fightingStylePick=draft.fightingStylePick||(getCalling().id==="champion"?existing.sheet.fightingStyle||"":"");
+          draft.favouredFoe=draft.favouredFoe||titled("Favoured Foe: ");
+          draft.wardedLand=draft.wardedLand||titled("Warded Land: ");
           originalDraft=JSON.parse(JSON.stringify(draft));
           Object.assign(originalDraft,existing.sheet.draftSnapshot,{savedId:existing.id,name:existing.name,portraitUrl:existing.portrait_url||""});
           document.getElementById("backToHubBtn").textContent="← Cancel and return to sheet";

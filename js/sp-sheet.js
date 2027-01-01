@@ -216,6 +216,11 @@
     char.sheet.portraitFrame=char.sheet.portraitFrame||"silver-ring";
     char.sheet.portraitCrop=Object.assign({scale:1,x:50,y:50},char.sheet.portraitCrop||{});
     char.sheet.hitDie=char.sheet.hitDie||"1d8";
+    // The creator used to save Tireless and Swift into the base speed, so it counted twice.
+    if(char.calling==="Messenger"&&char.sheet.draftSnapshot){
+      const culture=(DATA.CULTURES||[]).find(function(c){return c.name===char.culture;});
+      if(culture&&Number(char.sheet.speed)===culture.speed+5)char.sheet.speed=culture.speed;
+    }
     return char;
   }
 
@@ -720,7 +725,7 @@
         '<div id="wizStyleDesc" class="muted" style="margin-top:8px"></div></div>';
     }
     if(cal==="warden"&&[6,10].includes(nextLvl)){
-      html+='<div class="lvl-box"><strong>Additional Favoured Foe</strong><select id="wizFoeSel"><option>Orcs</option><option>Evil Men</option><option>Beasts</option><option>Spiders / Monstrosities</option><option>Trolls / Giants</option><option>Undead</option></select></div>';
+      html+='<div class="lvl-box"><strong>Additional Favoured Foe</strong><select id="wizFoeSel"><option>Beasts</option><option>Evil Men</option><option>Giants</option><option>Monstrosities</option><option>Orcs</option><option>Undead</option></select></div>';
     }
     if(cal==="warden"&&[4,6,8,10].includes(nextLvl)){
       html+='<div class="lvl-box"><strong>Additional Warded Land</strong><input id="wizLandIn" placeholder="e.g. Cardolan, Eregion, Rhudaur, Rohan"></div>';

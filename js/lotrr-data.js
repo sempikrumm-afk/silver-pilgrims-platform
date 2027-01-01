@@ -335,7 +335,7 @@
       quote:"…he wished to go and see the great mountains, and hear the pine-trees and the waterfalls, and explore the caves, and wear a sword instead of a walking-stick.",
       lore:"Hobbits are a small and merry folk fond of peace, good tilled earth, and a quiet life. Yet since Mr Bilbo Baggins returned from Erebor, strange tales have stirred a few adventurous spirits to slip away down the Road. Surprisingly tough and hard to dismay, Hobbits carry short swords and hunting bows with uncanny precision.",
       asi:{dex:2},anyAsi:0,age:"25–60",size:"Small",speed:25,living:"Common",
-      skills:["stealth"],skillChoices:null,weaponProfs:"Short sword, Bow",startingVirtue:false,shadowAdv:["int","wis","cha"],languages:"Westron",
+      skills:["stealth"],skillChoices:null,weaponProfs:"",startingVirtue:false,shadowAdv:["int","wis","cha"],languages:"Westron",
       names:["Belladonna","Daisy","Eglantine","Marigold","Miri","Pearl","Primrose","Rosamunda","Bingo","Bungo","Folco","Meriadoc","Odo","Pippin","Robin","Tobold"],
       traits:[
         {title:"Hobbit Elusiveness",desc:"Proficiency in Stealth."},
@@ -362,7 +362,7 @@
       quote:"“…four miles along the Road you’ll come upon a village, Bree under Bree-hill, with doors looking westward.”",
       lore:"Descendants of the first Men to dwell in Eriador, the Men of Bree live at an ancient crossroads where travellers from every quarter still pass through The Prancing Pony. Stocky, cheerful, and shrewd beneath a simple manner, Bree-folk favour practical simple weapons and know how to keep an eye on strange folk.",
       asi:{wis:1,cha:1},anyAsi:0,age:"18–40",size:"Medium",speed:30,living:"Common",
-      skills:["insight"],skillChoices:null,weaponProfs:"Simple weapons",startingVirtue:true,shadowAdv:[],languages:"Westron",
+      skills:["insight"],skillChoices:null,weaponProfs:"",startingVirtue:true,shadowAdv:[],languages:"Westron",
       names:["Daisy","Fern","Flora","Lily","Myrtle","Poppy","Rose","Alfred","Bill","Bob","Carl","Giles","Nob","Oswald","Perry","Tom"],
       traits:[
         {title:"Pipe-weed Lore",desc:"Proficiency with pipes."},
@@ -415,8 +415,8 @@
       toolCount:0,toolPool:[],
       equipGroups:[
         {label:"Armour",options:[{label:"Ring-mail",items:["Ring-mail"]},{label:"Hide armour",items:["Hide armour"]}]},
-        {label:"Primary Weapons",options:[{label:"Long Sword + Shield",items:["Long Sword","Shield"]},{label:"Long Sword + Spear",items:["Long Sword","Spear"]}]},
-        {label:"Ranged or Thrown Gear",options:[{label:"Bow + 20 Arrows",items:["Bow","Arrows (20)"]},{label:"Two Hatchets",items:["Hatchet","Hatchet"]}]}
+        {label:"Primary Weapons",options:[{label:"Martial weapon + Shield",items:["@martial-melee:Long Sword","Shield"]},{label:"Martial + Simple weapon",items:["@martial-melee:Long Sword","@simple-melee:Spear"]}]},
+        {label:"Ranged or Backup Weapons",options:[{label:"Bow + 20 Arrows",items:["Bow","Arrows (20)"]},{label:"Two simple weapons",items:["@simple-melee:Hatchet","@simple-melee:Hatchet"]}]}
       ],
       lvl1Features:[{title:"Leadership",desc:"Action: grant up to 2× Prof Bonus allies within 30 ft temporary HP equal to Captain level + CHA mod (1/short or long rest)."}]
     },
@@ -431,8 +431,8 @@
       toolCount:0,toolPool:[],
       equipGroups:[
         {label:"Armour & Great Bow",options:[{label:"Ring-mail",items:["Ring-mail"]},{label:"Hide armour",items:["Hide armour"]},{label:"Leather shirt + Great Bow + 20 Arrows",items:["Leather shirt","Great Bow","Arrows (20)"]}]},
-        {label:"Melee Weapons",options:[{label:"Battle Axe + Shield",items:["Battle Axe","Shield"]},{label:"Long Sword + Dagger",items:["Long Sword","Dagger"]}]},
-        {label:"Ranged or Backup Weapons",options:[{label:"Bow + 20 Arrows",items:["Bow","Arrows (20)"]},{label:"Spear + Dagger",items:["Spear","Dagger"]}]}
+        {label:"Melee Weapons",options:[{label:"Martial weapon + Shield",items:["@martial-melee:Battle Axe","Shield"]},{label:"Martial + Simple weapon",items:["@martial-melee:Long Sword","@simple-melee:Dagger"]}]},
+        {label:"Ranged or Backup Weapons",options:[{label:"Bow + 20 Arrows",items:["Bow","Arrows (20)"]},{label:"Two simple weapons",items:["@simple-melee:Spear","@simple-melee:Dagger"]}]}
       ],
       lvl1Features:[
         {title:"Fighting Style",desc:"Choose Archery (+2 ranged hit), Defence (+1 AC in armour), Duelling (+2 melee dmg), Great Weapon Fighting, Protection, or Two-Weapon Fighting."},
@@ -451,7 +451,7 @@
       equipGroups:[
         {label:"Primary Blade",options:[{label:"Short Sword",items:["Short Sword"]},{label:"Sword",items:["Sword"]}]},
         {label:"Armour or Bow",options:[{label:"Leather shirt",items:["Leather shirt"]},{label:"Bow + 20 Arrows",items:["Bow","Arrows (20)"]}]},
-        {label:"Travelling Weapon",options:[{label:"Dagger",items:["Dagger"]},{label:"Staff",items:["Staff"]}]}
+        {label:"Travelling Weapon",options:[{label:"Any simple weapon",items:["@simple-melee:Dagger"]}]}
       ],
       lvl1Features:[
         {title:"Folk-Lore",desc:"Proficient and double proficiency in Old Lore checks about Free Peoples’ customs."},
@@ -470,7 +470,7 @@
       toolCount:2,toolPool:["Calligrapher’s supplies","Cartographer’s tools","Herbalism kit","Musical instrument of choice","Navigator’s tools","Pipes"],
       equipGroups:[
         {label:"Armour or Bow",options:[{label:"Leather shirt",items:["Leather shirt"]},{label:"Bow + 20 Arrows",items:["Bow","Arrows (20)"]}]},
-        {label:"Travelling Gear & Weapon",options:[{label:"Staff + Healer’s kit",items:["Staff","Healer’s kit"]},{label:"Dagger + Healer’s kit",items:["Dagger","Healer’s kit"]}]}
+        {label:"Healer’s Kit & Weapon",options:[{label:"Healer’s kit + Simple weapon",items:["@simple-melee:Staff","Healer’s kit"]}]}
       ],
       lvl1Features:[
         {title:"Crafts (1 Slot)",desc:"Learn 1 Craft; regain expended Craft slots on short or long rest."},
@@ -489,8 +489,8 @@
       toolCount:1,toolPool:["Cartographer’s tools","Gaming set of choice","Thieves’ tools"],
       equipGroups:[
         {label:"Primary Blade",options:[{label:"Short Sword",items:["Short Sword"]},{label:"Sword",items:["Sword"]}]},
-        {label:"Ranged or Close Option",options:[{label:"Bow + 20 Arrows",items:["Bow","Arrows (20)"]},{label:"Dagger",items:["Dagger"]}]},
-        {label:"Armour & Blade",options:[{label:"Leather shirt + Dagger",items:["Leather shirt","Dagger"]}]}
+        {label:"Ranged or Close Option",options:[{label:"Bow + 20 Arrows",items:["Bow","Arrows (20)"]},{label:"Any simple weapon",items:["@simple-melee:Dagger"]}]},
+        {label:"Armour & Blade",options:[{label:"Leather shirt + Simple weapon",items:["Leather shirt","@simple-melee:Dagger"]}]}
       ],
       lvl1Features:[
         {title:"Expertise",desc:"Double proficiency bonus for two chosen skill or tool proficiencies."},
@@ -508,8 +508,8 @@
       toolCount:0,toolPool:[],
       equipGroups:[
         {label:"Armour",options:[{label:"Hide armour",items:["Hide armour"]},{label:"Leather shirt",items:["Leather shirt"]}]},
-        {label:"Primary Weapons",options:[{label:"Long Sword + Shield",items:["Long Sword","Shield"]},{label:"Great Spear + Dagger",items:["Great Spear","Dagger"]}]},
-        {label:"Ranged or Throwing Gear",options:[{label:"Great Bow + 20 Arrows",items:["Great Bow","Arrows (20)"]},{label:"Two Short Spears",items:["Short Spear","Short Spear"]}]}
+        {label:"Primary Weapons",options:[{label:"Martial weapon + Shield",items:["@martial:Long Sword","Shield"]},{label:"Martial + Simple weapon",items:["@martial-melee:Great Spear","@simple-melee:Dagger"]}]},
+        {label:"Ranged or Throwing Gear",options:[{label:"Great Bow + 20 Arrows",items:["Great Bow","Arrows (20)"]},{label:"Two simple weapons",items:["@simple-melee:Short Spear","@simple-melee:Short Spear"]}]}
       ],
       lvl1Features:[
         {title:"Shadow-Lore",desc:"Choose a Favoured Foe: +WIS to damage & saves vs them, Adv on Hunting/Perception."},
