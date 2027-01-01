@@ -36,20 +36,15 @@
   };
 
   const COMBAT_ACTIONS = {
-    "Attack":"Make one melee or ranged weapon attack (or more with Extra Attack). You may replace an attack with Grapple or Shove.",
-    "Dash":"Gain extra movement this turn equal to your current Speed (after Exhaustion or Long Stride modifiers).",
+    "Attack":"Make one melee or ranged weapon attack (or more with Extra Attack). You may replace an attack with Grapple (seize a foe, dropping its speed to 0) or Shove (push 5 ft. or knock Prone) using contested Athletics.",
+    "Dash":"Gain extra movement for the current turn equal to your current Speed (after any Exhaustion, Encumbrance, or Long Stride modifiers).",
     "Disengage":"Your movement doesn’t provoke Opportunity Attacks for the rest of this turn.",
-    "Dodge":"Until your next turn, attacks against you have Disadvantage (if seen) and you make DEX saves with Advantage.",
-    "Grapple":"Use Athletics (or target STR/DEX save vs DC 8 + Prof + STR) to seize a creature (its speed becomes 0).",
-    "Help":"Aid an ally, granting Advantage on their next ability check or attack roll against a foe within 5 ft.",
-    "Hide":"Make a DEX (Stealth) check while out of sight to become Hidden, granting Advantage on your next attack.",
-    "Improvise":"Attempt a stunt not covered by standard actions—the Lorekeeper calls for a check if needed.",
-    "Influence":"Use Persuasion, Deception, Intimidation, or Insight to sway a creature’s attitude or actions.",
-    "Ready":"Prepare an action as a Reaction when a stated trigger occurs before your next turn.",
-    "Search":"Focus on finding something hidden using Wisdom (Perception) or Intelligence (Investigation).",
-    "Shove":"Push a creature within 5 ft back 5 ft or knock it Prone (Athletics / STR save DC 8 + Prof + STR).",
-    "Study":"Make an Intelligence check (Old Lore, Investigation, Nature, Medicine) to recall lore or study a foe.",
-    "Utilize":"Use an object, light a lantern, apply Athelas, or draw a draught."
+    "Dodge":"Until the start of your next turn, attack rolls against you have Disadvantage (if you can see the attacker) and you make Dexterity saving throws with Advantage.",
+    "Help":"Aid an ally, granting Advantage on their next ability check or on their next attack roll against a creature within 5 ft. of you before your next turn.",
+    "Hide":"Make a Dexterity (Stealth) check while out of sight to attempt to hide from foes.",
+    "Ready":"Prepare an action to use as a Reaction when a specific trigger you describe occurs before your next turn.",
+    "Search":"Devote your attention to finding something hidden using Wisdom (Perception) or Intelligence (Investigation).",
+    "Use an Object":"Interact with a second object on your turn, or use gear that requires an action (such as Athelas, a Healer’s kit, or lighting a lantern)."
   };
 
   const WEAPON_PROPS = {
@@ -63,9 +58,60 @@
     "heavy":"Heavy: Small creatures (Hobbits) have Disadvantage on attack rolls with Heavy weapons.",
     "reach":"Reach: Adds 5 ft to your melee reach.",
     "ammunition":"Ammunition: Requires arrows; drawing an arrow is part of the attack.",
-    "keen":"Keen (Reward): Scores a Critical Hit on a d20 roll of 19 or 20!",
-    "fell":"Fell (Reward): Roll two additional weapon damage dice on a Critical Hit!",
-    "grievous":"Grievous (Reward): +1 bonus to damage rolls with this weapon."
+    "keen":"Keen (Reward): Scores a Critical Hit on a d20 roll of 19 or 20.",
+    "fell":"Fell (Reward): Roll two additional weapon damage dice on a Critical Hit.",
+    "grievous":"Grievous (Reward): +1 bonus to damage rolls with this weapon.",
+    "close-fitting":"Close-fitting (Reward): Any critical hit against you becomes a normal hit.",
+    "cunning-make":"Cunning-make (Reward): Half weight; removes fatigue-save disadvantage (or raises max DEX bonus to AC by +1).",
+    "reinforced":"Reinforced (Reward): Grants an extra +1 bonus to AC while holding this shield (+3 total).",
+    "light armour":"Light Armour: Adds your Dexterity modifier (up to its cap) without imposing Stealth or fatigue-save penalties.",
+    "medium armour":"Medium Armour: Adds your Dexterity modifier up to +2.",
+    "heavy armour":"Heavy Armour: Fixed AC without Dexterity bonus; normally imposes Stealth and fatigue-save disadvantage.",
+    "stealth/fatigue disadvantage":"Stealth / Fatigue Disadvantage: Imposes Disadvantage on Stealth checks and Journey fatigue saves (unless Dwarven Make Light of Burdens or Cunning-make applies)."
+  };
+
+  const PROF_DESCS = {
+    "all armour":"Proficiency with all light, medium, and heavy armour without penalty to attacks, saves, or movement.",
+    "light armour":"Proficiency with light armour (such as leather shirts and leather corslets).",
+    "medium armour":"Proficiency with medium armour (such as hide armour, mail-shirts, and scale armour).",
+    "heavy armour":"Proficiency with heavy armour (such as ring-mail, coats of mail, and mail hauberks).",
+    "shields":"Proficiency with shields, adding +2 AC (or +3 with Reinforced) while held.",
+    "simple weapons":"Proficiency with all simple melee and ranged weapons (axes, clubs, daggers, spears, staves, bows, slings).",
+    "martial weapons":"Proficiency with all martial weapons (battle axes, great axes, mattocks, great spears, swords, long swords, short swords, great bows).",
+    "short sword":"Proficiency with short swords (1d6 Finesse, Light).",
+    "short swords":"Proficiency with short swords (1d6 Finesse, Light).",
+    "sword":"Proficiency with swords (1d6 Finesse, Versatile 1d8).",
+    "swords":"Proficiency with swords (1d6 Finesse, Versatile 1d8).",
+    "bow":"Proficiency with bows (1d6, 80/320 ft., Two-Handed).",
+    "great bow":"Proficiency with great bows (1d8, 150/600 ft., Heavy, Two-Handed).",
+    "battle axe":"Proficiency with battle axes (1d8, Versatile 1d10).",
+    "great axe":"Proficiency with great axes (1d12, Heavy, Two-Handed).",
+    "mattock":"Proficiency with Dwarven war mattocks (1d12, Heavy, Two-Handed).",
+    "westron":"Westron (the Common Speech): Spoken across Eriador, the Shire, Bree, Gondor, Dale, and most Free Peoples.",
+    "dalish":"Dalish: The northern Mannish tongue spoken by the Men of Dale and Esgaroth, understood by neighbouring Dwarves.",
+    "khuzdul":"Khuzdul: The secret, ancient tongue of the Dwarves of Durin’s Folk, rarely taught to outsiders.",
+    "sindarin":"Sindarin: The Grey-elven tongue spoken in Lindon, Rivendell, and by the Rangers of the North.",
+    "brewer’s supplies":"Artisan tool proficiency: brewing ales, testing drink for spoilage or poison, and tavern-craft.",
+    "calligrapher’s supplies":"Artisan tool proficiency: fine lettering, copying manuscripts, maps, and identifying scripts.",
+    "carpenter’s tools":"Artisan tool proficiency: building or repairing woodwork, carts, doors, and boats.",
+    "cartographer’s tools":"Adventuring tool proficiency: reading and drafting maps; may be used for Journey Pathfinding checks.",
+    "cobbler’s tools":"Artisan tool proficiency: repairing boots and travel-gear for long roads.",
+    "cook’s utensils":"Artisan tool proficiency: preparing hearty meals and identifying safe ingredients.",
+    "glassblower’s tools":"Artisan tool proficiency: shaping and judging fine glasswork and lenses.",
+    "herbalism kit":"Tool proficiency: identifying healing herbs and preparing remedies.",
+    "jeweller’s tools":"Artisan tool proficiency: appraising, cutting, and setting gems and precious metals.",
+    "land vehicles":"Proficiency with driving and maintaining carts, wagons, and pack-sleds.",
+    "leatherworker’s tools":"Artisan tool proficiency: crafting and repairing hides, harnesses, scabbards, and leather armour.",
+    "mason’s tools":"Artisan tool proficiency: stonework, spotting hidden stonework joints, and judging ruins.",
+    "navigator’s tools":"Adventuring tool proficiency: charting courses by stars and landmarks; may be used for Journey Pathfinding checks.",
+    "painter’s supplies":"Artisan tool proficiency: painting, sketching landmarks, and heraldic emblems.",
+    "pipes":"Proficiency with smoking-pipes and pipe-weed lore.",
+    "potter’s tools":"Artisan tool proficiency: crafting clay vessels and identifying ancient pottery.",
+    "smith’s tools":"Artisan tool proficiency: forging and repairing metalwork, weapons, and armour.",
+    "thieves’ tools":"Tool proficiency: picking locks, disarming traps, and working delicate catches.",
+    "water vehicles":"Proficiency with handling, rowing, and sailing river-boats and ships.",
+    "weaver’s tools":"Artisan tool proficiency: weaving cloth, cloaks, and mending garments.",
+    "woodcarver’s tools":"Artisan tool proficiency: carving wooden fittings, arrows, bows, and staves."
   };
 
   const EXHAUSTION_NOTES = [
@@ -846,24 +892,157 @@
     openModal(item.name,facts+(item.desc?'<p>'+esc(item.desc)+'</p>':''),actions);
   }
 
+  function findProfSource(sources, name){
+    if(!sources)return "";
+    if(sources[name])return sources[name];
+    const low=String(name||"").toLowerCase();
+    const key=Object.keys(sources).find(function(k){return k.toLowerCase()===low;});
+    return key?sources[key]:"";
+  }
+
   function inspectStat(key){
     const s=currentChar.sheet, parts=String(key).split(":"), kind=parts[0], arg=parts.slice(1).join(":"), pb=profBonus();
+    const exh=Math.max(0,Math.min(6,Number(s.exhaustion||0)));
     let title=kind.replace(/([A-Z])/g," $1").replace(/^./,function(c){return c.toUpperCase();}), body="";
     const ability=ABILITIES.find(function(a){return a[0]===arg;});
     const skill=(DATA.SKILLS||[]).find(function(k){return k[0]===arg;});
-    if((kind==="ab"||kind==="save")&&ability){
-      title=ability[1]+(kind==="save"?" saving throw":"");
-      body='<p>'+esc(kind==="save"?ability[3]:ability[2])+'</p><p>Score '+Number(s.abilities[arg]||10)+', modifier '+fmtMod(modOf(s.abilities[arg]))+(kind==="save"&&s.savingThrows[arg]?', proficient '+fmtMod(pb):'')+'</p>';
+    const valiantBonus=(callingSlug()==="captain"&&Number(currentChar.level||1)>=3)?Math.floor(pb/2):0;
+
+    if(kind==="ab"&&ability){
+      const sc=Number(s.abilities[arg]||10), m=modOf(sc), saveProf=Boolean(s.savingThrows[arg]);
+      const saveMod=m+(saveProf?pb:valiantBonus);
+      title=ability[1];
+      body='<p><strong>Ability Checks:</strong> '+esc(ability[2])+'</p>'+
+        '<p><strong>Score:</strong> '+sc+' · <strong>Modifier:</strong> '+fmtMod(m)+' (click the modifier box on the card to roll an ability check).</p>'+
+        '<p><strong>Saving Throw ('+arg.toUpperCase()+'):</strong> '+esc(ability[3])+' Your save bonus is <strong>'+fmtMod(saveMod)+'</strong>'+(saveProf?' (Proficient)':valiantBonus?' (Valiant: half proficiency)':'')+'.</p>';
+    }else if(kind==="save"&&ability){
+      const sc=Number(s.abilities[arg]||10), m=modOf(sc), saveProf=Boolean(s.savingThrows[arg]);
+      const saveMod=m+(saveProf?pb:valiantBonus);
+      const src=findProfSource(s.proficiencySources,"save:"+arg);
+      const hasShadowAdv=(s.shadowAdvantages||[]).includes(arg);
+      title=ability[1]+" Saving Throw";
+      body='<p>'+esc(ability[3])+'</p>'+
+        '<p><strong>Modifier:</strong> '+fmtMod(m)+(saveProf?' + '+pb+' Proficiency':valiantBonus?' + '+valiantBonus+' Valiant':'')+' = <strong>'+fmtMod(saveMod)+'</strong>.</p>'+
+        (src?'<p><strong>Source:</strong> '+esc(src)+'</p>':'')+
+        (hasShadowAdv?'<p><strong>Shadow Advantage:</strong> You have Advantage on '+arg.toUpperCase()+' saving throws against Shadow.</p>':'')+
+        '<p class="muted">Click the '+fmtMod(saveMod)+' button next to '+arg.toUpperCase()+' to roll this saving throw (right-click for Advantage/Disadvantage).</p>';
+    }else if(kind==="savingThrows"){
+      const profList=ABILITIES.filter(function(a){return s.savingThrows[a[0]];}).map(function(a){return a[1];});
+      title="Saving Throws";
+      body='<p>Roll <strong>d20 + ability modifier</strong> (plus your Proficiency Bonus of '+fmtMod(pb)+' if proficient) to resist hazards, attacks, or Shadow effects.</p>'+
+        '<p><strong>Proficient Saves:</strong> '+esc(profList.length?profList.join(", "):"None")+'.</p>'+
+        (valiantBonus?'<p><strong>Valiant (Captain):</strong> Adds half proficiency ('+fmtMod(valiantBonus)+') to non-proficient saves.</p>':'')+
+        ((s.shadowAdvantages&&s.shadowAdvantages.length)?'<p><strong>Shadow Advantage:</strong> Advantage on '+esc(s.shadowAdvantages.join(", ").toUpperCase())+' saves against Shadow.</p>':'')+
+        '<p class="muted">Click any save name (e.g. CON) for details, or click its number button to roll.</p>';
     }else if((kind==="skill"||kind==="sense")&&skill){
+      const isExp=s.expertise.includes(arg), isProf=Boolean(s.skills[arg])||isExp;
+      const errand=(callingSlug()==="messenger"&&Number(currentChar.level||1)>=3)?Math.floor(pb/2):0;
+      const tot=modOf(s.abilities[skill[1]])+(isExp?pb*2:isProf?pb:errand);
+      const src=findProfSource(s.proficiencySources,"skill:"+arg);
       title=(kind==="sense"?"Passive ":"")+skill[2];
-      body='<p>'+esc(SKILL_DESCS[arg]||"")+'</p><p>Uses '+esc(skill[1].toUpperCase())+' ('+fmtMod(modOf(s.abilities[skill[1]]))+')'+(s.expertise.includes(arg)?', expertise '+fmtMod(pb*2):s.skills[arg]?', proficient '+fmtMod(pb):'')+(kind==="sense"?'. Passive score = 10 + skill bonus.':'')+'</p>';
-    }else if(kind==="ac"){title="Armour Class";body='<p>'+esc(computeAc().breakdown)+'</p>';}
-    else if(kind==="speed"){const sp=computeSpeed();body='<p>Base '+sp.base+' ft., current '+sp.eff+' ft.</p>';}
-    else if(kind==="exhaustion"){body='<p>'+esc(EXHAUSTION_NOTES[Number(s.exhaustion||0)]||EXHAUSTION_NOTES[0])+'</p>';}
-    else if(kind==="proficiency"){body='<p>Proficiency bonus at your level: '+fmtMod(pb)+'</p>';}
-    else if(kind==="initiative"){body='<p>Dexterity modifier: '+fmtMod(modOf(s.abilities.dex))+'</p>';}
-    else if(kind==="profchip"||kind==="props"){title=kind==="props"?"Weapon properties":"Proficiency";body='<p>'+esc(arg)+'</p>';}
-    else{body='<p>A detailed explanation for this has not been restored yet.</p>';}
+      body='<p>'+esc(SKILL_DESCS[arg]||"")+'</p>'+
+        '<p><strong>Governing Ability:</strong> '+esc(skill[1].toUpperCase())+' ('+fmtMod(modOf(s.abilities[skill[1]]))+')'+(isExp?' · <strong>Expertise:</strong> '+fmtMod(pb*2):isProf?' · <strong>Proficient:</strong> '+fmtMod(pb):errand?' · <strong>Errand Runner:</strong> '+fmtMod(errand):'')+' · <strong>Total:</strong> '+fmtMod(tot)+'.</p>'+
+        (src?'<p><strong>Source:</strong> '+esc(src)+'</p>':'')+
+        (kind==="sense"?'<p><strong>Passive Score:</strong> 10 + '+tot+' = <strong>'+(10+tot)+'</strong>. Used by the Lorekeeper when you aren’t actively rolling.</p>':'')+
+        (kind==="sense"&&arg==="perception"&&/elves/i.test(currentChar.culture||"")?'<p><strong>Keen Eyes of the Elves:</strong> Dim light doesn’t impose Disadvantage on sight-based Perception checks.</p>':'');
+    }else if(kind==="skillsOverview"){
+      title="Skills (LOTR Roleplaying 5E)";
+      body='<p>LOTR 5E uses 19 skills. Notably, <strong>Medicine</strong> and <strong>Old Lore</strong> use Intelligence, and Wilderness skills are split into <strong>Explore</strong>, <strong>Hunting</strong>, and <strong>Travel</strong> (Wisdom).</p>'+
+        '<p>A filled circle marks <strong>Proficiency</strong> ('+fmtMod(pb)+'); a double-ring marks <strong>Expertise</strong> ('+fmtMod(pb*2)+'). Click any skill name for details, or click its modifier button to roll.</p>';
+    }else if(kind==="sensesOverview"){
+      title="Passive Senses";
+      body='<p>Passive scores equal <strong>10 + your skill modifier</strong> and measure steady awareness without rolling:</p>'+
+        '<ul><li><strong>Passive Perception:</strong> Noticing ambushes, distant movement, and hidden hazards.</li>'+
+        '<li><strong>Passive Investigation:</strong> Spotting clues, hidden compartments, and odd details.</li>'+
+        '<li><strong>Passive Insight:</strong> Sensing deceit or hidden motives in council.</li></ul>';
+    }else if(kind==="combat"){
+      title="Combat Action: "+arg;
+      body='<p>'+esc(COMBAT_ACTIONS[arg]||"Standard 2014 5e combat action.")+'</p>';
+    }else if(kind==="props"){
+      title="Properties & Notes";
+      const list=String(arg||"").split(",").map(function(x){return x.trim();}).filter(Boolean);
+      const items=list.map(function(raw){
+        const norm=raw.toLowerCase().replace(/\s*\([^)]*\)/g,"").trim();
+        const desc=WEAPON_PROPS[norm];
+        return desc?'<li>'+esc(desc)+'</li>':'<li><strong>'+esc(raw)+'</strong></li>';
+      });
+      body=items.length?'<ul>'+items.join("")+'</ul>':'<p>Standard weapon.</p>';
+    }else if(kind==="profchip"){
+      title=arg;
+      const low=arg.toLowerCase();
+      const src=findProfSource(s.proficiencySources,arg);
+      let desc=PROF_DESCS[low];
+      if(!desc){
+        const wKey=Object.keys(DATA.WEAPONS||{}).find(function(k){return k.toLowerCase()===low;});
+        const aKey=Object.keys(DATA.ARMOURS||{}).find(function(k){return k.toLowerCase()===low;});
+        if(wKey)desc=DATA.WEAPONS[wKey].desc+" ("+DATA.WEAPONS[wKey].damage+", "+DATA.WEAPONS[wKey].properties+")";
+        else if(aKey)desc=DATA.ARMOURS[aKey].desc;
+        else if((DATA.INSTRUMENTS||[]).some(function(i){return i.toLowerCase()===low;}))desc="Musical instrument proficiency (used with Performance checks when playing "+arg+").";
+        else if((DATA.GAMING_SETS||[]).some(function(g){return g.toLowerCase()===low;}))desc="Gaming set proficiency (used for games of skill and chance like "+arg+").";
+        else desc="Proficiency granted by your Heroic Culture, Background, Calling, or Virtue.";
+      }
+      body='<p>'+esc(desc)+'</p>'+(src?'<p><strong>Source:</strong> '+esc(src)+'</p>':'');
+    }else if(kind==="proficiencies"){
+      title="Proficiencies & Training";
+      body='<p>Lists the Armour, Weapons, Tools, and Languages your hero is trained in. Wearing armour you lack proficiency in imposes Disadvantage on STR/DEX checks, saves, and attacks. Click any individual chip above for details and its source.</p>';
+    }else if(kind==="ac"){
+      title="Armour Class";
+      body='<p><strong>Calculation:</strong> '+esc(computeAc().breakdown)+'</p><p class="muted">Armour Class is the target number an enemy’s attack roll must meet or beat to hit you.</p>';
+    }else if(kind==="speed"){
+      const sp=computeSpeed();
+      title="Walking Speed";
+      body='<p><strong>Base Speed:</strong> '+sp.base+' ft. · <strong>Current Effective Speed:</strong> '+sp.eff+' ft.</p>'+
+        (exh>=2?'<p><strong>Exhaustion Penalty:</strong> '+(exh>=5?'Reduced to 0 ft. at Exhaustion 5+.':'Halved at Exhaustion 2+.')+'</p>':'')+
+        '<p class="muted">Encumbrance over 5×STR reduces speed by 10 ft.; over 10×STR reduces speed by 20 ft. Difficult terrain costs extra movement.</p>';
+    }else if(kind==="proficiency"){
+      title="Proficiency Bonus";
+      body='<p>Your Proficiency Bonus is <strong>'+fmtMod(pb)+'</strong> (scales by level: +2 at levels 1–4, +3 at 5–8, +4 at 9–10).</p><p>Added automatically to proficient skills, proficient saving throws, trained tools, and attacks with proficient weapons (doubled for Expertise).</p>';
+    }else if(kind==="initiative"){
+      title="Initiative";
+      body='<p>Dexterity modifier: <strong>'+fmtMod(modOf(s.abilities.dex))+'</strong>.</p><p>At the start of combat, everyone rolls Initiative (d20 + Initiative bonus) to set turn order. Left-click the button to roll, or right-click for Advantage/Disadvantage.</p>';
+    }else if(kind==="hp"){
+      const rawMax=Number(s.maxHp||9), effMax=exh>=4?Math.max(1,Math.floor(rawMax/2)):rawMax;
+      title="Hit Points & Resting";
+      body='<p><strong>Current:</strong> '+Number(s.currentHp??effMax)+' / <strong>Max:</strong> '+effMax+(exh>=4?' (halved from '+rawMax+' by Exhaustion 4+)':'')+' · <strong>Temporary HP:</strong> '+Number(s.tempHp||0)+'.</p>'+
+        '<p><strong>Hit Die:</strong> '+esc(s.hitDie)+' (used on Short Rests to recover HP).</p>'+
+        '<p class="muted">Click the Current or Temp number directly to edit it, or use HEAL / DMG. A <strong>Long Rest</strong> can only be taken in a sheltered safe place; on a journey, a <strong>Short Rest</strong> takes 8 hours (or 1 hour after 24 hours stopped).</p>';
+    }else if(kind==="inspiration"){
+      title="Heroic Inspiration";
+      body='<p>Status: <strong>'+(s.inspiration?'Inspired ✦':'None')+'</strong>.</p>'+
+        '<p>The Lorekeeper may award Inspiration when you play your Distinctive Features or perform brave deeds. Spend Inspiration to gain <strong>Advantage</strong> on an ability check, attack roll, or saving throw. Click the ✦/✧ button to toggle it.</p>';
+    }else if(kind==="exhaustion"){
+      title="Exhaustion ("+exh+" / 6)";
+      body='<p><strong>Current Effect:</strong> '+esc(EXHAUSTION_NOTES[exh]||EXHAUSTION_NOTES[0])+'</p>'+
+        '<ul>'+EXHAUSTION_NOTES.slice(1).map(function(n){return '<li>'+esc(n)+'</li>';}).join("")+'</ul>'+
+        '<p class="muted">Failed Journey Fatigue saves can inflict 1–3 Exhaustion levels. A Long Rest in a safe place reduces Exhaustion by 1.</p>';
+    }else if(kind==="shadow"){
+      title="Shadow ("+Number(s.shadow||0)+")";
+      body='<p><strong>Current Shadow Points:</strong> '+Number(s.shadow||0)+(s.shadowPath?' · <strong>Shadow Path:</strong> '+esc(s.shadowPath):'')+'.</p>'+
+        '<p>Shadow represents weariness of heart, fear, and temptation. Some sources allow an INT, WIS, or CHA saving throw to resist; misdeeds add Shadow automatically.</p>'+
+        '<p class="muted">When Shadow reaches certain thresholds against Wisdom, a hero becomes <em>Miserable</em> or <em>Anguished</em> (exact threshold rules are still pending from the rulebook).</p>';
+    }else if(kind==="shadowAdv"){
+      title="Shadow Saving Throw Advantage";
+      body='<p>'+((s.shadowAdvantages&&s.shadowAdvantages.length)?'You have <strong>Advantage</strong> on <strong>'+esc(s.shadowAdvantages.join(", ").toUpperCase())+'</strong> saving throws against Shadow effects.':'No cultural Shadow save advantages recorded.')+'</p>';
+    }else if(kind==="load"){
+      const strScore=Number(s.abilities.str||10), isDwarf=/dwarves/i.test(currentChar.culture||"");
+      const mult=isDwarf?2:1, enc1=5*strScore*mult, enc2=10*strScore*mult;
+      const curLoad=Math.round(s.inventory.reduce(function(sum,i){return sum+Number(i.load||0)*Number(i.qty||1);},0)*10)/10;
+      title="Carrying Capacity & Encumbrance";
+      body='<p><strong>Current Carried Load:</strong> '+curLoad+' lb · <strong>Strength:</strong> '+strScore+(isDwarf?' (Dwarven <em>Make Light of Burdens</em>: limits doubled)':'')+'.</p>'+
+        '<ul><li><strong>Up to '+enc1+' lb (5×STR'+(isDwarf?'×2':'')+'):</strong> Unencumbered.</li>'+
+        '<li><strong>Over '+enc1+' lb:</strong> Speed −10 ft.; Disadvantage on Athletics, Acrobatics, and Journey fatigue saves.</li>'+
+        '<li><strong>Over '+enc2+' lb (10×STR'+(isDwarf?'×2':'')+'):</strong> Speed −20 ft.; Disadvantage on STR, DEX, and CON checks, attacks, and saves.</li></ul>';
+    }else if(kind==="origin"){
+      title=currentChar.name+" — Origin & Summary";
+      body='<p><strong>Heroic Culture:</strong> '+esc(currentChar.culture)+(currentChar.subculture?' ('+esc(currentChar.subculture)+')':'')+'<br>'+
+        '<strong>Background:</strong> '+esc(currentChar.background||"—")+'<br>'+
+        '<strong>Calling:</strong> '+esc(currentChar.calling)+(s.subclass?' ('+esc(s.subclass)+')':'')+' · <strong>Level:</strong> '+Number(currentChar.level||1)+'<br>'+
+        '<strong>Standard of Living:</strong> '+esc(currentChar.standard_of_living||"Common")+'<br>'+
+        (s.bonds?'<strong>Distinctive Features:</strong> '+esc(s.bonds)+'<br>':'')+
+        (s.shadowPath?'<strong>Shadow Path:</strong> '+esc(s.shadowPath):'')+'</p>';
+    }else{
+      body='<p>No extra details available for this item.</p>';
+    }
     openModal(title,body);
   }
 
@@ -1010,6 +1189,7 @@
     });
     input.addEventListener("blur",function(){commit(true);});
   }
+
   document.getElementById("sheetMain").addEventListener("click",function(e){
     document.getElementById("rollCtxMenu").hidden=true;
     const manageOpenNow=!drawer.hidden;
@@ -1027,7 +1207,7 @@
     const rollEl=e.target.closest("[data-roll-spec]");
     if(rollEl){const spec=JSON.parse(rollEl.dataset.rollSpec);if(spec.sneakEligible)spec.sneak=document.getElementById("sneakToggle").checked;executeRoll(spec,"normal");return;}
     const itemInfo=e.target.closest("[data-item-info]"); if(itemInfo){openItemModal(itemInfo.dataset.itemInfo);return;}
-  const editHpEl=e.target.closest("[data-edit-hp]");
+    const editHpEl=e.target.closest("[data-edit-hp]");
     if(editHpEl&&canEdit){startInlineHpEdit(editHpEl.dataset.editHp);return;}
     const inspEl=e.target.closest("[data-inspect]"); if(inspEl){inspectStat(inspEl.dataset.inspect);return;}
     const useCa=e.target.closest("[data-use-ca]");
