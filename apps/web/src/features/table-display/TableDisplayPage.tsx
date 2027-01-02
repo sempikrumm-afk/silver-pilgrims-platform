@@ -4,8 +4,9 @@ import type { NormalizedPoint } from "@silver-pilgrims/domain";
 import { supabase } from "../../lib/supabase";
 import { getSignedAssetUrls } from "../../lib/storage";
 import { extractEdgeFunctionError } from "../../lib/errors";
-import type { AssetRow, CampaignRow, MapRow, MapTokenRow } from "../../lib/types";
+import type { AssetRow, AtlasMapKey, CampaignRow, MapRow, MapTokenRow } from "../../lib/types";
 import { MapCanvas } from "../../components/MapCanvas";
+import { AtlasPrototypePage } from "../atlas-prototype/AtlasPrototypePage";
 
 interface TableDisplayPageProps {
   capabilityToken: string;
@@ -28,6 +29,7 @@ export function TableDisplayPage({ capabilityToken, onExit }: TableDisplayPagePr
   );
   const [connecting, setConnecting] = useState(Boolean(capabilityToken));
   const [previewPositions, setPreviewPositions] = useState<Map<string, NormalizedPoint>>(new Map());
+  const [atlasRefreshSignal, setAtlasRefreshSignal] = useState(0);
 
   // Open an ephemeral read-only anonymous session directly from the #fragment capability token.
   // Zero login screen and zero pairing code.
@@ -209,6 +211,10 @@ export function TableDisplayPage({ capabilityToken, onExit }: TableDisplayPagePr
         qc.invalidateQueries({ queryKey: ["table-tokens", cid] });
         qc.invalidateQueries({ queryKey: ["table-assets", cid] });
       })
+      .on("broadcast", { event: "atlas:changed" }, () => {
+        setAtlasRefreshSignal((n) => n + 1);
+        qc.invalidateQueries({ queryKey: ["table-campaign", cid] });
+      })
       .subscribe();
 
     const controlCh = supabase.channel(`tv:${deviceId}`, { config: { private: true } });
@@ -252,10 +258,70 @@ export function TableDisplayPage({ capabilityToken, onExit }: TableDisplayPagePr
     );
   }
 
+  const publicState = campaign?.public_table_state ?? {};
+  const displayMode = publicState.displayMode ?? "world_atlas";
+  const atlasMapKey: AtlasMapKey = publicState.atlasMapKey === "dolAmroth" ? "dolAmroth" : "world";
+  const showCustomMap = displayMode === "custom_map" && Boolean(activeMap);
   const imageUrl = activeMap ? assetUrls.get(activeMap.image_asset_id) ?? null : null;
+  const hasSceneOverlay = Boolean(
+    publicState.revealedSceneTitle?.trim() ||
+      publicState.revealedSceneBody?.trim() ||
+      publicState.publicMusicLabel?.trim(),
+  );
+
+  const sceneOverlay = hasSceneOverlay ? (
+    <div
+      style={{
+        position: "absolute",
+        left: 16,
+        bottom: 16,
+        zIndex: 1100,
+        maxWidth: 420,
+        padding: "10px 14px",
+        background: "rgba(20, 27, 22, 0.94)",
+        border: "1px solid var(--border)",
+        borderRadius: 6,
+        pointerEvents: "none",
+      }}
+    >
+      {publicState.revealedSceneTitle && (
+        <div style={{ color: "var(--gold-bright)", fontSize: "1rem", marginBottom: 4 }}>
+          {publicState.revealedSceneTitle}
+        </div>
+      )}
+      {publicState.revealedSceneBody && (
+        <div style={{ color: "#e0d8c7", fontSize: "0.85rem", lineHeight: 1.45, whiteSpace: "pre-line" }}>
+          {publicState.revealedSceneBody}
+        </div>
+      )}
+      {publicState.publicMusicLabel && (
+        <div className="muted" style={{ fontSize: "0.75rem", marginTop: publicState.revealedSceneTitle || publicState.revealedSceneBody ? 6 : 0 }}>
+          ♪ {publicState.publicMusicLabel}
+        </div>
+      )}
+    </div>
+  ) : null;
+
+  if (!showCustomMap) {
+    return (
+      <div className="table-shell" data-tv-mode="world_atlas" data-tv-map-key={atlasMapKey}>
+        <AtlasPrototypePage
+          embedded
+          tvMode
+          campaignId={tvSession.campaignId}
+          isLoremaster={false}
+          forcedMapKey={atlasMapKey}
+          tokenVersion={tvSession.tokenVersion}
+          hideCompanySeal={publicState.showCompanySeal === false}
+          atlasRefreshSignal={atlasRefreshSignal}
+        />
+        {sceneOverlay}
+      </div>
+    );
+  }
 
   return (
-    <div className="table-shell">
+    <div className="table-shell" data-tv-mode="custom_map">
       <div className="table-topbar">
         <div>
           <div className="eyebrow">Adventures of the Silver Pilgrims · Table Display</div>
@@ -277,6 +343,7 @@ export function TableDisplayPage({ capabilityToken, onExit }: TableDisplayPagePr
           <p className="muted">Waiting for the Loremaster to publish a campaign map.</p>
         </div>
       )}
+      {sceneOverlay}
     </div>
   );
 }

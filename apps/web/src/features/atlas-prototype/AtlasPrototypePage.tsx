@@ -42,6 +42,14 @@ type AtlasPrototypePageProps = {
   embedded?: boolean;
   campaignId?: string;
   isLoremaster?: boolean;
+  tvMode?: boolean;
+  forcedMapKey?: AtlasMapKey;
+  tokenVersion?: number;
+  hideCompanySeal?: boolean;
+  atlasRefreshSignal?: number;
+  onAtlasChanged?: (mapKey: AtlasMapKey) => void;
+  onPushMapToTv?: (mapKey: AtlasMapKey) => void;
+  tvDisplayMapKey?: AtlasMapKey | null;
 };
 
 type PlaceEditorDraft = {
@@ -94,22 +102,33 @@ export function AtlasPrototypePage({
   embedded = false,
   campaignId,
   isLoremaster = false,
+  tvMode = false,
+  forcedMapKey,
+  tokenVersion: _tokenVersion,
+  hideCompanySeal = false,
+  atlasRefreshSignal = 0,
+  onAtlasChanged,
+  onPushMapToTv,
+  tvDisplayMapKey = null,
 }: AtlasPrototypePageProps) {
   const isLive = Boolean(campaignId);
-  const isLm = Boolean(campaignId && isLoremaster);
+  const isLm = Boolean(campaignId && isLoremaster && !tvMode);
 
   const rootRef = useRef<HTMLDivElement>(null);
   const controllerRef = useRef<AtlasController | null>(null);
-  const activeMapKeyRef = useRef<AtlasMapKey>("world");
+  const activeMapKeyRef = useRef<AtlasMapKey>(forcedMapKey ?? "world");
   const fetchTokenRef = useRef(0);
   const selectedPlaceRef = useRef<MergedAtlasPlace | null>(null);
   const placementModeRef = useRef<AtlasPlacementMode>("none");
   const companyLabelRef = useRef("The Company");
   const companyVisibleRef = useRef(true);
+  const latestCompanyPosRef = useRef<AtlasCompanyPositionRecord | null>(null);
+  const hideCompanySealRef = useRef(hideCompanySeal);
+  const forcedMapKeyRef = useRef<AtlasMapKey | undefined>(forcedMapKey);
   const mapClickHandlerRef = useRef<(coords: AtlasMapClickInfo) => void>(() => {});
   const instanceIdRef = useRef(Math.random().toString(36).slice(2, 10));
 
-  const [activeMapKey, setActiveMapKey] = useState<AtlasMapKey>("world");
+  const [activeMapKey, setActiveMapKey] = useState<AtlasMapKey>(forcedMapKey ?? "world");
   const [selectedPlace, setSelectedPlace] = useState<MergedAtlasPlace | null>(null);
   const [companyPosition, setCompanyPosition] = useState<AtlasCompanyPositionRecord | null>(null);
   const [placementMode, setPlacementMode] = useState<AtlasPlacementMode>("none");
@@ -123,6 +142,21 @@ export function AtlasPrototypePage({
   useEffect(() => {
     activeMapKeyRef.current = activeMapKey;
   }, [activeMapKey]);
+
+  useEffect(() => {
+    hideCompanySealRef.current = hideCompanySeal;
+    controllerRef.current?.setCompanyPosition(
+      activeMapKeyRef.current,
+      hideCompanySeal ? null : toCompanyMarker(latestCompanyPosRef.current, isLm),
+    );
+  }, [hideCompanySeal, isLm]);
+
+  useEffect(() => {
+    forcedMapKeyRef.current = forcedMapKey;
+    if (forcedMapKey && controllerRef.current) {
+      controllerRef.current.setMapKey(forcedMapKey);
+    }
+  }, [forcedMapKey]);
 
   useEffect(() => {
     selectedPlaceRef.current = selectedPlace;
@@ -156,10 +190,11 @@ export function AtlasPrototypePage({
           isLm ? state.privateNotesByPlaceId : {},
         );
 
+        latestCompanyPosRef.current = state.companyPosition;
         controllerRef.current?.setPlacesForMap(targetMapKey, merged);
         controllerRef.current?.setCompanyPosition(
           targetMapKey,
-          toCompanyMarker(state.companyPosition, isLm),
+          hideCompanySealRef.current ? null : toCompanyMarker(state.companyPosition, isLm),
         );
 
         setCompanyPosition(state.companyPosition);
@@ -204,12 +239,14 @@ export function AtlasPrototypePage({
           is_visible_to_players: companyVisibleRef.current,
         })
           .then((saved) => {
+            latestCompanyPosRef.current = saved;
             setCompanyPosition(saved);
             controllerRef.current?.setCompanyPosition(
               coords.mapKey,
               toCompanyMarker(saved, true),
             );
             setPlacementMode("none");
+            onAtlasChanged?.(coords.mapKey);
             setStatusMessage(
               `Company moved to X ${Math.round(saved.x)}, Y ${Math.round(saved.y)}` +
                 (saved.hex_q !== null && saved.hex_r !== null
@@ -255,7 +292,7 @@ export function AtlasPrototypePage({
         setPlacementMode("none");
       }
     };
-  }, [campaignId, isLm]);
+  }, [campaignId, isLm, onAtlasChanged]);
 
   // Mount/unmount isolated Leaflet engine controller.
   useEffect(() => {
@@ -278,18 +315,23 @@ export function AtlasPrototypePage({
       },
     });
     controllerRef.current = controller;
-    setActiveMapKey(controller.getActiveMapKey());
+    if (forcedMapKeyRef.current) {
+      controller.setMapKey(forcedMapKeyRef.current);
+      setActiveMapKey(forcedMapKeyRef.current);
+    } else {
+      setActiveMapKey(controller.getActiveMapKey());
+    }
     return () => {
       controllerRef.current = null;
       controller.destroy();
     };
   }, [isLm]);
 
-  // Load live Atlas state when embedded in a campaign.
+  // Load live Atlas state when embedded in a campaign (and immediately on broadcast refresh signal).
   useEffect(() => {
     if (!isLive) return;
     void refreshAtlasState(activeMapKey);
-  }, [isLive, activeMapKey, refreshAtlasState]);
+  }, [isLive, activeMapKey, atlasRefreshSignal, refreshAtlasState]);
 
   // Subscribe to Realtime updates on atlas_places and atlas_company_positions.
   useEffect(() => {
@@ -359,9 +401,11 @@ export function AtlasPrototypePage({
         hex_r: companyPosition.hex_r,
         is_visible_to_players: nextVisible,
       });
+      latestCompanyPosRef.current = saved;
       setCompanyPosition(saved);
       setCompanyVisible(nextVisible);
       controllerRef.current?.setCompanyPosition(activeMapKey, toCompanyMarker(saved, true));
+      onAtlasChanged?.(activeMapKey);
       setStatusMessage(
         nextVisible ? "Company marker visible to players." : "Company marker hidden from players.",
       );
@@ -492,6 +536,7 @@ export function AtlasPrototypePage({
       setPlacementMode("none");
       await refreshAtlasState(activeMapKey);
       controllerRef.current?.selectPlace(nextSelected);
+      onAtlasChanged?.(activeMapKey);
       setStatusMessage(`Saved "${saved.name}".`);
     } catch (err) {
       setErrorMessage(err instanceof Error ? err.message : "Failed to save place.");
@@ -525,6 +570,7 @@ export function AtlasPrototypePage({
       selectedPlaceRef.current = null;
       controllerRef.current?.selectPlace(null);
       await refreshAtlasState(activeMapKey);
+      onAtlasChanged?.(activeMapKey);
       setStatusMessage(`Hidden "${editorDraft.name}".`);
     } catch (err) {
       setErrorMessage(err instanceof Error ? err.message : "Failed to hide place.");
@@ -545,6 +591,7 @@ export function AtlasPrototypePage({
       selectedPlaceRef.current = null;
       controllerRef.current?.selectPlace(null);
       await refreshAtlasState(activeMapKey);
+      onAtlasChanged?.(activeMapKey);
       setStatusMessage(`Deleted "${removedName}".`);
     } catch (err) {
       setErrorMessage(err instanceof Error ? err.message : "Failed to delete place.");
@@ -553,11 +600,16 @@ export function AtlasPrototypePage({
     }
   };
 
+  const rootClasses = [
+    "atlas-prototype-root",
+    embedded ? "is-embedded" : "",
+    tvMode ? "is-tv-mode" : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
+
   return (
-    <div
-      className={embedded ? "atlas-prototype-root is-embedded" : "atlas-prototype-root"}
-      ref={rootRef}
-    >
+    <div className={rootClasses} ref={rootRef}>
       <header className="atlas-prototype-header">
         <div>
           <div className="eyebrow">ADVENTURES OF THE SILVER PILGRIMS</div>
@@ -596,6 +648,17 @@ export function AtlasPrototypePage({
               >
                 + Add Place
               </button>
+              {onPushMapToTv && (
+                <button
+                  type="button"
+                  data-atlas-lm="pushToTv"
+                  className={tvDisplayMapKey === activeMapKey ? "is-active" : undefined}
+                  disabled={isSaving}
+                  onClick={() => onPushMapToTv(activeMapKey)}
+                >
+                  {tvDisplayMapKey === activeMapKey ? "On TV" : "Push to TV"}
+                </button>
+              )}
             </div>
           )}
           <button data-atlas="back" hidden type="button">

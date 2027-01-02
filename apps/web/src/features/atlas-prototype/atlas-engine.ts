@@ -79,6 +79,7 @@ export interface AtlasController {
   setCompanyPosition: (mapKey: AtlasMapKey, position: AtlasCompanyMarker | null) => void;
   setPlacementMode: (mode: AtlasPlacementMode) => void;
   selectPlace: (place: AtlasEnginePlace | null) => void;
+  setMapKey: (mapKey: AtlasMapKey) => void;
   getActiveMapKey: () => AtlasMapKey;
 }
 
@@ -1127,6 +1128,11 @@ export function createAtlasController(root: HTMLElement, options: AtlasMountOpti
       }
       showInfo(place);
       options.onSelectPlace?.(place);
+    },
+    setMapKey(mapKey) {
+      if (destroyed) return;
+      if (activeMapId === mapKey) return;
+      showMap(mapKey);
     },
     getActiveMapKey() {
       return activeMapId || "world";

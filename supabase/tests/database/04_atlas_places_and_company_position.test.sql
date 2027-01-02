@@ -1,5 +1,5 @@
 begin;
-select plan(28);
+select plan(34);
 
 -- Users: LM (owner), Player A, Outsider (non-member), and active anonymous capability TV device
 insert into auth.users (id, instance_id, aud, role, email, encrypted_password, email_confirmed_at, raw_app_meta_data, raw_user_meta_data, is_anonymous, created_at, updated_at)
@@ -172,6 +172,44 @@ select is(
   (select count(*) from public.atlas_place_private_notes where place_id = 'd3000000-0000-0000-0000-000000000001'),
   0::bigint,
   'Deleting atlas_places row cascades to atlas_place_private_notes'
+);
+
+-- 29–34. public_table_state allowlist for displayMode / atlasMapKey
+select lives_ok(
+  $$update public.campaigns
+    set public_table_state = '{"displayMode":"world_atlas","atlasMapKey":"dolAmroth","showCompanySeal":true}'::jsonb
+    where id = 'b3000000-0000-0000-0000-00000000000a'$$,
+  'Valid displayMode=world_atlas and atlasMapKey=dolAmroth update succeeds'
+);
+select lives_ok(
+  $$update public.campaigns
+    set public_table_state = '{"displayMode":"custom_map","atlasMapKey":"world","revealedSceneTitle":"Harbor Gate"}'::jsonb
+    where id = 'b3000000-0000-0000-0000-00000000000a'$$,
+  'Valid displayMode=custom_map and atlasMapKey=world update succeeds'
+);
+select throws_ok(
+  $$update public.campaigns
+    set public_table_state = '{"displayMode":"gm_secret_map"}'::jsonb
+    where id = 'b3000000-0000-0000-0000-00000000000a'$$,
+  '23514', null, 'Invalid displayMode rejected by CHECK constraint'
+);
+select throws_ok(
+  $$update public.campaigns
+    set public_table_state = '{"atlasMapKey":"mordorSecret"}'::jsonb
+    where id = 'b3000000-0000-0000-0000-00000000000a'$$,
+  '23514', null, 'Invalid atlasMapKey rejected by CHECK constraint'
+);
+select throws_ok(
+  $$update public.campaigns
+    set public_table_state = '{"displayMode":null}'::jsonb
+    where id = 'b3000000-0000-0000-0000-00000000000a'$$,
+  '23514', null, 'Non-string displayMode rejected by CHECK constraint'
+);
+select throws_ok(
+  $$update public.campaigns
+    set public_table_state = '{"displayMode":"world_atlas","gmNotes":"secret","secretPins":[]}'::jsonb
+    where id = 'b3000000-0000-0000-0000-00000000000a'$$,
+  '23514', null, 'Private GM keys rejected from public_table_state'
 );
 
 select * from finish();

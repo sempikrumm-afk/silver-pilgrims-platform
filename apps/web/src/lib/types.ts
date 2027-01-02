@@ -1,5 +1,12 @@
 import type { CampaignRole, PublicTableState, TokenLayer, TokenType, Visibility } from "@silver-pilgrims/domain";
 
+export type TableDisplayMode = "world_atlas" | "custom_map";
+
+export interface ExtendedPublicTableState extends PublicTableState {
+  displayMode?: TableDisplayMode;
+  atlasMapKey?: AtlasMapKey;
+}
+
 export interface CampaignRow {
   id: string;
   slug: string;
@@ -12,7 +19,7 @@ export interface CampaignRow {
   table_display_token_version?: number;
   table_display_rotated_at?: string | null;
   active_map_id: string | null;
-  public_table_state: PublicTableState;
+  public_table_state: ExtendedPublicTableState;
   fellowship_pool?: number;
   created_by: string;
   created_at: string;

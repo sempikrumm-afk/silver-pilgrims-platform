@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { inviteCodeSchema, type NormalizedPoint } from "@silver-pilgrims/domain";
 import { supabase } from "../../lib/supabase";
@@ -13,9 +13,11 @@ import {
 } from "../../lib/backup";
 import type {
   AssetRow,
+  AtlasMapKey,
   CampaignRow,
   CharacterRow,
   DisplayDeviceRow,
+  ExtendedPublicTableState,
   MapRow,
   MapTokenRow,
 } from "../../lib/types";
@@ -107,6 +109,7 @@ export function CampaignWorkspacePage({
 
   // Ephemeral drag previews (non-authoritative)
   const [previewPositions, setPreviewPositions] = useState<Map<string, NormalizedPoint>>(new Map());
+  const [atlasRefreshSignal, setAtlasRefreshSignal] = useState(0);
   const membersChannelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
   const tvChannelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
   const lmChannelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
@@ -275,6 +278,9 @@ export function CampaignWorkspacePage({
       .on("broadcast", { event: "tokens:changed" }, () => {
         qc.invalidateQueries({ queryKey: ["map-tokens", campaignId] });
       })
+      .on("broadcast", { event: "atlas:changed" }, () => {
+        setAtlasRefreshSignal((n) => n + 1);
+      })
       .subscribe();
     membersChannelRef.current = membersBc;
 
@@ -309,6 +315,39 @@ export function CampaignWorkspacePage({
     membersChannelRef.current?.send({ type: "broadcast", event, payload });
     // Only send to the CURRENT active TV version topic (old revoked versions stay completely silent!).
     tvChannelRef.current?.send({ type: "broadcast", event, payload });
+  }
+
+  const notifyAtlasChanged = useCallback((mapKey: AtlasMapKey) => {
+    membersChannelRef.current?.send({
+      type: "broadcast",
+      event: "atlas:changed",
+      payload: { mapKey },
+    });
+    tvChannelRef.current?.send({
+      type: "broadcast",
+      event: "atlas:changed",
+      payload: { mapKey },
+    });
+  }, []);
+
+  async function handleSetTableDisplay(patch: Partial<ExtendedPublicTableState>, label: string) {
+    if (!campaign || !isLm) return;
+    setTvStatus(null);
+    const nextState: ExtendedPublicTableState = {
+      ...(campaign.public_table_state ?? {}),
+      ...patch,
+    };
+    const { error } = await supabase
+      .from("campaigns")
+      .update({ public_table_state: nextState })
+      .eq("id", campaign.id);
+    if (error) {
+      setTvStatus({ kind: "error", text: error.message });
+      return;
+    }
+    await qc.invalidateQueries({ queryKey: ["campaign", slug] });
+    notifyAtlasChanged(nextState.atlasMapKey === "dolAmroth" ? "dolAmroth" : "world");
+    setTvStatus({ kind: "ok", text: label });
   }
 
   async function handleReplacePortraitSelected(file: File | null) {
@@ -761,7 +800,32 @@ export function CampaignWorkspacePage({
           </main>
         ) : activeSection === "world-atlas" ? (
           <main className="console-atlas-panel">
-            <AtlasPrototypePage embedded campaignId={campaignId} isLoremaster={isLm} />
+            <AtlasPrototypePage
+              embedded
+              campaignId={campaignId}
+              isLoremaster={isLm}
+              tokenVersion={tvVersion}
+              atlasRefreshSignal={atlasRefreshSignal}
+              onAtlasChanged={notifyAtlasChanged}
+              onPushMapToTv={
+                isLm
+                  ? (mapKey) =>
+                      void handleSetTableDisplay(
+                        { displayMode: "world_atlas", atlasMapKey: mapKey },
+                        mapKey === "dolAmroth"
+                          ? "Table Display switched to Dol Amroth."
+                          : "Table Display switched to World Map.",
+                      )
+                  : undefined
+              }
+              tvDisplayMapKey={
+                (campaign.public_table_state?.displayMode ?? "world_atlas") === "world_atlas"
+                  ? campaign.public_table_state?.atlasMapKey === "dolAmroth"
+                    ? "dolAmroth"
+                    : "world"
+                  : null
+              }
+            />
           </main>
         ) : plannedSectionContent[activeSection] ? (
           <main className="console-placeholder-panel">
@@ -1032,6 +1096,91 @@ export function CampaignWorkspacePage({
                     </div>
                   </div>
                 )}
+              </section>
+
+              <section className="card stack">
+                <div className="row" style={{ justifyContent: "space-between" }}>
+                  <h3 style={{ margin: 0 }}>TV Display Mode</h3>
+                  <span className="badge ok">
+                    {(campaign.public_table_state?.displayMode ?? "world_atlas") === "custom_map"
+                      ? "Custom Map"
+                      : campaign.public_table_state?.atlasMapKey === "dolAmroth"
+                        ? "Dol Amroth"
+                        : "World Map"}
+                  </span>
+                </div>
+                <p className="muted" style={{ margin: 0 }}>
+                  Choose what the live Table Display shows (switches immediately without reloading the TV).
+                </p>
+                <div className="row" style={{ flexWrap: "wrap" }}>
+                  <button
+                    type="button"
+                    data-tv-push="world"
+                    className={
+                      (campaign.public_table_state?.displayMode ?? "world_atlas") === "world_atlas" &&
+                      campaign.public_table_state?.atlasMapKey !== "dolAmroth"
+                        ? "primary small"
+                        : "small"
+                    }
+                    onClick={() =>
+                      void handleSetTableDisplay(
+                        { displayMode: "world_atlas", atlasMapKey: "world" },
+                        "Table Display switched to World Map.",
+                      )
+                    }
+                  >
+                    World Map
+                  </button>
+                  <button
+                    type="button"
+                    data-tv-push="dolAmroth"
+                    className={
+                      (campaign.public_table_state?.displayMode ?? "world_atlas") === "world_atlas" &&
+                      campaign.public_table_state?.atlasMapKey === "dolAmroth"
+                        ? "primary small"
+                        : "small"
+                    }
+                    onClick={() =>
+                      void handleSetTableDisplay(
+                        { displayMode: "world_atlas", atlasMapKey: "dolAmroth" },
+                        "Table Display switched to Dol Amroth.",
+                      )
+                    }
+                  >
+                    Dol Amroth
+                  </button>
+                  <button
+                    type="button"
+                    data-tv-push="custom_map"
+                    disabled={!activeMap}
+                    title={!activeMap ? "Upload a custom map first" : "Show uploaded custom map & tokens on TV"}
+                    className={campaign.public_table_state?.displayMode === "custom_map" ? "primary small" : "small"}
+                    onClick={() =>
+                      void handleSetTableDisplay(
+                        { displayMode: "custom_map" },
+                        "Table Display switched to Custom Map.",
+                      )
+                    }
+                  >
+                    Custom Map
+                  </button>
+                </div>
+                <label className="row" style={{ gap: 8, cursor: "pointer", fontSize: "0.85rem" }}>
+                  <input
+                    type="checkbox"
+                    style={{ width: "auto", margin: 0 }}
+                    checked={campaign.public_table_state?.showCompanySeal !== false}
+                    onChange={(e) =>
+                      void handleSetTableDisplay(
+                        { showCompanySeal: e.target.checked },
+                        e.target.checked
+                          ? "Company seal enabled on TV."
+                          : "Company seal hidden on TV.",
+                      )
+                    }
+                  />
+                  Show Company seal on TV
+                </label>
               </section>
 
               <section className="card stack">
