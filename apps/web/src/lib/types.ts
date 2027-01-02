@@ -166,6 +166,7 @@ export interface AtlasPlaceRecord {
   visibility: Visibility;
   is_hidden_built_in: boolean;
   target_map: string | null;
+  image_url?: string | null;
   reference_map_url: string | null;
   reference_map_title: string | null;
   google_doc_url: string | null;

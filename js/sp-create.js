@@ -474,10 +474,14 @@
 
   function compressImageFile(file){
     return new Promise(function(resolve,reject){
-      if(!file||!file.type.startsWith("image/")){reject(new Error("Drop a valid image file."));return;}
+      const isImgType=file&&typeof file.type==="string"&&file.type.startsWith("image/");
+      const isImgName=file&&typeof file.name==="string"&&/\.(png|jpe?g|webp|gif|bmp|avif|svg|jfif)$/i.test(file.name);
+      if(!file||(!isImgType&&!isImgName)){reject(new Error("Please choose a valid image file (PNG, JPG, WebP, or GIF)."));return;}
       const r=new FileReader();
+      r.onerror=function(){reject(new Error("Could not read the selected image file."));};
       r.onload=function(){
         const img=new Image();
+        img.onerror=function(){reject(new Error("That image format could not be decoded. Try PNG or JPG."));};
         img.onload=function(){
           const max=420,sc=Math.min(1,max/Math.max(img.naturalWidth,img.naturalHeight));
           const cv=document.createElement("canvas"); cv.width=Math.max(1,Math.round(img.naturalWidth*sc)); cv.height=Math.max(1,Math.round(img.naturalHeight*sc));
@@ -883,7 +887,7 @@
         '<div class="portrait-drop" id="cPortDrop">'+
           '<div class="portrait-preview" id="cPortPrev" data-frame="'+esc(draft.portraitFrame)+'"></div>'+
           '<div style="flex:1;min-width:220px"><strong>Portrait (Drop an image here, upload, or paste URL)</strong>'+
-            '<div class="form-grid" style="margin-top:6px"><label>Upload File<input type="file" id="cPortFile" accept="image/*"></label>'+
+            '<div class="form-grid" style="margin-top:6px"><div><label for="cPortFile">Upload File</label><input type="file" id="cPortFile" accept="image/*"></div>'+
             '<label>Or Image URL<input id="cPortUrl" type="url" value="'+esc(/^https?:\/\//i.test(draft.portraitUrl)?draft.portraitUrl:"")+'" placeholder="https://…"></label>'+
             '<label>Zoom<input type="range" id="cZoom" min="1" max="2.5" step="0.05" value="'+draft.portraitCrop.scale+'"></label>'+
             '<label>Left / Right<input type="range" id="cPanX" min="0" max="100" value="'+draft.portraitCrop.x+'"></label>'+
@@ -893,15 +897,30 @@
 
       document.getElementById("cBgSel").value=draft.bgTheme; document.getElementById("cOutSel").value=draft.outlineTheme; document.getElementById("cFrameSel").value=draft.portraitFrame;
       function refreshPortPrev(){
-        const box=document.getElementById("cPortPrev"); box.setAttribute("data-frame",draft.portraitFrame);
+        const box=document.getElementById("cPortPrev"); if(!box)return;
+        box.setAttribute("data-frame",draft.portraitFrame);
         if(draft.portraitUrl)box.innerHTML='<img src="'+esc(draft.portraitUrl)+'" style="'+portraitStyleAttr(draft.portraitCrop)+'">';
         else box.textContent=(draft.name||"?").trim().charAt(0).toUpperCase();
+      }
+      async function applyPortraitFile(f){
+        if(!f)return;
+        try{
+          showError("");
+          const dataUrl=await compressImageFile(f);
+          if(disposed)return;
+          draft.portraitUrl=dataUrl;
+          refreshPortPrev();
+          scheduleDraftSave();
+        }catch(err){
+          if(!disposed)showError(err&&err.message?err.message:"Could not load portrait image.");
+        }
       }
       refreshPortPrev();
       const dropEl=document.getElementById("cPortDrop");
       dropEl.addEventListener("dragover",function(e){e.preventDefault();});
-      dropEl.addEventListener("drop",async function(e){e.preventDefault();const f=e.dataTransfer&&e.dataTransfer.files&&e.dataTransfer.files[0];if(f){draft.portraitUrl=await compressImageFile(f);refreshPortPrev();scheduleDraftSave();}});
-      document.getElementById("cPortFile").addEventListener("change",async function(){if(this.files&&this.files[0]){draft.portraitUrl=await compressImageFile(this.files[0]);refreshPortPrev();scheduleDraftSave();}});
+      dropEl.addEventListener("drop",function(e){e.preventDefault();const f=e.dataTransfer&&e.dataTransfer.files&&e.dataTransfer.files[0];void applyPortraitFile(f);});
+      const fileEl=document.getElementById("cPortFile");
+      fileEl.addEventListener("change",function(){const f=this.files&&this.files[0];void applyPortraitFile(f);this.value="";});
       document.getElementById("cPortUrl").addEventListener("change",function(){draft.portraitUrl=this.value.trim();refreshPortPrev();scheduleDraftSave();});
       ["cZoom","cPanX","cPanY"].forEach(function(id){document.getElementById(id).addEventListener("input",function(){draft.portraitCrop={scale:Number(document.getElementById("cZoom").value),x:Number(document.getElementById("cPanX").value),y:Number(document.getElementById("cPanY").value)};refreshPortPrev();scheduleDraftSave();});});
       document.getElementById("suggestNameBtn").addEventListener("click",function(){draft.name=c.names[Math.floor(Math.random()*c.names.length)];document.getElementById("cNameIn").value=draft.name;refreshPortPrev();scheduleDraftSave();});

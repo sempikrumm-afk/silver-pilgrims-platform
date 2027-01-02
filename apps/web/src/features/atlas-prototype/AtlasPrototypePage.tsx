@@ -14,6 +14,7 @@ import {
 import {
   deleteAtlasPlace,
   fetchCampaignAtlasState,
+  importWorkshopBackup,
   mergeAtlasPlaces,
   upsertAtlasPlace,
   upsertAtlasPlacePrivateNotes,
@@ -115,6 +116,7 @@ export function AtlasPrototypePage({
   const isLm = Boolean(campaignId && isLoremaster && !tvMode);
 
   const rootRef = useRef<HTMLDivElement>(null);
+  const importInputRef = useRef<HTMLInputElement>(null);
   const controllerRef = useRef<AtlasController | null>(null);
   const activeMapKeyRef = useRef<AtlasMapKey>(forcedMapKey ?? "world");
   const fetchTokenRef = useRef(0);
@@ -600,6 +602,37 @@ export function AtlasPrototypePage({
     }
   };
 
+  const handleImportWorkshopBackup = async (file: File | null) => {
+    if (!file || !campaignId || !isLm) return;
+    setErrorMessage(null);
+    setStatusMessage(null);
+    setIsSaving(true);
+    try {
+      const rawText = await file.text();
+      let parsed: unknown;
+      try {
+        parsed = JSON.parse(rawText);
+      } catch {
+        throw new Error("Could not parse JSON file. Select a valid Workshop backup (.json).");
+      }
+      const result = await importWorkshopBackup(campaignId, parsed, maps.world.places);
+      await refreshAtlasState(activeMapKey);
+      onAtlasChanged?.(activeMapKey);
+      if (activeMapKey !== "world") {
+        onAtlasChanged?.("world");
+      }
+      setStatusMessage(
+        `Imported ${result.updatedCount} updated ${result.updatedCount === 1 ? "place" : "places"} and ` +
+          `${result.addedCount} custom ${result.addedCount === 1 ? "place" : "places"} ` +
+          `(GM notes kept private).`,
+      );
+    } catch (err) {
+      setErrorMessage(err instanceof Error ? err.message : "Failed to import Workshop backup.");
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
   const rootClasses = [
     "atlas-prototype-root",
     embedded ? "is-embedded" : "",
@@ -647,6 +680,26 @@ export function AtlasPrototypePage({
                 onClick={handleOpenAddPlace}
               >
                 + Add Place
+              </button>
+              <input
+                ref={importInputRef}
+                type="file"
+                accept=".json,application/json"
+                hidden
+                onChange={(e) => {
+                  const file = e.target.files?.[0] ?? null;
+                  e.target.value = "";
+                  void handleImportWorkshopBackup(file);
+                }}
+              />
+              <button
+                type="button"
+                data-atlas-lm="importBackup"
+                disabled={isSaving}
+                title="Import silver-pilgrims-workshop-backup-v1 JSON (GM notes kept strictly private)"
+                onClick={() => importInputRef.current?.click()}
+              >
+                Import Backup (.json)
               </button>
               {onPushMapToTv && (
                 <button

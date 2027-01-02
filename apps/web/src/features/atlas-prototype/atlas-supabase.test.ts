@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { AtlasPlace } from "./atlas-data";
 import { maps } from "./atlas-data";
-import { mergeAtlasPlaces, type AtlasPlaceRecord } from "./atlas-supabase";
+import { mergeAtlasPlaces, parseWorkshopBackup, type AtlasPlaceRecord } from "./atlas-supabase";
 
 function makeDbPlace(overrides?: Partial<AtlasPlaceRecord>): AtlasPlaceRecord {
   return {
@@ -214,5 +214,81 @@ describe("mergeAtlasPlaces", () => {
     ]);
 
     expect(merged).toHaveLength(3);
+  });
+});
+
+describe("parseWorkshopBackup", () => {
+  it("parses object-map placeOverrides and array additions while separating private GM notes", () => {
+    const raw = {
+      format: "silver-pilgrims-workshop-backup-v1",
+      worldData: {
+        placeOverrides: {
+          rivendell: {
+            description: "Updated public lore for the Last Homely House.",
+            imageUrl: "https://example.invalid/rivendell.jpg",
+            loremasterNotes: "Elrond secretly expects Rangers at dawn.",
+          },
+        },
+        additions: [
+          {
+            name: "Weathertop Watch",
+            category: "Ruin",
+            region: "Eriador",
+            x: 680,
+            y: 350,
+            description: "Ancient broken watchtower.",
+            gmNotes: "Witch-king scout marker.",
+            visibility: "loremaster",
+          },
+          {
+            name: "Unplaced Camp",
+            category: "Settlement",
+            description: "No coords yet.",
+            privateNotes: "Hidden supply cache.",
+          },
+        ],
+      },
+    };
+
+    const plan = parseWorkshopBackup(raw, maps.world.places);
+
+    expect(plan.overrides).toHaveLength(1);
+    expect(plan.overrides[0]!.publicPlace).toMatchObject({
+      built_in_key: "Rivendell",
+      name: "Rivendell",
+      x: 807,
+      y: 337,
+      description: "Updated public lore for the Last Homely House.",
+      image_url: "https://example.invalid/rivendell.jpg",
+      visibility: "campaign",
+    });
+    expect("loremasterNotes" in plan.overrides[0]!.publicPlace).toBe(false);
+    expect("gmNotes" in plan.overrides[0]!.publicPlace).toBe(false);
+    expect(plan.overrides[0]!.privateNotes).toBe("Elrond secretly expects Rangers at dawn.");
+
+    expect(plan.additions).toHaveLength(2);
+    expect(plan.additions[0]!.publicPlace).toMatchObject({
+      built_in_key: null,
+      name: "Weathertop Watch",
+      category: "Ruin",
+      location_type: "Eriador",
+      x: 680,
+      y: 350,
+      description: "Ancient broken watchtower.",
+      visibility: "loremaster",
+    });
+    expect(plan.additions[0]!.privateNotes).toBe("Witch-king scout marker.");
+
+    // Unpositioned addition must keep null x/y (never invent coordinates)
+    expect(plan.additions[1]!.publicPlace.x).toBeNull();
+    expect(plan.additions[1]!.publicPlace.y).toBeNull();
+    expect(plan.additions[1]!.privateNotes).toBe("Hidden supply cache.");
+  });
+
+  it("rejects non-object or missing worldData backups cleanly", () => {
+    expect(() => parseWorkshopBackup(null, maps.world.places)).toThrow(/JSON object/i);
+    expect(() => parseWorkshopBackup({ format: "wrong" }, maps.world.places)).toThrow(
+      /placeOverrides/i,
+    );
   });
 });

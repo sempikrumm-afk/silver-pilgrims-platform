@@ -30,6 +30,7 @@ Deno.serve(async (req) => {
 
     const userClient = createClient(supabaseUrl, anonKey, {
       global: { headers: { Authorization: authHeader } },
+      auth: { persistSession: false, autoRefreshToken: false },
     });
     const { data: authData, error: authError } = await userClient.auth.getUser();
     if (authError || !authData.user || authData.user.is_anonymous) {
@@ -41,15 +42,23 @@ Deno.serve(async (req) => {
     const disableOnly = Boolean(body.disable);
     if (!campaignId) return jsonResponse({ error: "campaignId is required." }, 400);
 
-    const admin = createClient(supabaseUrl, serviceRoleKey);
-    const { data: membership } = await admin
+    const admin = createClient(supabaseUrl, serviceRoleKey, {
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
+    const { data: membership, error: membershipError } = await admin
       .from("campaign_members")
       .select("role")
       .eq("campaign_id", campaignId)
       .eq("user_id", authData.user.id)
       .maybeSingle();
 
-    if (!membership || !["owner", "loremaster"].includes(membership.role)) {
+    if (membershipError) {
+      console.error("tv-rotate-link membership query error:", membershipError);
+      return jsonResponse({ error: "Could not verify campaign permissions." }, 500);
+    }
+
+    const role = String(membership?.role ?? "").trim().toLowerCase();
+    if (!membership || !["owner", "loremaster"].includes(role)) {
       return jsonResponse({ error: "Only a Loremaster can manage the Table Display link." }, 403);
     }
 

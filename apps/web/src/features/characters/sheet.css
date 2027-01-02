@@ -261,6 +261,9 @@
   .sp-char-root.sp-char-sheet .resource-row {display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 11px;border:1.5px solid var(--line-inner);border-radius:6px;background:var(--card-inner);margin:6px 0}
   .sp-char-root.sp-char-sheet .use-checks {display:flex;gap:5px;align-items:center}
   .sp-char-root.sp-char-sheet .use-checks input {width:16px;height:16px;accent-color:var(--accent);cursor:pointer}
+  .sp-char-root.sp-char-sheet .use-pill {padding:4px 10px;border-radius:999px;font-size:11.5px;font-weight:600;letter-spacing:.2px;white-space:nowrap;cursor:pointer}
+  .sp-char-root.sp-char-sheet .use-pill.is-available {background:rgba(115,159,121,.2);border:1px solid #739f79;color:#cfe6d1}
+  .sp-char-root.sp-char-sheet .use-pill.is-spent {background:rgba(184,134,48,.16);border:1px dashed #c99749;color:#d9be8d}
 
   .sp-char-root.sp-char-sheet .inv-item {display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 12px;border:1.5px solid var(--line-inner);border-radius:6px;background:var(--card-inner);margin:7px 0}
   .sp-char-root.sp-char-sheet .inv-item-info {cursor:pointer;flex:1}

@@ -24,15 +24,23 @@ Deno.serve(async (req) => {
     const deviceName = String(body.name ?? "Table Display").trim().slice(0, 80) || "Table Display";
     if (!campaignId) return jsonResponse({ error: "campaignId is required." }, 400);
 
-    const admin = createClient(supabaseUrl, serviceRoleKey);
-    const { data: membership } = await admin
+    const admin = createClient(supabaseUrl, serviceRoleKey, {
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
+    const { data: membership, error: membershipError } = await admin
       .from("campaign_members")
       .select("role")
       .eq("campaign_id", campaignId)
       .eq("user_id", authData.user.id)
       .maybeSingle();
 
-    if (!membership || !["owner", "loremaster"].includes(membership.role)) {
+    if (membershipError) {
+      console.error("display-create-pairing membership query error:", membershipError);
+      return jsonResponse({ error: "Could not verify campaign permissions." }, 500);
+    }
+
+    const role = String(membership?.role ?? "").trim().toLowerCase();
+    if (!membership || !["owner", "loremaster"].includes(role)) {
       return jsonResponse({ error: "Only a Loremaster can pair Table Displays." }, 403);
     }
 

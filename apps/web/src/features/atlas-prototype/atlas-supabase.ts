@@ -41,6 +41,7 @@ export interface UpsertAtlasPlaceInput {
   visibility?: Visibility;
   is_hidden_built_in?: boolean;
   target_map?: string | null;
+  image_url?: string | null;
   reference_map_url?: string | null;
   reference_map_title?: string | null;
   google_doc_url?: string | null;
@@ -118,6 +119,7 @@ export function mergeAtlasPlaces(
       locationType: override.location_type ?? base.locationType,
       safeHavenStatus: override.safe_haven_status ?? base.safeHavenStatus,
       targetMap: override.target_map ?? base.targetMap,
+      imageUrl: override.image_url ?? base.imageUrl,
       referenceMapUrl: override.reference_map_url ?? base.referenceMapUrl,
       referenceMapTitle: override.reference_map_title ?? base.referenceMapTitle,
       googleDocUrl: override.google_doc_url ?? base.googleDocUrl,
@@ -147,6 +149,7 @@ export function mergeAtlasPlaces(
       locationType: record.location_type ?? undefined,
       safeHavenStatus: record.safe_haven_status ?? undefined,
       targetMap: record.target_map ?? undefined,
+      imageUrl: record.image_url ?? undefined,
       referenceMapUrl: record.reference_map_url ?? undefined,
       referenceMapTitle: record.reference_map_title ?? undefined,
       googleDocUrl: record.google_doc_url ?? undefined,
@@ -239,6 +242,7 @@ export async function upsertAtlasPlace(input: UpsertAtlasPlaceInput): Promise<At
     visibility: input.visibility ?? "campaign",
     is_hidden_built_in: Boolean(input.is_hidden_built_in),
     target_map: input.target_map ?? null,
+    image_url: input.image_url ?? null,
     reference_map_url: input.reference_map_url ?? null,
     reference_map_title: input.reference_map_title ?? null,
     google_doc_url: input.google_doc_url ?? null,
@@ -344,4 +348,312 @@ export async function upsertCompanyPosition(
     .single();
   if (error) throw error;
   return data as AtlasCompanyPositionRecord;
+}
+
+export interface ParsedWorkshopPlace {
+  publicPlace: Omit<UpsertAtlasPlaceInput, "campaign_id" | "created_by">;
+  privateNotes: string | null;
+}
+
+export interface WorkshopImportPlan {
+  overrides: ParsedWorkshopPlace[];
+  additions: ParsedWorkshopPlace[];
+}
+
+export interface WorkshopImportResult {
+  updatedCount: number;
+  addedCount: number;
+  privateNotesCount: number;
+}
+
+function asObj(value: unknown): Record<string, unknown> | null {
+  return value && typeof value === "object" && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : null;
+}
+
+function cleanStr(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const trimmed = value.trim();
+  return trimmed.length > 0 ? trimmed : null;
+}
+
+function cleanHttpUrl(value: unknown): string | null {
+  const s = cleanStr(value);
+  if (!s) return null;
+  return /^https?:\/\//i.test(s) ? s : null;
+}
+
+function parseFiniteNum(value: unknown): number | null {
+  if (typeof value === "number" && Number.isFinite(value)) return value;
+  if (typeof value === "string" && value.trim() !== "") {
+    const parsed = Number(value);
+    if (Number.isFinite(parsed)) return parsed;
+  }
+  return null;
+}
+
+function parseFiniteInt(value: unknown): number | null {
+  const n = parseFiniteNum(value);
+  return n !== null ? Math.round(n) : null;
+}
+
+function extractPrivateNotes(entry: Record<string, unknown>): string | null {
+  const candidates = [
+    entry.loremasterNotes,
+    entry.loremaster_notes,
+    entry.gmNotes,
+    entry.gm_notes,
+    entry.privateNotes,
+    entry.private_notes,
+    entry.secretNotes,
+    entry.secret_notes,
+  ];
+  const parts: string[] = [];
+  for (const raw of candidates) {
+    const text = cleanStr(raw);
+    if (text && !parts.includes(text)) {
+      parts.push(text);
+    }
+  }
+  return parts.length > 0 ? parts.join("\n\n") : null;
+}
+
+function parseVisibility(entry: Record<string, unknown>): Visibility {
+  if (entry.visibility === "loremaster" || entry.visibility === "lm" || entry.visibility === "gm") {
+    return "loremaster";
+  }
+  if (entry.gmOnly === true || entry.isSecret === true || entry.secret === true || entry.hiddenFromPlayers === true) {
+    return "loremaster";
+  }
+  return "campaign";
+}
+
+function parseWorkshopEntry(
+  rawEntry: unknown,
+  builtInKeyHint: string | null,
+  builtInByName: Map<string, AtlasPlace>,
+  builtInByLower: Map<string, AtlasPlace>,
+): ParsedWorkshopPlace | null {
+  const entry = asObj(rawEntry);
+  if (!entry) return null;
+
+  const rawKey =
+    builtInKeyHint ??
+    cleanStr(entry.builtInKey) ??
+    cleanStr(entry.built_in_key) ??
+    cleanStr(entry.originalName) ??
+    cleanStr(entry.targetName) ??
+    null;
+
+  let matchedBuiltIn: AtlasPlace | undefined;
+  if (rawKey) {
+    matchedBuiltIn = builtInByName.get(rawKey) ?? builtInByLower.get(rawKey.toLowerCase());
+  }
+
+  const name =
+    cleanStr(entry.name) ??
+    cleanStr(entry.title) ??
+    matchedBuiltIn?.name ??
+    rawKey ??
+    null;
+  if (!name) return null;
+
+  const x = parseFiniteNum(entry.x ?? asObj(entry.coords)?.x);
+  const y = parseFiniteNum(entry.y ?? asObj(entry.coords)?.y);
+  const finalX = x !== null && y !== null ? x : matchedBuiltIn ? nullableCoord(matchedBuiltIn.x) : null;
+  const finalY = x !== null && y !== null ? y : matchedBuiltIn ? nullableCoord(matchedBuiltIn.y) : null;
+
+  const hexQ = parseFiniteInt(entry.hexQ ?? entry.hex_q ?? asObj(entry.hex)?.q);
+  const hexR = parseFiniteInt(entry.hexR ?? entry.hex_r ?? asObj(entry.hex)?.r);
+
+  const mapKeyRaw = cleanStr(entry.mapKey ?? entry.map_key);
+  const mapKey: AtlasMapKey = mapKeyRaw === "dolAmroth" ? "dolAmroth" : "world";
+
+  const publicDesc =
+    typeof entry.description === "string"
+      ? entry.description
+      : typeof entry.publicDescription === "string"
+        ? entry.publicDescription
+        : matchedBuiltIn?.description ?? "";
+
+  const isHidden = Boolean(entry.isHidden ?? entry.is_hidden_built_in ?? entry.hidden);
+  const visibility: Visibility = isHidden ? "loremaster" : parseVisibility(entry);
+  const resolvedBuiltInKey = matchedBuiltIn ? matchedBuiltIn.name : rawKey;
+
+  const imageUrl = cleanHttpUrl(entry.imageUrl ?? entry.image_url ?? entry.artworkUrl ?? entry.artwork_url);
+  const refMapUrl = cleanHttpUrl(entry.referenceMapUrl ?? entry.reference_map_url);
+  const docUrl = cleanHttpUrl(entry.googleDocUrl ?? entry.google_doc_url);
+
+  return {
+    publicPlace: {
+      map_key: mapKey,
+      built_in_key: resolvedBuiltInKey,
+      name: name.slice(0, 120),
+      category: (cleanStr(entry.category ?? entry.type) ?? matchedBuiltIn?.category ?? "Landmark").slice(0, 80),
+      location_type: cleanStr(entry.locationType ?? entry.location_type ?? entry.region) ?? matchedBuiltIn?.locationType ?? null,
+      safe_haven_status: cleanStr(entry.safeHavenStatus ?? entry.safe_haven_status) ?? matchedBuiltIn?.safeHavenStatus ?? null,
+      canon_status: cleanStr(entry.canonStatus ?? entry.canon_status) ?? matchedBuiltIn?.canonStatus ?? "campaign",
+      x: finalX,
+      y: finalY,
+      hex_q: finalX !== null && finalY !== null ? hexQ : null,
+      hex_r: finalX !== null && finalY !== null ? hexR : null,
+      description: publicDesc,
+      visibility,
+      is_hidden_built_in: Boolean(resolvedBuiltInKey && isHidden),
+      target_map: cleanStr(entry.targetMap ?? entry.target_map) ?? matchedBuiltIn?.targetMap ?? null,
+      image_url: imageUrl,
+      reference_map_url: refMapUrl,
+      reference_map_title: cleanStr(entry.referenceMapTitle ?? entry.reference_map_title),
+      google_doc_url: docUrl,
+      google_doc_title: cleanStr(entry.googleDocTitle ?? entry.google_doc_title),
+    },
+    privateNotes: extractPrivateNotes(entry),
+  };
+}
+
+/**
+ * Defensively parses a `silver-pilgrims-workshop-backup-v1` JSON payload into
+ * player-safe public places (`atlas_places`) and strictly separated private
+ * Loremaster notes (`atlas_place_private_notes`).
+ *
+ * - Supports object-map or array structures for both placeOverrides and additions.
+ * - Never invents coordinates for unpositioned places (null stays null).
+ * - Never places loremasterNotes/gmNotes/privateNotes into public place columns.
+ */
+export function parseWorkshopBackup(
+  raw: unknown,
+  builtInWorldPlaces: AtlasPlace[],
+): WorkshopImportPlan {
+  const root = asObj(raw);
+  if (!root) {
+    throw new Error("Invalid backup file: expected a JSON object.");
+  }
+
+  const worldData = asObj(root.worldData) ?? root;
+  const rawOverrides = worldData.placeOverrides;
+  const rawAdditions = worldData.additions;
+
+  if (rawOverrides === undefined && rawAdditions === undefined) {
+    throw new Error(
+      "Invalid Workshop backup: missing worldData.placeOverrides and worldData.additions.",
+    );
+  }
+
+  const builtInByName = new Map<string, AtlasPlace>();
+  const builtInByLower = new Map<string, AtlasPlace>();
+  for (const place of builtInWorldPlaces) {
+    builtInByName.set(place.name, place);
+    builtInByLower.set(place.name.trim().toLowerCase(), place);
+  }
+
+  const overrides: ParsedWorkshopPlace[] = [];
+  if (Array.isArray(rawOverrides)) {
+    for (const item of rawOverrides) {
+      const parsed = parseWorkshopEntry(item, null, builtInByName, builtInByLower);
+      if (parsed && parsed.publicPlace.built_in_key) overrides.push(parsed);
+      else if (parsed) overrides.push({ ...parsed, publicPlace: { ...parsed.publicPlace, built_in_key: parsed.publicPlace.name } });
+    }
+  } else {
+    const ovMap = asObj(rawOverrides);
+    if (ovMap) {
+      for (const [key, item] of Object.entries(ovMap)) {
+        const parsed = parseWorkshopEntry(item, key.trim() || null, builtInByName, builtInByLower);
+        if (parsed) overrides.push(parsed);
+      }
+    }
+  }
+
+  const additions: ParsedWorkshopPlace[] = [];
+  if (Array.isArray(rawAdditions)) {
+    for (const item of rawAdditions) {
+      const parsed = parseWorkshopEntry(item, null, builtInByName, builtInByLower);
+      if (parsed) {
+        additions.push({
+          ...parsed,
+          publicPlace: { ...parsed.publicPlace, built_in_key: null },
+        });
+      }
+    }
+  } else {
+    const addMap = asObj(rawAdditions);
+    if (addMap) {
+      for (const item of Object.values(addMap)) {
+        const parsed = parseWorkshopEntry(item, null, builtInByName, builtInByLower);
+        if (parsed) {
+          additions.push({
+            ...parsed,
+            publicPlace: { ...parsed.publicPlace, built_in_key: null },
+          });
+        }
+      }
+    }
+  }
+
+  return { overrides, additions };
+}
+
+/**
+ * Imports a parsed `silver-pilgrims-workshop-backup-v1` backup into Postgres:
+ * public fields go to `atlas_places`, and all GM/Loremaster notes go strictly
+ * to `atlas_place_private_notes`.
+ */
+export async function importWorkshopBackup(
+  campaignId: string,
+  raw: unknown,
+  builtInWorldPlaces: AtlasPlace[],
+  createdBy?: string | null,
+): Promise<WorkshopImportResult> {
+  const plan = parseWorkshopBackup(raw, builtInWorldPlaces);
+
+  // Deduplicate additions against existing custom places in this campaign by (map_key, lower(name))
+  const existingRes = await supabase
+    .from("atlas_places")
+    .select("id, map_key, name, built_in_key")
+    .eq("campaign_id", campaignId)
+    .is("built_in_key", null);
+  if (existingRes.error) throw existingRes.error;
+  const existingCustomByKey = new Map<string, string>();
+  for (const row of existingRes.data ?? []) {
+    const k = `${row.map_key}:${String(row.name || "").trim().toLowerCase()}`;
+    existingCustomByKey.set(k, row.id as string);
+  }
+
+  let updatedCount = 0;
+  let addedCount = 0;
+  let privateNotesCount = 0;
+
+  for (const item of plan.overrides) {
+    const saved = await upsertAtlasPlace({
+      ...item.publicPlace,
+      campaign_id: campaignId,
+      created_by: createdBy ?? null,
+    });
+    updatedCount += 1;
+    if (item.privateNotes !== null) {
+      await upsertAtlasPlacePrivateNotes(campaignId, saved.id, item.privateNotes);
+      privateNotesCount += 1;
+    }
+  }
+
+  for (const item of plan.additions) {
+    const lookupKey = `${item.publicPlace.map_key}:${item.publicPlace.name.trim().toLowerCase()}`;
+    const existingId = existingCustomByKey.get(lookupKey);
+    const saved = await upsertAtlasPlace({
+      ...item.publicPlace,
+      id: existingId,
+      campaign_id: campaignId,
+      built_in_key: null,
+      created_by: createdBy ?? null,
+    });
+    existingCustomByKey.set(lookupKey, saved.id);
+    if (existingId) updatedCount += 1;
+    else addedCount += 1;
+    if (item.privateNotes !== null) {
+      await upsertAtlasPlacePrivateNotes(campaignId, saved.id, item.privateNotes);
+      privateNotesCount += 1;
+    }
+  }
+
+  return { updatedCount, addedCount, privateNotesCount };
 }

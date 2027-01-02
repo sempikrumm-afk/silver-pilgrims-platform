@@ -29,7 +29,9 @@ Deno.serve(async (req) => {
     }
 
     const codeHash = await sha256Hex(code);
-    const admin = createClient(supabaseUrl, serviceRoleKey);
+    const admin = createClient(supabaseUrl, serviceRoleKey, {
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
 
     const { data: campaign, error: campError } = await admin
       .from("campaigns")
@@ -38,16 +40,25 @@ Deno.serve(async (req) => {
       .eq("invite_enabled", true)
       .maybeSingle();
 
-    if (campError || !campaign) {
+    if (campError) {
+      console.error("campaign-join-invite campaign lookup error:", campError);
+      return jsonResponse({ error: "Could not verify invite code." }, 500);
+    }
+    if (!campaign) {
       return jsonResponse({ error: "Invite code is invalid or disabled." }, 404);
     }
 
-    const { data: existing } = await admin
+    const { data: existing, error: existingError } = await admin
       .from("campaign_members")
       .select("role")
       .eq("campaign_id", campaign.id)
       .eq("user_id", authData.user.id)
       .maybeSingle();
+
+    if (existingError) {
+      console.error("campaign-join-invite membership lookup error:", existingError);
+      return jsonResponse({ error: "Could not check existing campaign membership." }, 500);
+    }
 
     if (!existing) {
       const { error: insertError } = await admin.from("campaign_members").insert({

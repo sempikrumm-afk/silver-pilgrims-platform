@@ -23,25 +23,37 @@ Deno.serve(async (req) => {
     const deviceId = String(body.deviceId ?? "").trim();
     if (!deviceId) return jsonResponse({ error: "deviceId is required." }, 400);
 
-    const admin = createClient(supabaseUrl, serviceRoleKey);
+    const admin = createClient(supabaseUrl, serviceRoleKey, {
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
     const { data: device, error: findError } = await admin
       .from("display_devices")
       .select("id, campaign_id, auth_user_id, revoked_at")
       .eq("id", deviceId)
       .maybeSingle();
 
-    if (findError || !device) {
+    if (findError) {
+      console.error("display-revoke device lookup error:", findError);
+      return jsonResponse({ error: "Could not look up display device." }, 500);
+    }
+    if (!device) {
       return jsonResponse({ error: "Display device not found." }, 404);
     }
 
-    const { data: membership } = await admin
+    const { data: membership, error: membershipError } = await admin
       .from("campaign_members")
       .select("role")
       .eq("campaign_id", device.campaign_id)
       .eq("user_id", authData.user.id)
       .maybeSingle();
 
-    if (!membership || !["owner", "loremaster"].includes(membership.role)) {
+    if (membershipError) {
+      console.error("display-revoke membership query error:", membershipError);
+      return jsonResponse({ error: "Could not verify campaign permissions." }, 500);
+    }
+
+    const role = String(membership?.role ?? "").trim().toLowerCase();
+    if (!membership || !["owner", "loremaster"].includes(role)) {
       return jsonResponse({ error: "Only a Loremaster can revoke Table Displays." }, 403);
     }
 

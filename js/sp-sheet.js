@@ -1426,16 +1426,23 @@
     if(!activeCards.length)html+='<p class="muted">No limited-use Calling or Cultural abilities yet. Level up to unlock more.</p>';
     activeCards.forEach(function(card){
       const curUsed=Number(s.resourceUses[card.id]||0);
-      let checks=""; for(let i=0;i<card.max;i++)checks+='<input type="checkbox" data-res-id="'+card.id+'" '+(i<curUsed?'checked':'')+'>';
+      let useControl="";
+      if(card.max===1){
+        const isSpent=curUsed>=1;
+        useControl='<button type="button" class="use-pill '+(isSpent?'is-spent':'is-available')+'" data-res-toggle="'+card.id+'" title="Click to toggle manually if needed">'+(isSpent?'Used · restores on Rest':'1 / 1 left')+'</button>';
+      }else if(card.max>1){
+        let checks=""; for(let i=0;i<card.max;i++)checks+='<input type="checkbox" data-res-id="'+card.id+'" '+(i<curUsed?'checked':'')+'>';
+        useControl='<div class="use-checks">'+checks+'</div>';
+      }
       html+='<div class="resource-row"><div><strong>'+esc(card.title)+'</strong><small class="muted" style="display:block">'+esc(card.desc)+'</small></div>'+
-        '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">'+(checks?'<div class="use-checks">'+checks+'</div>':'')+
+        '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">'+useControl+
         (card.btnLabel?'<button type="button" class="primary" data-run-res="'+card.id+'">'+esc(card.btnLabel)+'</button>':'')+'</div></div>';
     });
 
     html+='<div class="block-head"><strong>Shared Fellowship Pool</strong><button type="button" class="subtle-link" data-inspect="fellowshipPool">How it works ⓘ</button></div>';
     html+='<div class="resource-row" id="fellowshipPoolRow"><div><small class="muted" style="display:block">Shared by the whole Company (max 1 point per hero, +1 at landmarks via the Loremaster). Spend 1 to roll an extra d20 after a check, attack, or save and choose which d20 is used; spend 1 to hold onto Hope: treat a despair result as a success instead.</small></div>'+
       '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><strong style="font-size:18px" id="fellowshipPoolVal">…</strong>'+
-      (canEdit?'<button type="button" id="poolSpendBtn" class="primary">Spend 1</button><button type="button" id="poolGainBtn">+1 (Landmark)</button>':'')+'</div></div>';
+      (canEdit?'<button type="button" id="poolSpendBtn" class="primary">Spend 1</button><button type="button" id="poolGainBtn">+1 (Landmark)</button>'+(isLoremaster()?'<button type="button" id="poolSyncBtn" hidden>Sync to Company</button>':''):'')+'</div></div>';
 
     html+='<div class="block-head"><strong>Companion &amp; Fellowship Phase Abilities</strong></div>';
     if(hasFeature("bree-pony")){
@@ -1535,6 +1542,7 @@
       }
       queueSave();renderAll();
     });});
+    box.querySelectorAll("[data-res-toggle]").forEach(function(btn){btn.addEventListener("click",function(){if(!canEdit)return;const id=btn.dataset.resToggle;s.resourceUses[id]=Number(s.resourceUses[id]||0)>=1?0:1;queueSave();renderAll();});});
     box.querySelectorAll("[data-run-res]").forEach(function(btn){btn.addEventListener("click",function(){const card=activeCards.find(function(c){return c.id===btn.dataset.runRes;});if(!card||!card.onRun||!canEdit)return;
       if(card.max&&Number(s.resourceUses[card.id]||0)>=card.max){showRollToast(card.title,0,"No uses left. Rest to get them back.");return;}
       card.onRun();});});
@@ -1546,22 +1554,64 @@
     function pb2Safe(){return profBonus();}
 
     if(canEdit){
+      let currentPoolVal=0;
+      let activeHeroCount=0;
       STORE.getCampaignState().then(function(st){
         if(disposed)return;
+        currentPoolVal=Number(st&&st.fellowshipPool||0);
         const poolEl=document.getElementById("fellowshipPoolVal");
-        if(poolEl)poolEl.textContent=String(Number(st&&st.fellowshipPool||0));
+        if(poolEl)poolEl.textContent=String(currentPoolVal);
       }).catch(function(){
         if(disposed)return;
         const poolEl=document.getElementById("fellowshipPoolVal");
         if(poolEl)poolEl.textContent="?";
       });
+      const poolSync=document.getElementById("poolSyncBtn");
+      if(poolSync&&isLoremaster()){
+        STORE.listCharacters().then(function(list){
+          if(disposed)return;
+          const active=(list||[]).filter(function(c){return c&&c.is_active_company;}).length;
+          activeHeroCount=active>0?active:(list||[]).length;
+          if(activeHeroCount>0){
+            poolSync.textContent="Sync to Company ("+activeHeroCount+")";
+            poolSync.hidden=false;
+          }
+        }).catch(function(){});
+        poolSync.addEventListener("click",function(){
+          if(activeHeroCount<=0)return;
+          const delta=activeHeroCount-currentPoolVal;
+          STORE.updateFellowshipPool(delta,"Synced Fellowship Pool to "+activeHeroCount+" active heroes").then(function(st){
+            if(disposed)return;
+            const nextVal=Number(st&&st.fellowshipPool!=null?st.fellowshipPool:activeHeroCount);
+            currentPoolVal=nextVal;
+            const poolEl=document.getElementById("fellowshipPoolVal");
+            if(poolEl)poolEl.textContent=String(nextVal);
+            showRollToast("Fellowship Pool",nextVal,"Synced to "+activeHeroCount+" Company "+(activeHeroCount===1?"hero":"heroes")+".");
+          }).catch(function(err){if(!disposed)showRollToast("Fellowship Pool","—",err.message);});
+        });
+      }
       const poolSpend=document.getElementById("poolSpendBtn");
       if(poolSpend)poolSpend.addEventListener("click",function(){
-        STORE.updateFellowshipPool(-1,currentChar.name+" spent a Fellowship point").then(function(){if(!disposed)renderAll();}).catch(function(err){if(!disposed)showRollToast("Fellowship Pool","—",err.message);});
+        if(currentPoolVal<=0){showRollToast("Fellowship Pool",0,"Pool is empty — ask the Loremaster to sync or grant +1 at a landmark.");return;}
+        STORE.updateFellowshipPool(-1,currentChar.name+" spent a Fellowship point").then(function(st){
+          if(disposed)return;
+          const nextVal=Number(st&&st.fellowshipPool!=null?st.fellowshipPool:Math.max(0,currentPoolVal-1));
+          currentPoolVal=nextVal;
+          const poolEl=document.getElementById("fellowshipPoolVal");
+          if(poolEl)poolEl.textContent=String(nextVal);
+          showRollToast("Fellowship Point spent",nextVal,"Roll an extra d20 or hold onto Hope ("+nextVal+" remaining).");
+        }).catch(function(err){if(!disposed)showRollToast("Fellowship Pool","—",err.message);});
       });
       const poolGain=document.getElementById("poolGainBtn");
       if(poolGain)poolGain.addEventListener("click",function(){
-        STORE.updateFellowshipPool(1,currentChar.name+" added a Fellowship point").then(function(){if(!disposed)renderAll();}).catch(function(err){if(!disposed)showRollToast("Fellowship Pool","—",err.message);});
+        STORE.updateFellowshipPool(1,currentChar.name+" added a Fellowship point").then(function(st){
+          if(disposed)return;
+          const nextVal=Number(st&&st.fellowshipPool!=null?st.fellowshipPool:currentPoolVal+1);
+          currentPoolVal=nextVal;
+          const poolEl=document.getElementById("fellowshipPoolVal");
+          if(poolEl)poolEl.textContent=String(nextVal);
+          showRollToast("Fellowship Pool",nextVal,"+1 added at landmark ("+nextVal+" in pool).");
+        }).catch(function(err){if(!disposed)showRollToast("Fellowship Pool","—",err.message);});
       });
     }
 

@@ -1034,7 +1034,7 @@ export function CampaignWorkspacePage({
             <div className="stack">
               <section className="card stack">
                 <h3>Map Upload</h3>
-                <p className="muted">Temporary Stage 1 map upload. Preloaded Middle-earth &amp; regional system maps arrive in Stage 2.</p>
+                <p className="muted">Optional custom battle or settlement map for Table Display. Your live Middle-earth &amp; Dol Amroth atlas is always available under World Atlas.</p>
                 <input type="file" accept="image/png,image/jpeg,image/webp" onChange={(e) => handleUploadMap(e.target.files?.[0])} />
               </section>
 
@@ -1345,8 +1345,10 @@ export function CampaignWorkspacePage({
             <div className="page-container" style={{ paddingTop: "16vh", textAlign: "center" }}>
               <p className="muted">
                 {isLm
-                  ? "Upload a temporary map in Map & Tokens. Preloaded Middle-earth & regional system maps arrive in Stage 2."
-                  : "The Loremaster has not published a campaign map yet."}
+                  ? activeSection === "table-display"
+                    ? "No custom map uploaded yet. Your Table Display shows the live World Atlas by default — upload an image in Map & Tokens to switch to a custom battle or regional map."
+                    : "Open World Atlas for the live Middle-earth & Dol Amroth maps, or select a hero on the left to view their character sheet."
+                  : "Open World Atlas to explore Middle-earth, or select a hero on the left to open their character sheet."}
               </p>
             </div>
           )}
