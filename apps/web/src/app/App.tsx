@@ -11,16 +11,33 @@ import {
   type CampaignSectionKey,
 } from "../features/campaigns/console-foundation/CampaignSectionNav";
 
+export type CharacterRoute =
+  | { mode: "new" }
+  | { mode: "sheet"; characterId: string }
+  | { mode: "edit"; characterId: string };
+
 type Route =
   | { kind: "home"; inviteCode?: string }
   | { kind: "tv"; token: string }
-  | { kind: "campaign"; slug: string; section: CampaignSectionKey }
+  | { kind: "campaign"; slug: string; section: CampaignSectionKey; characterRoute?: CharacterRoute }
   | { kind: "legacy-table"; slug: string }
   | { kind: "atlas-prototype" };
 
 export function campaignSectionPath(slug: string, section: CampaignSectionKey): string {
   const base = `/c/${encodeURIComponent(slug)}`;
   return section === "company" ? base : `${base}/${section}`;
+}
+
+export function characterCreatePath(slug: string): string {
+  return `/c/${encodeURIComponent(slug)}/characters/new`;
+}
+
+export function characterSheetPath(slug: string, characterId: string): string {
+  return `/c/${encodeURIComponent(slug)}/characters/${encodeURIComponent(characterId)}`;
+}
+
+export function characterEditPath(slug: string, characterId: string): string {
+  return `/c/${encodeURIComponent(slug)}/characters/${encodeURIComponent(characterId)}/edit`;
 }
 
 export function parseRoute(pathname: string, search: string, hash: string): Route {
@@ -39,6 +56,33 @@ export function parseRoute(pathname: string, search: string, hash: string): Rout
   if (pathname === "/join" || pathname === "/join/") {
     const params = new URLSearchParams(search);
     return { kind: "home", inviteCode: (params.get("code") ?? "").trim().toUpperCase() };
+  }
+  const charNewMatch = /^\/c\/([^/]+)\/characters\/new\/?$/.exec(pathname);
+  if (charNewMatch) {
+    return {
+      kind: "campaign",
+      slug: decodeURIComponent(charNewMatch[1]!),
+      section: "company",
+      characterRoute: { mode: "new" },
+    };
+  }
+  const charEditMatch = /^\/c\/([^/]+)\/characters\/([^/]+)\/edit\/?$/.exec(pathname);
+  if (charEditMatch) {
+    return {
+      kind: "campaign",
+      slug: decodeURIComponent(charEditMatch[1]!),
+      section: "company",
+      characterRoute: { mode: "edit", characterId: decodeURIComponent(charEditMatch[2]!) },
+    };
+  }
+  const charSheetMatch = /^\/c\/([^/]+)\/characters\/([^/]+)\/?$/.exec(pathname);
+  if (charSheetMatch) {
+    return {
+      kind: "campaign",
+      slug: decodeURIComponent(charSheetMatch[1]!),
+      section: "company",
+      characterRoute: { mode: "sheet", characterId: decodeURIComponent(charSheetMatch[2]!) },
+    };
   }
   const campMatch = /^\/c\/([^/]+)(?:\/([^/]+))?\/?$/.exec(pathname);
   if (campMatch) {
@@ -116,12 +160,25 @@ export function App() {
   }
 
   if (route.kind === "campaign") {
+    const meta = (session.user.user_metadata ?? {}) as Record<string, unknown>;
+    const displayName =
+      (typeof meta.display_name === "string" && meta.display_name.trim()) ||
+      (typeof meta.full_name === "string" && meta.full_name.trim()) ||
+      (typeof meta.name === "string" && meta.name.trim()) ||
+      session.user.email?.split("@")[0] ||
+      "Traveller";
     return (
       <CampaignWorkspacePage
         slug={route.slug}
         userId={session.user.id}
+        userEmail={session.user.email ?? ""}
+        userDisplayName={displayName}
         activeSection={route.section}
+        characterRoute={route.characterRoute}
         onSelectSection={(section) => navigate(campaignSectionPath(route.slug, section))}
+        onOpenCharacterCreator={() => navigate(characterCreatePath(route.slug))}
+        onOpenCharacterSheet={(characterId) => navigate(characterSheetPath(route.slug, characterId))}
+        onEditCharacterChoices={(characterId) => navigate(characterEditPath(route.slug, characterId))}
         onBack={() => navigate("/")}
       />
     );

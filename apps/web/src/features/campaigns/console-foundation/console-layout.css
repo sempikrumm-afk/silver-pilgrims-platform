@@ -27,6 +27,14 @@
   background: #171918;
 }
 
+.console-shell > .console-character-panel {
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  overflow-y: auto;
+  background: #0c120e;
+}
+
 .console-shell > .console-placeholder-panel {
   min-width: 0;
   overflow-y: auto;

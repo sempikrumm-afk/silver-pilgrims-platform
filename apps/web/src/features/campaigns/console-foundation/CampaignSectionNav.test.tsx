@@ -8,7 +8,13 @@ vi.mock("leaflet", () => ({ default: {} }));
 
 import { CampaignSectionNav, isCampaignSectionKey } from "./CampaignSectionNav";
 import { hasLoremasterConsoleAccess } from "./console-access";
-import { campaignSectionPath, parseRoute } from "../../../app/App";
+import {
+  campaignSectionPath,
+  characterCreatePath,
+  characterEditPath,
+  characterSheetPath,
+  parseRoute,
+} from "../../../app/App";
 
 describe("Loremaster Console access", () => {
   it("allows owners and authorized Loremasters", () => {
@@ -117,10 +123,56 @@ describe("Campaign route parsing", () => {
     });
   });
 
-  it("builds canonical campaign section paths", () => {
+  it("parses character creator, sheet, and edit sub-routes", () => {
+    expect(parseRoute("/c/the-silver-pilgrims/characters/new", "", "")).toEqual({
+      kind: "campaign",
+      slug: "the-silver-pilgrims",
+      section: "company",
+      characterRoute: { mode: "new" },
+    });
+    expect(parseRoute("/c/the-silver-pilgrims/characters/new/", "", "")).toEqual({
+      kind: "campaign",
+      slug: "the-silver-pilgrims",
+      section: "company",
+      characterRoute: { mode: "new" },
+    });
+    expect(parseRoute("/c/the-silver-pilgrims/characters/550e8400-e29b-41d4-a716-446655440001", "", "")).toEqual({
+      kind: "campaign",
+      slug: "the-silver-pilgrims",
+      section: "company",
+      characterRoute: { mode: "sheet", characterId: "550e8400-e29b-41d4-a716-446655440001" },
+    });
+    expect(parseRoute("/c/the-silver-pilgrims/characters/550e8400-e29b-41d4-a716-446655440001/", "", "")).toEqual({
+      kind: "campaign",
+      slug: "the-silver-pilgrims",
+      section: "company",
+      characterRoute: { mode: "sheet", characterId: "550e8400-e29b-41d4-a716-446655440001" },
+    });
+    expect(parseRoute("/c/the-silver-pilgrims/characters/550e8400-e29b-41d4-a716-446655440001/edit", "", "")).toEqual({
+      kind: "campaign",
+      slug: "the-silver-pilgrims",
+      section: "company",
+      characterRoute: { mode: "edit", characterId: "550e8400-e29b-41d4-a716-446655440001" },
+    });
+    expect(parseRoute("/c/the-silver-pilgrims/characters/hero%20one/edit/", "", "")).toEqual({
+      kind: "campaign",
+      slug: "the-silver-pilgrims",
+      section: "company",
+      characterRoute: { mode: "edit", characterId: "hero one" },
+    });
+  });
+
+  it("builds canonical campaign section and character paths", () => {
     expect(campaignSectionPath("the-silver-pilgrims", "company")).toBe("/c/the-silver-pilgrims");
     expect(campaignSectionPath("the-silver-pilgrims", "world-atlas")).toBe(
       "/c/the-silver-pilgrims/world-atlas",
+    );
+    expect(characterCreatePath("the-silver-pilgrims")).toBe("/c/the-silver-pilgrims/characters/new");
+    expect(characterSheetPath("the-silver-pilgrims", "abc-123")).toBe(
+      "/c/the-silver-pilgrims/characters/abc-123",
+    );
+    expect(characterEditPath("the-silver-pilgrims", "abc-123")).toBe(
+      "/c/the-silver-pilgrims/characters/abc-123/edit",
     );
   });
 

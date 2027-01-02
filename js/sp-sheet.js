@@ -133,6 +133,11 @@
     "Lvl 6: Death."
   ];
 
+  function mountSheet(opts) {
+  const mountOpts = (opts && typeof opts === "object") ? opts : {};
+  const STORE = mountOpts.store || window.SPStore;
+  const themeRoot = mountOpts.rootEl || document.body;
+  let disposed = false, pendingReqTimer = null;
   let currentChar = null, session = null, canEdit = false;
   let manageTab = "appearance", actionFilter = "all", invFilter = "all", featFilter = "all", bgSub = "journey", manageGearOpen = false;
   let saveTimer = null, pendingCtxRoll = null, pendingCritWeapon = null;
@@ -225,7 +230,7 @@
   }
 
   function ensureSheetDefaults(char){
-    const starter=SPStore.createStarterCharacter();
+    const starter=STORE.createStarterCharacter();
     char.sheet=Object.assign({},starter.sheet,char.sheet||{});
     char.sheet.abilities=Object.assign({},starter.sheet.abilities,char.sheet.abilities||{});
     char.sheet.savingThrows=Object.assign({},starter.sheet.savingThrows,char.sheet.savingThrows||{});
@@ -383,7 +388,7 @@
 
   // ----- Loremaster approval -----
   function isLoremaster(){return Boolean(session&&session.role==="lorekeeper");}
-  async function freshCharacter(){return (await SPStore.listCharacters()).find(function(c){return c.id===currentChar.id;});}
+  async function freshCharacter(){return (await STORE.listCharacters()).find(function(c){return c.id===currentChar.id;});}
   function requestChange(patch,kind){
     currentChar.sheet.pendingChange={at:new Date().toISOString(),kind:kind,patch:patch,lines:SPChanges.summary(patch)};
     currentChar.sheet.lastDecision="";
@@ -420,6 +425,7 @@
     if(action!=="dismiss"){
       // Work from the newest copy so play since the request is kept.
       const fresh=await freshCharacter();
+      if(disposed)return;
       if(fresh){currentChar=fresh;ensureSheetDefaults(currentChar);}
     }
     const pending=currentChar.sheet.pendingChange;
@@ -433,22 +439,25 @@
 
   let savedRequest=""; // the request already stored on the server, if any
   function queueSave(){
-    if(!canEdit)return;
-    document.getElementById("saveStatus").textContent="Saving…";
+    if(disposed||!canEdit)return;
+    const statusEl=document.getElementById("saveStatus");
+    if(statusEl)statusEl.textContent="Saving…";
     clearTimeout(saveTimer);
     saveTimer=setTimeout(async function(){
+      if(disposed)return;
       try{
         // Don't overwrite the Loremaster's answer with an old copy of the sheet.
         const waiting=(currentChar.sheet.pendingChange||{}).at;
         if(waiting&&waiting===savedRequest&&!isLoremaster()){
           const fresh=await freshCharacter();
+          if(disposed)return;
           if(fresh&&!(fresh.sheet||{}).pendingChange){
-            currentChar=fresh;renderAll();document.getElementById("saveStatus").textContent="Updated";
+            currentChar=fresh;renderAll();const el=document.getElementById("saveStatus");if(el)el.textContent="Updated";
             openModal("Your Loremaster Answered","<p>Your sheet has been refreshed. Please repeat the last thing you did.</p>");return;
           }
         }
-        currentChar.sheet.ac=computeAc().ac;await SPStore.saveCharacter(currentChar);savedRequest=waiting||"";document.getElementById("saveStatus").textContent="Saved";}
-      catch(_){document.getElementById("saveStatus").textContent="Save error";}
+        currentChar.sheet.ac=computeAc().ac;await STORE.saveCharacter(currentChar);if(disposed)return;savedRequest=waiting||"";const el=document.getElementById("saveStatus");if(el)el.textContent="Saved";if(mountOpts.onCharacterSaved)mountOpts.onCharacterSaved(currentChar);}
+      catch(_){if(!disposed){const el=document.getElementById("saveStatus");if(el)el.textContent="Save error";}}
     },350);
   }
 
@@ -675,12 +684,13 @@
   }
 
   function showRollToast(title,total,breakdown,tagText,extraHtml){
+    if(disposed)return;
     document.getElementById("rollTitle").innerHTML=esc(currentChar.name+" · "+title)+(tagText?'<span class="crit-tag">'+esc(tagText)+'</span>':'');
     document.getElementById("rollTotal").textContent=String(total);
     document.getElementById("rollBreakdown").textContent=breakdown;
     document.getElementById("rollExtraAction").innerHTML=extraHtml||"";
     document.getElementById("rollToast").hidden=false;
-    SPStore.postTableEvent("roll",{character:currentChar.name,title:title,total:total,breakdown:breakdown}).catch(function(){});
+    STORE.postTableEvent("roll",{character:currentChar.name,title:title,total:total,breakdown:breakdown}).catch(function(){});
   }
 
   function openModal(title,htmlContent,actions){
@@ -1140,7 +1150,7 @@
           const patch=SPChanges.diff(before,currentChar);
           currentChar.level=before.level;
           Object.keys(s).forEach(function(k){delete s[k];}); Object.assign(s,before.sheet);
-          setTimeout(function(){requestChange(patch,"Level "+nextLvl);},0);
+          pendingReqTimer=setTimeout(function(){if(!disposed)requestChange(patch,"Level "+nextLvl);},0);
           return;
         }
         queueSave(); renderAll();
@@ -1536,20 +1546,22 @@
     function pb2Safe(){return profBonus();}
 
     if(canEdit){
-      SPStore.getCampaignState().then(function(st){
+      STORE.getCampaignState().then(function(st){
+        if(disposed)return;
         const poolEl=document.getElementById("fellowshipPoolVal");
         if(poolEl)poolEl.textContent=String(Number(st&&st.fellowshipPool||0));
       }).catch(function(){
+        if(disposed)return;
         const poolEl=document.getElementById("fellowshipPoolVal");
         if(poolEl)poolEl.textContent="?";
       });
       const poolSpend=document.getElementById("poolSpendBtn");
       if(poolSpend)poolSpend.addEventListener("click",function(){
-        SPStore.updateFellowshipPool(-1,currentChar.name+" spent a Fellowship point").then(function(st){renderAll();}).catch(function(err){showRollToast("Fellowship Pool","—",err.message);});
+        STORE.updateFellowshipPool(-1,currentChar.name+" spent a Fellowship point").then(function(){if(!disposed)renderAll();}).catch(function(err){if(!disposed)showRollToast("Fellowship Pool","—",err.message);});
       });
       const poolGain=document.getElementById("poolGainBtn");
       if(poolGain)poolGain.addEventListener("click",function(){
-        SPStore.updateFellowshipPool(1,currentChar.name+" added a Fellowship point").then(function(st){renderAll();}).catch(function(err){showRollToast("Fellowship Pool","—",err.message);});
+        STORE.updateFellowshipPool(1,currentChar.name+" added a Fellowship point").then(function(){if(!disposed)renderAll();}).catch(function(err){if(!disposed)showRollToast("Fellowship Pool","—",err.message);});
       });
     }
 
@@ -1754,13 +1766,14 @@
   }
 
   function renderAll(){
+    if(disposed||!currentChar)return;
     ensureSheetDefaults(currentChar);
     renderGearBrowser();
     ensureShopControls();
     const s=currentChar.sheet, pb=profBonus(), exh=Math.max(0,Math.min(6,Number(s.exhaustion||0)));
     const shad=getShadowState(), enc=getEncumbranceState();
-    document.body.setAttribute("data-bg",s.bgTheme||"mirkwood-night");
-    document.body.setAttribute("data-outline",s.outlineTheme||"lorien-gold");
+    themeRoot.setAttribute("data-bg",s.bgTheme||"mirkwood-night");
+    themeRoot.setAttribute("data-outline",s.outlineTheme||"lorien-gold");
     document.getElementById("portraitWrap").setAttribute("data-frame",s.portraitFrame||"silver-ring");
     document.getElementById("accessBadge").textContent=canEdit?"Owner / LM Editable":"View Only";
     document.getElementById("activeCompanyBadge").hidden=!currentChar.is_active_company;
@@ -2240,7 +2253,7 @@
     else if(go==="short")click("shortRestBtn");
     else if(go==="long")click("longRestBtn");
     else if(go==="level"){drawer.hidden=true;openLevelUpWizard();}
-    else if(go==="choices"){if(!changeIsWaiting())window.location.href="create.html?edit=1&id="+encodeURIComponent(currentChar.id);else drawer.hidden=true;}
+    else if(go==="choices"){if(!changeIsWaiting()){if(mountOpts.onEditChoices)mountOpts.onEditChoices(currentChar.id);else window.location.href="create.html?edit=1&id="+encodeURIComponent(currentChar.id);}else drawer.hidden=true;}
     else if(go==="gear"){drawer.hidden=true;document.querySelector('[data-tab="inventory"]').click();if(!manageGearOpen)document.getElementById("manageGearToggleBtn").click();document.getElementById("manageGearDrawer").scrollIntoView({block:"nearest"});}
     else{manageTab=go;renderManageDrawerBody();}
   });
@@ -2477,7 +2490,8 @@
     menu.style.top=Math.min(window.innerHeight-135,e.clientY)+"px";
   });
   document.getElementById("rollCtxMenu").addEventListener("click",function(e){const b=e.target.closest("[data-ctx-mode]");if(!b||!pendingCtxRoll)return;executeRoll(pendingCtxRoll,b.dataset.ctxMode);pendingCtxRoll=null;this.hidden=true;});
-  document.addEventListener("click",function(e){if(!e.target.closest("#rollCtxMenu"))document.getElementById("rollCtxMenu").hidden=true;});
+  const onDocClick=function(e){const menu=document.getElementById("rollCtxMenu");if(menu&&!e.target.closest("#rollCtxMenu"))menu.hidden=true;};
+  document.addEventListener("click",onDocClick);
 
   document.getElementById("gearSearch").addEventListener("input",renderGearBrowser);
   document.getElementById("manageGearDrawer").addEventListener("click",function(e){
@@ -2509,16 +2523,40 @@
   document.getElementById("closeToastBtn").addEventListener("click",function(){document.getElementById("rollToast").hidden=true;});
   document.getElementById("sheetModal").addEventListener("click",function(e){if(e.target===this)closeModal();});
 
+  function bindFallbackHubLinks(container){
+    if(!mountOpts.onBackToCompany)return;
+    container.querySelectorAll('a[href="hub.html"]').forEach(function(link){
+      link.addEventListener("click",function(e){e.preventDefault();mountOpts.onBackToCompany();});
+    });
+  }
+
   async function boot(){
-    session=await SPStore.getSession();
-    if(!session){document.getElementById("loadingBox").innerHTML='<div class="panel carved">Please <a class="nav-btn primary" href="hub.html">Sign In at Campaign Hub</a> first.</div>';return;}
-    const params=new URLSearchParams(window.location.search), wantedId=params.get("id"), list=await SPStore.listCharacters();
+    session=await STORE.getSession();
+    if(disposed)return;
+    const loadingBox=document.getElementById("loadingBox");
+    if(!session){loadingBox.innerHTML='<div class="panel carved">Please <a class="nav-btn primary" href="hub.html">Sign In at Campaign Hub</a> first.</div>';bindFallbackHubLinks(loadingBox);return;}
+    const params=new URLSearchParams(window.location.search);
+    const wantedId=mountOpts.characterId!==undefined?mountOpts.characterId:params.get("id");
+    const list=await STORE.listCharacters();
+    if(disposed)return;
     currentChar=(wantedId&&list.find(function(c){return c.id===wantedId;}))||list.find(function(c){return c.owner_id===session.userId;})||list[0]||null;
-    if(!currentChar){document.getElementById("loadingBox").innerHTML='<div class="panel carved">No character found yet. <a class="nav-btn primary" href="hub.html">Return to Campaign Hub</a> to create one.</div>';return;}
+    if(!currentChar){loadingBox.innerHTML='<div class="panel carved">No character found yet. <a class="nav-btn primary" href="hub.html">Return to Campaign Hub</a> to create one.</div>';bindFallbackHubLinks(loadingBox);return;}
     canEdit=currentChar.owner_id===session.userId||session.role==="lorekeeper";
     savedRequest=((currentChar.sheet||{}).pendingChange||{}).at||"";
-    document.getElementById("loadingBox").hidden=true; document.getElementById("sheetMain").hidden=false;
+    loadingBox.hidden=true; document.getElementById("sheetMain").hidden=false;
     renderAll();
   }
-  boot().catch(function(err){document.getElementById("loadingBox").innerHTML='<div class="panel carved">Could not load sheet: '+esc(err.message)+'</div>';});
+  boot().catch(function(err){if(!disposed){const lb=document.getElementById("loadingBox");if(lb)lb.innerHTML='<div class="panel carved">Could not load sheet: '+esc(err.message)+'</div>';}});
+  return function cleanup(){
+    disposed=true;
+    clearTimeout(saveTimer);
+    clearTimeout(pendingReqTimer);
+    document.removeEventListener("click",onDocClick);
+    document.querySelectorAll('canvas[style*="z-index:3500"]').forEach(function(el){if(el.parentNode)el.parentNode.removeChild(el);});
+  };
+  }
+  window.SPMountSheet = mountSheet;
+  if(!window.__SP_DEFER_AUTO_MOUNT__){
+    mountSheet();
+  }
 })();

@@ -1,10 +1,10 @@
-import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { inviteCodeSchema, type NormalizedPoint } from "@silver-pilgrims/domain";
 import { supabase } from "../../lib/supabase";
 import { deleteAssetBestEffort, getSignedAssetUrls, uploadMapAsset, uploadPortraitAsset } from "../../lib/storage";
 import { extractEdgeFunctionError, generateReadableInviteCode } from "../../lib/errors";
-import { preparePortraitFile, type PreparedPortrait } from "../../lib/portrait";
+import { preparePortraitFile } from "../../lib/portrait";
 import {
   exportCampaignBackupZip,
   restoreBackupIntoNewCampaign,
@@ -18,10 +18,12 @@ import type {
   DisplayDeviceRow,
   MapRow,
   MapTokenRow,
-  OptionCatalogRow,
 } from "../../lib/types";
+import type { CharacterRoute } from "../../app/App";
 import { MapCanvas } from "../../components/MapCanvas";
 import { AtlasPrototypePage } from "../atlas-prototype/AtlasPrototypePage";
+import { CharacterCreatorView } from "../characters/CharacterCreatorView";
+import { CharacterSheetView } from "../characters/CharacterSheetView";
 import {
   CampaignSectionNav,
   isPlayerSafeSection,
@@ -33,8 +35,14 @@ import "./console-foundation/console-layout.css";
 interface CampaignWorkspacePageProps {
   slug: string;
   userId: string;
+  userEmail: string;
+  userDisplayName: string;
   activeSection: CampaignSectionKey;
+  characterRoute?: CharacterRoute;
   onSelectSection: (section: CampaignSectionKey) => void;
+  onOpenCharacterCreator: () => void;
+  onOpenCharacterSheet: (characterId: string) => void;
+  onEditCharacterChoices: (characterId: string) => void;
   onBack: () => void;
 }
 
@@ -64,24 +72,20 @@ const plannedSectionContent: Partial<Record<CampaignSectionKey, { title: string;
 export function CampaignWorkspacePage({
   slug,
   userId,
+  userEmail,
+  userDisplayName,
   activeSection: requestedSection,
+  characterRoute,
   onSelectSection,
+  onOpenCharacterCreator,
+  onOpenCharacterSheet,
+  onEditCharacterChoices,
   onBack,
 }: CampaignWorkspacePageProps) {
   const qc = useQueryClient();
   const [status, setStatus] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
   const [activeTableTab, setActiveTableTab] = useState<"map" | "displays" | "backups">("map");
 
-  // Character creation form state (minimal Phase 1/Stage 1 hero — full 7-step LOTR 5E creator arrives Stage 5)
-  const [heroName, setHeroName] = useState("");
-  const [heroCulture, setHeroCulture] = useState("");
-  const [heroCalling, setHeroCalling] = useState("");
-  const [heroFeatures, setHeroFeatures] = useState<string[]>([]);
-  const [heroBio, setHeroBio] = useState("");
-  const [preparedPortrait, setPreparedPortrait] = useState<PreparedPortrait | null>(null);
-  const [portraitBusy, setPortraitBusy] = useState(false);
-  const [portraitStatus, setPortraitStatus] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
-  const portraitInputRef = useRef<HTMLInputElement | null>(null);
   const replaceInputRef = useRef<HTMLInputElement | null>(null);
   const [replacingCharId, setReplacingCharId] = useState<string | null>(null);
 
@@ -106,13 +110,6 @@ export function CampaignWorkspacePage({
   const membersChannelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
   const tvChannelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
   const lmChannelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
-
-  // Clean up object URLs on unmount/change
-  useEffect(() => {
-    return () => {
-      if (preparedPortrait?.previewUrl) URL.revokeObjectURL(preparedPortrait.previewUrl);
-    };
-  }, [preparedPortrait]);
 
   const { data: campaign, isLoading: campLoading } = useQuery({
     queryKey: ["campaign", slug],
@@ -151,15 +148,6 @@ export function CampaignWorkspacePage({
   const isLm = hasLoremasterConsoleAccess(myRole);
   const activeSection: CampaignSectionKey =
     isLm || isPlayerSafeSection(requestedSection) ? requestedSection : "company";
-
-  const { data: options = [] } = useQuery({
-    queryKey: ["phase1-options"],
-    queryFn: async () => {
-      const { data, error } = await supabase.from("phase1_option_catalog").select("*").order("sort_order");
-      if (error) throw error;
-      return (data ?? []) as OptionCatalogRow[];
-    },
-  });
 
   const { data: characters = [] } = useQuery({
     queryKey: ["characters", campaignId],
@@ -321,73 +309,6 @@ export function CampaignWorkspacePage({
     membersChannelRef.current?.send({ type: "broadcast", event, payload });
     // Only send to the CURRENT active TV version topic (old revoked versions stay completely silent!).
     tvChannelRef.current?.send({ type: "broadcast", event, payload });
-  }
-
-  const cultures = options.filter((o) => o.option_type === "heroic_culture");
-  const callings = options.filter((o) => o.option_type === "calling");
-  const features = options.filter((o) => o.option_type === "distinctive_feature");
-
-  async function handleSelectNewPortrait(file: File | null) {
-    setPortraitStatus(null);
-    if (preparedPortrait?.previewUrl) URL.revokeObjectURL(preparedPortrait.previewUrl);
-    if (!file) {
-      setPreparedPortrait(null);
-      return;
-    }
-    setPortraitBusy(true);
-    try {
-      const prepared = await preparePortraitFile(file);
-      setPreparedPortrait(prepared);
-      const sizeKb = Math.round(prepared.outputBytes / 1024);
-      setPortraitStatus({
-        kind: "ok",
-        text: prepared.wasCompressed
-          ? `Ready: resized to ${prepared.width}×${prepared.height} (${sizeKb} KB).`
-          : `Ready: ${prepared.width}×${prepared.height} (${sizeKb} KB).`,
-      });
-    } catch (err) {
-      setPreparedPortrait(null);
-      if (portraitInputRef.current) portraitInputRef.current.value = "";
-      setPortraitStatus({ kind: "error", text: err instanceof Error ? err.message : "Could not read portrait image." });
-    } finally {
-      setPortraitBusy(false);
-    }
-  }
-
-  async function handleCreateHero(e: FormEvent) {
-    e.preventDefault();
-    if (!campaignId) return;
-    setStatus(null);
-    let uploadedAsset: AssetRow | null = null;
-    try {
-      if (preparedPortrait) {
-        uploadedAsset = await uploadPortraitAsset({ campaignId, userId, file: preparedPortrait.file });
-      }
-      const { error } = await supabase.rpc("create_character", {
-        p_campaign_id: campaignId,
-        p_name: heroName.trim(),
-        p_heroic_culture_label: heroCulture,
-        p_calling_label: heroCalling,
-        p_distinctive_features: heroFeatures,
-        p_bio_public: heroBio.trim(),
-        p_portrait_asset_id: uploadedAsset?.id ?? null,
-      });
-      if (error) throw error;
-      setHeroName("");
-      setHeroBio("");
-      setHeroFeatures([]);
-      if (preparedPortrait?.previewUrl) URL.revokeObjectURL(preparedPortrait.previewUrl);
-      setPreparedPortrait(null);
-      setPortraitStatus(null);
-      if (portraitInputRef.current) portraitInputRef.current.value = "";
-      await qc.invalidateQueries({ queryKey: ["characters", campaignId] });
-      await qc.invalidateQueries({ queryKey: ["assets", campaignId] });
-      setStatus({ kind: "ok", text: "Hero saved to the cloud database." });
-    } catch (err) {
-      // Compensating cleanup so failed RPC calls never leave orphaned Storage files/rows.
-      if (uploadedAsset) await deleteAssetBestEffort(uploadedAsset).catch(() => {});
-      setStatus({ kind: "error", text: err instanceof Error ? err.message : "Could not save hero." });
-    }
   }
 
   async function handleReplacePortraitSelected(file: File | null) {
@@ -763,6 +684,15 @@ export function CampaignWorkspacePage({
 
   const activeMapUrl = activeMap ? assetUrls.get(activeMap.image_asset_id) ?? null : null;
   const activeShareInvite = lastSavedInvite ? `${window.location.origin}/join?code=${encodeURIComponent(lastSavedInvite)}` : null;
+  const myOwnedCount = characters.filter((c) => c.owner_user_id === userId).length;
+  const atPlayerCap = !isLm && myOwnedCount >= 6;
+  const invalidateCharacters = () => {
+    if (campaignId) void qc.invalidateQueries({ queryKey: ["characters", campaignId] });
+  };
+  const backToCompanyRoster = () => {
+    invalidateCharacters();
+    onSelectSection("company");
+  };
 
   return (
     <div>
@@ -790,12 +720,46 @@ export function CampaignWorkspacePage({
 
       <div className="console-shell">
         <CampaignSectionNav
-          activeSection={activeSection}
+          activeSection={characterRoute ? "company" : activeSection}
           onSelect={onSelectSection}
           isLoremaster={isLm}
         />
 
-        {activeSection === "world-atlas" ? (
+        {characterRoute ? (
+          <main className="console-character-panel">
+            {!campaignId || !myRole ? (
+              <div className="page-container muted">Loading character workspace…</div>
+            ) : characterRoute.mode === "sheet" ? (
+              <CharacterSheetView
+                campaignId={campaignId}
+                userId={userId}
+                userEmail={userEmail}
+                displayName={userDisplayName}
+                role={myRole}
+                characterId={characterRoute.characterId}
+                onEditChoices={(id) => onEditCharacterChoices(id)}
+                onBackToCompany={backToCompanyRoster}
+                onDataChanged={invalidateCharacters}
+              />
+            ) : (
+              <CharacterCreatorView
+                campaignId={campaignId}
+                userId={userId}
+                userEmail={userEmail}
+                displayName={userDisplayName}
+                role={myRole}
+                characterId={characterRoute.mode === "edit" ? characterRoute.characterId : null}
+                editMode={characterRoute.mode === "edit"}
+                onOpenSheet={(id) => {
+                  invalidateCharacters();
+                  onOpenCharacterSheet(id);
+                }}
+                onBackToCompany={backToCompanyRoster}
+                onDataChanged={invalidateCharacters}
+              />
+            )}
+          </main>
+        ) : activeSection === "world-atlas" ? (
           <main className="console-atlas-panel">
             <AtlasPrototypePage embedded />
           </main>
@@ -850,7 +814,24 @@ export function CampaignWorkspacePage({
           {(!isLm || activeSection === "company") && (
             <div className="stack">
               <section className="card stack">
-                <h3>Company Roster ({characters.length})</h3>
+                <div className="row" style={{ justifyContent: "space-between", alignItems: "center" }}>
+                  <h3 style={{ margin: 0 }}>Company Roster ({characters.length})</h3>
+                  {!isLm && <span className="badge">{myOwnedCount} / 6</span>}
+                </div>
+                <button
+                  type="button"
+                  className="primary"
+                  disabled={atPlayerCap}
+                  title={atPlayerCap ? "You have reached the 6-character limit for this campaign." : "Launch the full LOTR 5E character creator"}
+                  onClick={onOpenCharacterCreator}
+                >
+                  + Create LOTR 5E Hero
+                </button>
+                {atPlayerCap && (
+                  <p className="muted" style={{ margin: 0 }}>
+                    You already own 6 characters in this campaign (maximum reached).
+                  </p>
+                )}
                 {characters.length === 0 ? (
                   <p className="muted">No heroes yet.</p>
                 ) : (
@@ -866,7 +847,20 @@ export function CampaignWorkspacePage({
                             <div className="portrait-thumb">{c.name.charAt(0).toUpperCase()}</div>
                           )}
                           <div style={{ minWidth: 0 }}>
-                            <strong>{c.name}</strong>
+                            <button
+                              type="button"
+                              style={{
+                                background: "none",
+                                border: 0,
+                                padding: 0,
+                                fontWeight: 700,
+                                textAlign: "left",
+                                color: "var(--gold-bright)",
+                              }}
+                              onClick={() => onOpenCharacterSheet(c.id)}
+                            >
+                              {c.name}
+                            </button>
                             <div className="muted">{c.heroic_culture_label} · {c.calling_label}</div>
                             <div className="muted">
                               Inspiration: {c.inspiration} · Exhaustion: {c.exhaustion_level} · Shadow: {c.total_shadow}
@@ -875,6 +869,9 @@ export function CampaignWorkspacePage({
                           </div>
                         </div>
                         <div className="stack" style={{ gap: 4 }}>
+                          <button type="button" className="primary small" onClick={() => onOpenCharacterSheet(c.id)}>
+                            Open Sheet
+                          </button>
                           {(isMine || isLm) && (
                             <>
                               <button type="button" className="small" disabled={c.inspiration < 1} onClick={() => handleSpendInspiration(c)}>
@@ -921,97 +918,6 @@ export function CampaignWorkspacePage({
                   </div>
                 </section>
               )}
-
-              <form onSubmit={handleCreateHero} className="card stack">
-                <h3>Create LOTR 5E Hero</h3>
-                <p className="muted">Stage 1 starter form. Full 7-step LOTR 5E creator &amp; 19-skill sheet arrive in Stage 5.</p>
-                <div>
-                  <label htmlFor="hero-name">Hero name</label>
-                  <input id="hero-name" value={heroName} onChange={(e) => setHeroName(e.target.value)} required />
-                </div>
-                <div>
-                  <label htmlFor="hero-culture">Heroic Culture</label>
-                  <select id="hero-culture" value={heroCulture} onChange={(e) => setHeroCulture(e.target.value)} required>
-                    <option value="">Choose Heroic Culture…</option>
-                    {cultures.map((o) => <option key={o.id} value={o.label}>{o.label}</option>)}
-                  </select>
-                </div>
-                <div>
-                  <label htmlFor="hero-calling">Calling</label>
-                  <select id="hero-calling" value={heroCalling} onChange={(e) => setHeroCalling(e.target.value)} required>
-                    <option value="">Choose Calling…</option>
-                    {callings.map((o) => <option key={o.id} value={o.label}>{o.label}</option>)}
-                  </select>
-                </div>
-                <div>
-                  <label>Distinctive Features</label>
-                  <div className="chip-grid">
-                    {features.map((f) => {
-                      const active = heroFeatures.includes(f.label);
-                      return (
-                        <button
-                          key={f.id}
-                          type="button"
-                          className={`chip ${active ? "selected" : ""}`}
-                          onClick={() =>
-                            setHeroFeatures((prev) =>
-                              active ? prev.filter((x) => x !== f.label) : [...prev, f.label].slice(0, 6),
-                            )
-                          }
-                        >
-                          {f.label}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-                <div className="stack" style={{ gap: 6 }}>
-                  <label htmlFor="hero-portrait">Character Portrait (PNG/JPEG/WebP, up to 10 MB — auto-resized to 512px)</label>
-                  <div className="row">
-                    {preparedPortrait ? (
-                      <img className="portrait-thumb" src={preparedPortrait.previewUrl} alt="Portrait preview" />
-                    ) : (
-                      <div className="portrait-thumb">?</div>
-                    )}
-                    <button
-                      type="button"
-                      className="small"
-                      disabled={portraitBusy}
-                      onClick={() => portraitInputRef.current?.click()}
-                    >
-                      {portraitBusy ? "Processing…" : preparedPortrait ? "Change Portrait" : "Choose Portrait Image"}
-                    </button>
-                    {preparedPortrait && (
-                      <button
-                        type="button"
-                        className="small danger"
-                        onClick={() => {
-                          URL.revokeObjectURL(preparedPortrait.previewUrl);
-                          setPreparedPortrait(null);
-                          setPortraitStatus(null);
-                          if (portraitInputRef.current) portraitInputRef.current.value = "";
-                        }}
-                      >
-                        Clear
-                      </button>
-                    )}
-                  </div>
-                  <input
-                    ref={portraitInputRef}
-                    id="hero-portrait"
-                    type="file"
-                    accept="image/png,image/jpeg,image/webp"
-                    style={{ display: "none" }}
-                    onChange={(e) => void handleSelectNewPortrait(e.target.files?.[0] ?? null)}
-                  />
-                  {portraitStatus && <div className={`status-banner ${portraitStatus.kind}`}>{portraitStatus.text}</div>}
-                </div>
-                <div>
-                  <label htmlFor="hero-bio">Public description (optional)</label>
-                  <textarea id="hero-bio" value={heroBio} onChange={(e) => setHeroBio(e.target.value)} />
-                </div>
-                <button type="submit" className="primary" disabled={portraitBusy}>Save Hero</button>
-              </form>
             </div>
           )}
 
