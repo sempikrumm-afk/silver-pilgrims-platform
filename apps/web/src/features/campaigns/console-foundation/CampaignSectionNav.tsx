@@ -11,13 +11,33 @@ export type CampaignSectionKey =
   | "chronicle"
   | "table-display";
 
+export const CAMPAIGN_SECTION_KEYS: CampaignSectionKey[] = [
+  "world-atlas",
+  "company",
+  "journeys",
+  "councils",
+  "workshop",
+  "encounters",
+  "chronicle",
+  "table-display",
+];
+
+export function isCampaignSectionKey(value: string): value is CampaignSectionKey {
+  return (CAMPAIGN_SECTION_KEYS as string[]).includes(value);
+}
+
+export function isPlayerSafeSection(section: CampaignSectionKey): boolean {
+  return section === "world-atlas" || section === "company" || section === "journeys";
+}
+
 type CampaignSectionNavProps = {
   activeSection: CampaignSectionKey;
   onSelect: (section: CampaignSectionKey) => void;
+  isLoremaster?: boolean;
 };
 
 const sections: { key: CampaignSectionKey; label: string; planned?: boolean }[] = [
-  { key: "world-atlas", label: "World Atlas", planned: true },
+  { key: "world-atlas", label: "World Atlas" },
   { key: "company", label: "Company" },
   { key: "journeys", label: "Journeys", planned: true },
   { key: "councils", label: "Councils", planned: true },
@@ -27,7 +47,14 @@ const sections: { key: CampaignSectionKey; label: string; planned?: boolean }[] 
   { key: "table-display", label: "Table Display" },
 ];
 
-export function CampaignSectionNav({ activeSection, onSelect }: CampaignSectionNavProps) {
+const playerSections = sections.filter(({ key }) => isPlayerSafeSection(key));
+
+export function CampaignSectionNav({
+  activeSection,
+  onSelect,
+  isLoremaster = true,
+}: CampaignSectionNavProps) {
+  const visibleSections = isLoremaster ? sections : playerSections;
   function handleKeyDown(event: KeyboardEvent<HTMLElement>) {
     if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
     const items = Array.from(
@@ -63,7 +90,7 @@ export function CampaignSectionNav({ activeSection, onSelect }: CampaignSectionN
         <span className="campaign-section-nav__caption">The Silver Pilgrims</span>
       </div>
       <ul className="campaign-section-nav__list">
-        {sections.map(({ key, label, planned }, index) => (
+        {visibleSections.map(({ key, label, planned }, index) => (
           <li className="campaign-section-nav__entry" key={key}>
             <button
               className={`campaign-section-nav__item${activeSection === key ? " is-active" : ""}${planned ? " is-planned" : ""}`}

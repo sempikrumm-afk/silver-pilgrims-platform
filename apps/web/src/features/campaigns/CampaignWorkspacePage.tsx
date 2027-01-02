@@ -21,21 +21,24 @@ import type {
   OptionCatalogRow,
 } from "../../lib/types";
 import { MapCanvas } from "../../components/MapCanvas";
-import { CampaignSectionNav, type CampaignSectionKey } from "./console-foundation/CampaignSectionNav";
+import { AtlasPrototypePage } from "../atlas-prototype/AtlasPrototypePage";
+import {
+  CampaignSectionNav,
+  isPlayerSafeSection,
+  type CampaignSectionKey,
+} from "./console-foundation/CampaignSectionNav";
 import { hasLoremasterConsoleAccess, type CampaignMemberRole } from "./console-foundation/console-access";
 import "./console-foundation/console-layout.css";
 
 interface CampaignWorkspacePageProps {
   slug: string;
   userId: string;
+  activeSection: CampaignSectionKey;
+  onSelectSection: (section: CampaignSectionKey) => void;
   onBack: () => void;
 }
 
 const plannedSectionContent: Partial<Record<CampaignSectionKey, { title: string; description: string }>> = {
-  "world-atlas": {
-    title: "World Atlas",
-    description: "Shared Middle-earth reference geography and campaign map layers are planned. Atlas data is not loaded in this foundation.",
-  },
   journeys: {
     title: "Journeys",
     description: "Journey planning and active-Journey state are not available yet.",
@@ -58,10 +61,15 @@ const plannedSectionContent: Partial<Record<CampaignSectionKey, { title: string;
   },
 };
 
-export function CampaignWorkspacePage({ slug, userId, onBack }: CampaignWorkspacePageProps) {
+export function CampaignWorkspacePage({
+  slug,
+  userId,
+  activeSection: requestedSection,
+  onSelectSection,
+  onBack,
+}: CampaignWorkspacePageProps) {
   const qc = useQueryClient();
   const [status, setStatus] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
-  const [activeSection, setActiveSection] = useState<CampaignSectionKey>("company");
   const [activeTableTab, setActiveTableTab] = useState<"map" | "displays" | "backups">("map");
 
   // Character creation form state (minimal Phase 1/Stage 1 hero — full 7-step LOTR 5E creator arrives Stage 5)
@@ -141,6 +149,8 @@ export function CampaignWorkspacePage({ slug, userId, onBack }: CampaignWorkspac
   });
 
   const isLm = hasLoremasterConsoleAccess(myRole);
+  const activeSection: CampaignSectionKey =
+    isLm || isPlayerSafeSection(requestedSection) ? requestedSection : "company";
 
   const { data: options = [] } = useQuery({
     queryKey: ["phase1-options"],
@@ -778,12 +788,18 @@ export function CampaignWorkspacePage({ slug, userId, onBack }: CampaignWorkspac
         </div>
       </header>
 
-      <div className={isLm ? "console-shell" : undefined}>
-        {isLm && (
-          <CampaignSectionNav activeSection={activeSection} onSelect={setActiveSection} />
-        )}
+      <div className="console-shell">
+        <CampaignSectionNav
+          activeSection={activeSection}
+          onSelect={onSelectSection}
+          isLoremaster={isLm}
+        />
 
-        {isLm && plannedSectionContent[activeSection] ? (
+        {activeSection === "world-atlas" ? (
+          <main className="console-atlas-panel">
+            <AtlasPrototypePage embedded />
+          </main>
+        ) : plannedSectionContent[activeSection] ? (
           <main className="console-placeholder-panel">
             <section className="card stack">
               <div className="eyebrow">Planned section</div>
@@ -793,7 +809,7 @@ export function CampaignWorkspacePage({ slug, userId, onBack }: CampaignWorkspac
             </section>
           </main>
         ) : (
-        <div className={isLm ? "workspace-layout console-detail-layout" : "workspace-layout"}>
+        <div className="workspace-layout console-detail-layout">
         <aside className="workspace-sidebar stack">
           {status && <div className={`status-banner ${status.kind}`}>{status.text}</div>}
           {assetSignError && (
@@ -802,13 +818,6 @@ export function CampaignWorkspacePage({ slug, userId, onBack }: CampaignWorkspac
             </div>
           )}
 
-          {!isLm && (
-            <div className="row">
-              <button type="button" className="primary small" onClick={() => setActiveSection("company")}>
-                Company
-              </button>
-            </div>
-          )}
           {isLm && activeSection === "table-display" && (
             <div className="row" role="group" aria-label="Table Display tools">
               <button

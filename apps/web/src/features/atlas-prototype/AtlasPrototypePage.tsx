@@ -2,7 +2,11 @@ import { useEffect, useRef } from "react";
 import { mountAtlasPrototype } from "./atlas-engine";
 import "./atlas-prototype.css";
 
-export function AtlasPrototypePage() {
+type AtlasPrototypePageProps = {
+  embedded?: boolean;
+};
+
+export function AtlasPrototypePage({ embedded = false }: AtlasPrototypePageProps) {
   const rootRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -11,7 +15,7 @@ export function AtlasPrototypePage() {
   }, []);
 
   return (
-    <div className="atlas-prototype-root" ref={rootRef}>
+    <div className={embedded ? "atlas-prototype-root is-embedded" : "atlas-prototype-root"} ref={rootRef}>
       <header className="atlas-prototype-header">
         <div>
           <div className="eyebrow">ADVENTURES OF THE SILVER PILGRIMS</div>

@@ -6,15 +6,24 @@ import { CampaignHubPage } from "../features/campaigns/CampaignHubPage";
 import { CampaignWorkspacePage } from "../features/campaigns/CampaignWorkspacePage";
 import { TableDisplayPage } from "../features/table-display/TableDisplayPage";
 import { AtlasPrototypePage } from "../features/atlas-prototype/AtlasPrototypePage";
+import {
+  isCampaignSectionKey,
+  type CampaignSectionKey,
+} from "../features/campaigns/console-foundation/CampaignSectionNav";
 
 type Route =
   | { kind: "home"; inviteCode?: string }
   | { kind: "tv"; token: string }
-  | { kind: "campaign"; slug: string }
+  | { kind: "campaign"; slug: string; section: CampaignSectionKey }
   | { kind: "legacy-table"; slug: string }
   | { kind: "atlas-prototype" };
 
-function parseRoute(pathname: string, search: string, hash: string): Route {
+export function campaignSectionPath(slug: string, section: CampaignSectionKey): string {
+  const base = `/c/${encodeURIComponent(slug)}`;
+  return section === "company" ? base : `${base}/${section}`;
+}
+
+export function parseRoute(pathname: string, search: string, hash: string): Route {
   if (import.meta.env.DEV && (pathname === "/atlas-prototype" || pathname === "/atlas-prototype/")) {
     return { kind: "atlas-prototype" };
   }
@@ -31,8 +40,15 @@ function parseRoute(pathname: string, search: string, hash: string): Route {
     const params = new URLSearchParams(search);
     return { kind: "home", inviteCode: (params.get("code") ?? "").trim().toUpperCase() };
   }
-  const campMatch = /^\/c\/([^/]+)\/?$/.exec(pathname);
-  if (campMatch) return { kind: "campaign", slug: decodeURIComponent(campMatch[1]!) };
+  const campMatch = /^\/c\/([^/]+)(?:\/([^/]+))?\/?$/.exec(pathname);
+  if (campMatch) {
+    const rawSection = campMatch[2] ? decodeURIComponent(campMatch[2]) : "";
+    return {
+      kind: "campaign",
+      slug: decodeURIComponent(campMatch[1]!),
+      section: isCampaignSectionKey(rawSection) ? rawSection : "company",
+    };
+  }
   return { kind: "home" };
 }
 
@@ -104,6 +120,8 @@ export function App() {
       <CampaignWorkspacePage
         slug={route.slug}
         userId={session.user.id}
+        activeSection={route.section}
+        onSelectSection={(section) => navigate(campaignSectionPath(route.slug, section))}
         onBack={() => navigate("/")}
       />
     );

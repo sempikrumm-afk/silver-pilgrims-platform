@@ -19,6 +19,14 @@
   grid-template-columns: minmax(320px, 380px) minmax(0, 1fr);
 }
 
+.console-shell > .console-atlas-panel {
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  overflow: hidden;
+  background: #171918;
+}
+
 .console-shell > .console-placeholder-panel {
   min-width: 0;
   overflow-y: auto;
@@ -60,6 +68,11 @@
     grid-template-rows: auto 55vh;
     height: auto;
     overflow: visible;
+  }
+
+  .console-shell > .console-atlas-panel {
+    height: 65vh;
+    min-height: 65vh;
   }
 
   .console-shell > .workspace-layout > .workspace-sidebar {
