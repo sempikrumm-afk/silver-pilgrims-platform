@@ -138,3 +138,78 @@ export interface DisplayDeviceRow {
   token_version?: number;
   created_at: string;
 }
+
+export type AtlasMapKey = "world" | "dolAmroth";
+
+export interface AtlasPlaceRecord {
+  id: string;
+  campaign_id: string;
+  map_key: AtlasMapKey;
+  built_in_key: string | null;
+  name: string;
+  category: string;
+  location_type: string | null;
+  safe_haven_status: string | null;
+  canon_status: string;
+  x: number | null;
+  y: number | null;
+  hex_q: number | null;
+  hex_r: number | null;
+  description: string;
+  visibility: Visibility;
+  is_hidden_built_in: boolean;
+  target_map: string | null;
+  reference_map_url: string | null;
+  reference_map_title: string | null;
+  google_doc_url: string | null;
+  google_doc_title: string | null;
+  created_by: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface AtlasPlacePrivateNoteRecord {
+  campaign_id: string;
+  place_id: string;
+  loremaster_notes: string;
+  updated_at: string;
+}
+
+export interface AtlasCompanyPositionRecord {
+  campaign_id: string;
+  map_key: AtlasMapKey;
+  label: string;
+  x: number;
+  y: number;
+  hex_q: number | null;
+  hex_r: number | null;
+  is_visible_to_players: boolean;
+  updated_by: string | null;
+  updated_at: string;
+}
+
+export interface MergedAtlasPlace {
+  name: string;
+  category: string;
+  x: number | null;
+  y: number | null;
+  description: string;
+  canonStatus?: string;
+  locationType?: string;
+  safeHavenStatus?: string;
+  targetMap?: string;
+  imageUrl?: string;
+  referenceMapUrl?: string;
+  referenceMapTitle?: string;
+  googleDocUrl?: string;
+  googleDocTitle?: string;
+  calibrationSample?: unknown;
+  dbId?: string;
+  builtInKey?: string | null;
+  hexQ?: number | null;
+  hexR?: number | null;
+  visibility: Visibility;
+  isOverride?: boolean;
+  isCustom?: boolean;
+  loremasterNotes?: string;
+}

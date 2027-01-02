@@ -1,0 +1,347 @@
+import type { Visibility } from "@silver-pilgrims/domain";
+import { supabase } from "../../lib/supabase";
+import type {
+  AtlasCompanyPositionRecord,
+  AtlasMapKey,
+  AtlasPlacePrivateNoteRecord,
+  AtlasPlaceRecord,
+  MergedAtlasPlace,
+} from "../../lib/types";
+import type { AtlasPlace } from "./atlas-data";
+
+export type {
+  AtlasCompanyPositionRecord,
+  AtlasMapKey,
+  AtlasPlacePrivateNoteRecord,
+  AtlasPlaceRecord,
+  MergedAtlasPlace,
+};
+
+export interface CampaignAtlasState {
+  places: AtlasPlaceRecord[];
+  privateNotesByPlaceId: Record<string, string>;
+  companyPosition: AtlasCompanyPositionRecord | null;
+}
+
+export interface UpsertAtlasPlaceInput {
+  id?: string;
+  campaign_id: string;
+  map_key: AtlasMapKey;
+  built_in_key?: string | null;
+  name: string;
+  category?: string;
+  location_type?: string | null;
+  safe_haven_status?: string | null;
+  canon_status?: string;
+  x?: number | null;
+  y?: number | null;
+  hex_q?: number | null;
+  hex_r?: number | null;
+  description?: string;
+  visibility?: Visibility;
+  is_hidden_built_in?: boolean;
+  target_map?: string | null;
+  reference_map_url?: string | null;
+  reference_map_title?: string | null;
+  google_doc_url?: string | null;
+  google_doc_title?: string | null;
+  created_by?: string | null;
+}
+
+export interface UpsertCompanyPositionInput {
+  campaign_id: string;
+  map_key: AtlasMapKey;
+  label?: string;
+  x: number;
+  y: number;
+  hex_q?: number | null;
+  hex_r?: number | null;
+  is_visible_to_players?: boolean;
+  updated_by?: string | null;
+}
+
+function nullableCoord(value: number | null | undefined): number | null {
+  return typeof value === "number" && Number.isFinite(value) ? value : null;
+}
+
+/**
+ * Pure merge helper that layers Supabase campaign places (and optional private
+ * Loremaster notes) on top of the static built-in atlas-data.ts places.
+ *
+ * - Never mutates builtInPlaces or dbPlaces.
+ * - Omits built-in places when overridden with is_hidden_built_in === true.
+ * - Never invents x/y coordinates when a place is unpositioned (null stays null).
+ */
+export function mergeAtlasPlaces(
+  builtInPlaces: AtlasPlace[],
+  dbPlaces: AtlasPlaceRecord[],
+  privateNotesByPlaceId: Record<string, string> = {},
+): MergedAtlasPlace[] {
+  const overridesByKey = new Map<string, AtlasPlaceRecord>();
+  const customPlaces: AtlasPlaceRecord[] = [];
+
+  for (const record of dbPlaces) {
+    if (record.built_in_key !== null && record.built_in_key !== "") {
+      overridesByKey.set(record.built_in_key, record);
+    } else if (!record.is_hidden_built_in) {
+      customPlaces.push(record);
+    }
+  }
+
+  const merged: MergedAtlasPlace[] = [];
+
+  for (const base of builtInPlaces) {
+    const override = overridesByKey.get(base.name);
+    if (!override) {
+      merged.push({
+        ...base,
+        x: nullableCoord(base.x),
+        y: nullableCoord(base.y),
+        visibility: "campaign",
+      });
+      continue;
+    }
+
+    if (override.is_hidden_built_in) {
+      continue;
+    }
+
+    const note = privateNotesByPlaceId[override.id];
+    const next: MergedAtlasPlace = {
+      ...base,
+      name: override.name,
+      category: override.category,
+      x: nullableCoord(override.x),
+      y: nullableCoord(override.y),
+      description: override.description,
+      canonStatus: override.canon_status || base.canonStatus,
+      locationType: override.location_type ?? base.locationType,
+      safeHavenStatus: override.safe_haven_status ?? base.safeHavenStatus,
+      targetMap: override.target_map ?? base.targetMap,
+      referenceMapUrl: override.reference_map_url ?? base.referenceMapUrl,
+      referenceMapTitle: override.reference_map_title ?? base.referenceMapTitle,
+      googleDocUrl: override.google_doc_url ?? base.googleDocUrl,
+      googleDocTitle: override.google_doc_title ?? base.googleDocTitle,
+      dbId: override.id,
+      builtInKey: override.built_in_key,
+      hexQ: override.hex_q,
+      hexR: override.hex_r,
+      visibility: override.visibility,
+      isOverride: true,
+    };
+    if (note !== undefined) {
+      next.loremasterNotes = note;
+    }
+    merged.push(next);
+  }
+
+  for (const record of customPlaces) {
+    const note = privateNotesByPlaceId[record.id];
+    const next: MergedAtlasPlace = {
+      name: record.name,
+      category: record.category,
+      x: nullableCoord(record.x),
+      y: nullableCoord(record.y),
+      description: record.description,
+      canonStatus: record.canon_status,
+      locationType: record.location_type ?? undefined,
+      safeHavenStatus: record.safe_haven_status ?? undefined,
+      targetMap: record.target_map ?? undefined,
+      referenceMapUrl: record.reference_map_url ?? undefined,
+      referenceMapTitle: record.reference_map_title ?? undefined,
+      googleDocUrl: record.google_doc_url ?? undefined,
+      googleDocTitle: record.google_doc_title ?? undefined,
+      dbId: record.id,
+      builtInKey: null,
+      hexQ: record.hex_q,
+      hexR: record.hex_r,
+      visibility: record.visibility,
+      isCustom: true,
+    };
+    if (note !== undefined) {
+      next.loremasterNotes = note;
+    }
+    merged.push(next);
+  }
+
+  return merged;
+}
+
+/**
+ * Loads campaign-scoped Atlas places, live Company position, and (only for
+ * Loremasters) private place notes from Supabase under RLS.
+ */
+export async function fetchCampaignAtlasState(
+  campaignId: string,
+  mapKey: AtlasMapKey,
+  isLoremaster: boolean,
+): Promise<CampaignAtlasState> {
+  const [placesRes, positionRes] = await Promise.all([
+    supabase
+      .from("atlas_places")
+      .select("*")
+      .eq("campaign_id", campaignId)
+      .eq("map_key", mapKey)
+      .order("created_at", { ascending: true }),
+    supabase
+      .from("atlas_company_positions")
+      .select("*")
+      .eq("campaign_id", campaignId)
+      .eq("map_key", mapKey)
+      .maybeSingle(),
+  ]);
+
+  if (placesRes.error) throw placesRes.error;
+  if (positionRes.error) throw positionRes.error;
+
+  const places = (placesRes.data ?? []) as AtlasPlaceRecord[];
+  const companyPosition = (positionRes.data ?? null) as AtlasCompanyPositionRecord | null;
+  const privateNotesByPlaceId: Record<string, string> = {};
+
+  if (isLoremaster) {
+    const notesRes = await supabase
+      .from("atlas_place_private_notes")
+      .select("campaign_id, place_id, loremaster_notes, updated_at")
+      .eq("campaign_id", campaignId);
+
+    if (notesRes.error) throw notesRes.error;
+    for (const row of (notesRes.data ?? []) as AtlasPlacePrivateNoteRecord[]) {
+      privateNotesByPlaceId[row.place_id] = row.loremaster_notes;
+    }
+  }
+
+  return {
+    places,
+    privateNotesByPlaceId,
+    companyPosition,
+  };
+}
+
+/**
+ * Creates or updates a campaign Atlas place (custom or built-in override).
+ * Unpositioned places retain x: null and y: null.
+ */
+export async function upsertAtlasPlace(input: UpsertAtlasPlaceInput): Promise<AtlasPlaceRecord> {
+  const payload = {
+    campaign_id: input.campaign_id,
+    map_key: input.map_key,
+    built_in_key: input.built_in_key ?? null,
+    name: input.name.trim(),
+    category: (input.category ?? "Landmark").trim() || "Landmark",
+    location_type: input.location_type ?? null,
+    safe_haven_status: input.safe_haven_status ?? null,
+    canon_status: input.canon_status ?? "campaign",
+    x: nullableCoord(input.x),
+    y: nullableCoord(input.y),
+    hex_q: input.hex_q ?? null,
+    hex_r: input.hex_r ?? null,
+    description: input.description ?? "",
+    visibility: input.visibility ?? "campaign",
+    is_hidden_built_in: Boolean(input.is_hidden_built_in),
+    target_map: input.target_map ?? null,
+    reference_map_url: input.reference_map_url ?? null,
+    reference_map_title: input.reference_map_title ?? null,
+    google_doc_url: input.google_doc_url ?? null,
+    google_doc_title: input.google_doc_title ?? null,
+    created_by: input.created_by ?? null,
+  };
+
+  if (input.id) {
+    const { data, error } = await supabase
+      .from("atlas_places")
+      .update(payload)
+      .eq("campaign_id", input.campaign_id)
+      .eq("id", input.id)
+      .select("*")
+      .single();
+    if (error) throw error;
+    return data as AtlasPlaceRecord;
+  }
+
+  if (payload.built_in_key) {
+    // Check existing override first because partial unique indexes cannot be targeted
+    // directly by PostgREST upsert onConflict without a full unique constraint.
+    const existingRes = await supabase
+      .from("atlas_places")
+      .select("id")
+      .eq("campaign_id", payload.campaign_id)
+      .eq("map_key", payload.map_key)
+      .eq("built_in_key", payload.built_in_key)
+      .maybeSingle();
+    if (existingRes.error) throw existingRes.error;
+    if (existingRes.data?.id) {
+      const { data, error } = await supabase
+        .from("atlas_places")
+        .update(payload)
+        .eq("campaign_id", payload.campaign_id)
+        .eq("id", existingRes.data.id)
+        .select("*")
+        .single();
+      if (error) throw error;
+      return data as AtlasPlaceRecord;
+    }
+  }
+
+  const { data, error } = await supabase
+    .from("atlas_places")
+    .insert(payload)
+    .select("*")
+    .single();
+  if (error) throw error;
+  return data as AtlasPlaceRecord;
+}
+
+export async function deleteAtlasPlace(campaignId: string, placeId: string): Promise<void> {
+  const { error } = await supabase
+    .from("atlas_places")
+    .delete()
+    .eq("campaign_id", campaignId)
+    .eq("id", placeId);
+  if (error) throw error;
+}
+
+export async function upsertAtlasPlacePrivateNotes(
+  campaignId: string,
+  placeId: string,
+  loremasterNotes: string,
+): Promise<AtlasPlacePrivateNoteRecord> {
+  const { data, error } = await supabase
+    .from("atlas_place_private_notes")
+    .upsert(
+      {
+        campaign_id: campaignId,
+        place_id: placeId,
+        loremaster_notes: loremasterNotes,
+      },
+      { onConflict: "campaign_id,place_id" },
+    )
+    .select("campaign_id, place_id, loremaster_notes, updated_at")
+    .single();
+  if (error) throw error;
+  return data as AtlasPlacePrivateNoteRecord;
+}
+
+export async function upsertCompanyPosition(
+  input: UpsertCompanyPositionInput,
+): Promise<AtlasCompanyPositionRecord> {
+  const { data, error } = await supabase
+    .from("atlas_company_positions")
+    .upsert(
+      {
+        campaign_id: input.campaign_id,
+        map_key: input.map_key,
+        label: (input.label ?? "The Company").trim() || "The Company",
+        x: input.x,
+        y: input.y,
+        hex_q: input.hex_q ?? null,
+        hex_r: input.hex_r ?? null,
+        is_visible_to_players: input.is_visible_to_players ?? true,
+        updated_by: input.updated_by ?? null,
+      },
+      { onConflict: "campaign_id,map_key" },
+    )
+    .select("*")
+    .single();
+  if (error) throw error;
+  return data as AtlasCompanyPositionRecord;
+}
