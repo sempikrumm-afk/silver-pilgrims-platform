@@ -13,6 +13,7 @@ export interface CampaignRow {
   table_display_rotated_at?: string | null;
   active_map_id: string | null;
   public_table_state: PublicTableState;
+  fellowship_pool?: number;
   created_by: string;
   created_at: string;
 }
@@ -64,8 +65,12 @@ export interface CharacterRow {
   owner_user_id: string;
   name: string;
   heroic_culture_label: string;
+  subculture_label?: string;
   calling_label: string;
+  background_label?: string;
   distinctive_features: string[];
+  standard_of_living?: string;
+  theme?: string;
   portrait_asset_id: string | null;
   bio_public: string;
   level: number;
@@ -75,11 +80,34 @@ export interface CharacterRow {
   shadow_temporary: number;
   shadow_scars: number;
   total_shadow: number;
+  shadow_path?: string;
+  shadow_flaws?: unknown[];
   fellowship_points: number;
+  copper_coins?: number;
+  silver_pennies?: number;
+  gold_pieces?: number;
+  hp_max?: number | null;
+  hp_current?: number | null;
+  hp_temporary?: number;
+  sheet_data?: Record<string, unknown>;
+  pending_changes?: Record<string, unknown> | null;
   is_miserable?: boolean;
   is_anguished?: boolean;
   status: string;
   is_company_member: boolean;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export interface CampaignEventRow {
+  id: string;
+  campaign_id: string;
+  actor_user_id: string | null;
+  actor_name: string;
+  event_type: string;
+  visibility: Visibility;
+  payload: Record<string, unknown>;
+  created_at: string;
 }
 
 export interface MapTokenRow {
