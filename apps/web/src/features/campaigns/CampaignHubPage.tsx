@@ -1,9 +1,18 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { inviteCodeSchema, sanitizeSlug } from "@silver-pilgrims/domain";
 import { supabase } from "../../lib/supabase";
 import { extractEdgeFunctionError } from "../../lib/errors";
 import type { MembershipRow } from "../../lib/types";
+
+// Remembers whether we already auto-entered a user's single campaign in this tab session
+// so clicking "← Campaigns" from inside the campaign keeps them on the Hub.
+let autoEnteredForUserId: string | null = null;
+
+function isExplicitHubPath(): boolean {
+  if (typeof window === "undefined") return false;
+  return window.location.pathname === "/hub" || window.location.pathname === "/hub/";
+}
 
 interface CampaignHubPageProps {
   userEmail: string;
@@ -14,6 +23,7 @@ interface CampaignHubPageProps {
 
 export function CampaignHubPage({ userEmail, initialInviteCode, onOpenCampaign, onSignOut }: CampaignHubPageProps) {
   const qc = useQueryClient();
+  const [userId, setUserId] = useState<string | null>(null);
   const [newName, setNewName] = useState("");
   const [newDesc, setNewDesc] = useState("");
   const [inviteCode, setInviteCode] = useState(initialInviteCode ?? "");
@@ -22,8 +32,26 @@ export function CampaignHubPage({ userEmail, initialInviteCode, onOpenCampaign, 
   );
   const [busy, setBusy] = useState(false);
 
-  const { data: memberships = [], isLoading } = useQuery({
-    queryKey: ["memberships"],
+  useEffect(() => {
+    let active = true;
+    supabase.auth.getSession().then(({ data }) => {
+      if (active) setUserId(data.session?.user?.id ?? null);
+    });
+    return () => {
+      active = false;
+    };
+  }, [userEmail]);
+
+  const {
+    data: memberships = [],
+    isLoading,
+    isError,
+    isSuccess,
+    error: membershipsError,
+    refetch: refetchMemberships,
+  } = useQuery({
+    queryKey: ["memberships", userId],
+    enabled: Boolean(userId),
     queryFn: async () => {
       const { data, error } = await supabase
         .from("campaign_members")
@@ -34,6 +62,19 @@ export function CampaignHubPage({ userEmail, initialInviteCode, onOpenCampaign, 
       return (data ?? []) as unknown as MembershipRow[];
     },
   });
+
+  // Automatically enter a returning user's only campaign once per tab session
+  // unless they opened /hub directly or arrived via an invite link (/join?code=...).
+  useEffect(() => {
+    if (!userId || initialInviteCode || isLoading || isError || !isSuccess) return;
+    if (isExplicitHubPath()) return;
+    if (autoEnteredForUserId === userId) return;
+    const onlyCampaignSlug = memberships.length === 1 ? memberships[0]?.campaigns?.slug : undefined;
+    if (onlyCampaignSlug) {
+      autoEnteredForUserId = userId;
+      onOpenCampaign(onlyCampaignSlug);
+    }
+  }, [userId, initialInviteCode, isLoading, isError, isSuccess, memberships, onOpenCampaign]);
 
   async function handleCreateCampaign(e: FormEvent) {
     e.preventDefault();
@@ -49,7 +90,7 @@ export function CampaignHubPage({ userEmail, initialInviteCode, onOpenCampaign, 
       if (error) throw error;
       setNewName("");
       setNewDesc("");
-      await qc.invalidateQueries({ queryKey: ["memberships"] });
+      await qc.invalidateQueries({ queryKey: ["memberships", userId] });
       setStatus({ kind: "ok", text: `Campaign "${data.name}" created (LOTR 5E rules v${data.lotr_rules_version}).` });
     } catch (err) {
       setStatus({ kind: "error", text: err instanceof Error ? err.message : "Could not create campaign." });
@@ -74,7 +115,7 @@ export function CampaignHubPage({ userEmail, initialInviteCode, onOpenCampaign, 
         throw new Error(await extractEdgeFunctionError(error, data, "Could not join campaign."));
       }
       setInviteCode("");
-      await qc.invalidateQueries({ queryKey: ["memberships"] });
+      await qc.invalidateQueries({ queryKey: ["memberships", userId] });
       setStatus({ kind: "ok", text: `Joined "${data.name}" as ${data.role}.` });
       if (initialInviteCode) {
         window.history.replaceState({}, "", "/");
@@ -86,6 +127,45 @@ export function CampaignHubPage({ userEmail, initialInviteCode, onOpenCampaign, 
     }
   }
 
+  function handleSignOutClick() {
+    autoEnteredForUserId = null;
+    onSignOut();
+  }
+
+  const loadingCampaigns = !userId || isLoading;
+  const joinForm = (
+    <form onSubmit={handleJoinCampaign} className="card stack">
+      <h2>Join via Invite Code</h2>
+      <p className="muted">Enter the invite code supplied by your Loremaster (or open a <code>/join?code=…</code> link).</p>
+      <div>
+        <label htmlFor="camp-invite">Invite code</label>
+        <input
+          id="camp-invite"
+          value={inviteCode}
+          onChange={(e) => setInviteCode(e.target.value.toUpperCase())}
+          placeholder="e.g. SP-ABCD-2345"
+          required
+        />
+      </div>
+      <button type="submit" className="primary" disabled={busy}>Join Campaign</button>
+    </form>
+  );
+  const createForm = (
+    <form onSubmit={handleCreateCampaign} className="card stack">
+      <h2>Create a Campaign</h2>
+      <p className="muted">Exclusively uses The Lord of the Rings Roleplaying 5E rules engine (v1.0.0).</p>
+      <div>
+        <label htmlFor="camp-name">Campaign name</label>
+        <input id="camp-name" value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="Adventures of the Silver Pilgrims" required />
+      </div>
+      <div>
+        <label htmlFor="camp-desc">Description</label>
+        <textarea id="camp-desc" value={newDesc} onChange={(e) => setNewDesc(e.target.value)} placeholder="Optional campaign summary" />
+      </div>
+      <button type="submit" className="primary" disabled={busy}>Create Campaign</button>
+    </form>
+  );
+
   return (
     <div>
       <header className="topbar">
@@ -95,7 +175,7 @@ export function CampaignHubPage({ userEmail, initialInviteCode, onOpenCampaign, 
         </div>
         <div className="row">
           <span className="muted">{userEmail}</span>
-          <button type="button" onClick={onSignOut}>Sign Out</button>
+          <button type="button" onClick={handleSignOutClick}>Sign Out</button>
         </div>
       </header>
 
@@ -103,11 +183,26 @@ export function CampaignHubPage({ userEmail, initialInviteCode, onOpenCampaign, 
         {status && <div className={`status-banner ${status.kind}`}>{status.text}</div>}
 
         <section className="card stack">
-          <h2>Your Campaigns</h2>
-          {isLoading ? (
+          <div className="row" style={{ justifyContent: "space-between", alignItems: "center" }}>
+            <h2 style={{ margin: 0 }}>Your Campaigns</h2>
+            {!loadingCampaigns && !isError && memberships.length > 0 && (
+              <span className="muted" style={{ fontSize: "0.85rem" }}>All Campaigns</span>
+            )}
+          </div>
+          {loadingCampaigns ? (
             <p className="muted">Loading campaigns…</p>
+          ) : isError ? (
+            <div className="status-banner error row" style={{ justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
+              <span>
+                Could not load your campaigns:{" "}
+                {membershipsError instanceof Error ? membershipsError.message : "Unexpected database error."}
+              </span>
+              <button type="button" className="small" onClick={() => void refetchMemberships()}>
+                Retry
+              </button>
+            </div>
           ) : memberships.length === 0 ? (
-            <p className="muted">You have not joined any campaigns yet. Create one below or enter an invite code.</p>
+            <p className="muted">You have not joined any campaigns yet. Enter an invite code from your Loremaster or create a new campaign below.</p>
           ) : (
             <div className="grid-2">
               {memberships.map((m) =>
@@ -130,35 +225,17 @@ export function CampaignHubPage({ userEmail, initialInviteCode, onOpenCampaign, 
         </section>
 
         <div className="grid-2">
-          <form onSubmit={handleCreateCampaign} className="card stack">
-            <h2>Create a Campaign</h2>
-            <p className="muted">Exclusively uses The Lord of the Rings Roleplaying 5E rules engine (v1.0.0).</p>
-            <div>
-              <label htmlFor="camp-name">Campaign name</label>
-              <input id="camp-name" value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="Adventures of the Silver Pilgrims" required />
-            </div>
-            <div>
-              <label htmlFor="camp-desc">Description</label>
-              <textarea id="camp-desc" value={newDesc} onChange={(e) => setNewDesc(e.target.value)} placeholder="Optional campaign summary" />
-            </div>
-            <button type="submit" className="primary" disabled={busy}>Create Campaign</button>
-          </form>
-
-          <form onSubmit={handleJoinCampaign} className="card stack">
-            <h2>Join via Invite Code</h2>
-            <p className="muted">Enter the invite code supplied by your Loremaster (or open a <code>/join?code=…</code> link).</p>
-            <div>
-              <label htmlFor="camp-invite">Invite code</label>
-              <input
-                id="camp-invite"
-                value={inviteCode}
-                onChange={(e) => setInviteCode(e.target.value.toUpperCase())}
-                placeholder="e.g. SP-ABCD-2345"
-                required
-              />
-            </div>
-            <button type="submit" className="primary" disabled={busy}>Join Campaign</button>
-          </form>
+          {!loadingCampaigns && !isError && memberships.length === 0 ? (
+            <>
+              {joinForm}
+              {createForm}
+            </>
+          ) : (
+            <>
+              {createForm}
+              {joinForm}
+            </>
+          )}
         </div>
       </main>
     </div>

@@ -5,6 +5,7 @@ export function AuthPage() {
   const [mode, setMode] = useState<"signin" | "signup" | "magic">("signin");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
   const [displayName, setDisplayName] = useState("");
   const [status, setStatus] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -45,6 +46,9 @@ export function AuthPage() {
         if (error) throw error;
         setStatus({ kind: "ok", text: "Magic sign-in link sent. Check your email inbox (or local Mailpit on port 54324)." });
       } else {
+        if (password !== confirmPassword) {
+          throw new Error("Passwords do not match. Please enter the same password in both fields.");
+        }
         const { error } = await supabase.auth.signUp({
           email,
           password,
@@ -113,6 +117,19 @@ export function AuthPage() {
                 minLength={6}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
+                required
+              />
+            </div>
+          )}
+          {mode === "signup" && (
+            <div>
+              <label htmlFor="auth-confirm-password">Confirm password</label>
+              <input
+                id="auth-confirm-password"
+                type="password"
+                minLength={6}
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
                 required
               />
             </div>
