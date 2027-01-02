@@ -463,9 +463,6 @@ export function dbRowToLegacyCharacter(row: CharacterRow): LegacyCharacter {
 
   if (row.pending_changes && typeof row.pending_changes === "object") {
     sheet.pendingChange = deepClone(row.pending_changes);
-    if (!("pendingChanges" in rawSheet)) {
-      sheet.pendingChanges = deepClone(row.pending_changes);
-    }
   } else if (row.pending_changes === null) {
     delete sheet.pendingChange;
     if ("pendingChanges" in rawSheet) {

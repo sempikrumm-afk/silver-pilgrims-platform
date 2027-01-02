@@ -156,15 +156,32 @@ export function CampaignWorkspacePage({
     queryKey: ["characters", campaignId],
     enabled: Boolean(campaignId),
     queryFn: async () => {
-      const { data, error } = await supabase
-        .from("characters_with_conditions")
-        .select(
-          "id, campaign_id, owner_user_id, name, heroic_culture_label, calling_label, distinctive_features, portrait_asset_id, bio_public, level, wisdom_score, inspiration, exhaustion_level, shadow_temporary, shadow_scars, total_shadow, fellowship_points, is_miserable, is_anguished, status, is_company_member",
-        )
-        .eq("campaign_id", campaignId!)
-        .order("created_at");
-      if (error) throw error;
-      return (data ?? []) as CharacterRow[];
+      const [condRes, pendingRes] = await Promise.all([
+        supabase
+          .from("characters_with_conditions")
+          .select(
+            "id, campaign_id, owner_user_id, name, heroic_culture_label, calling_label, distinctive_features, portrait_asset_id, bio_public, level, wisdom_score, inspiration, exhaustion_level, shadow_temporary, shadow_scars, total_shadow, fellowship_points, is_miserable, is_anguished, status, is_company_member",
+          )
+          .eq("campaign_id", campaignId!)
+          .order("created_at"),
+        supabase
+          .from("characters")
+          .select("id, pending_changes")
+          .eq("campaign_id", campaignId!),
+      ]);
+      if (condRes.error) throw condRes.error;
+      if (pendingRes.error) throw pendingRes.error;
+      const pendingById = new Map<string, Record<string, unknown> | null>();
+      for (const row of pendingRes.data ?? []) {
+        pendingById.set(
+          row.id as string,
+          (row.pending_changes as Record<string, unknown> | null) ?? null,
+        );
+      }
+      return (condRes.data ?? []).map((row) => ({
+        ...(row as CharacterRow),
+        pending_changes: pendingById.get(row.id as string) ?? null,
+      }));
     },
   });
 
@@ -902,6 +919,11 @@ export function CampaignWorkspacePage({
                   characters.map((c) => {
                     const img = c.portrait_asset_id ? assetUrls.get(c.portrait_asset_id) : null;
                     const isMine = c.owner_user_id === userId;
+                    const hasPending = Boolean(
+                      c.pending_changes &&
+                        typeof c.pending_changes === "object" &&
+                        Object.keys(c.pending_changes).length > 0,
+                    );
                     return (
                       <div key={c.id} className="hero-row">
                         <div className="hero-identity">
@@ -911,20 +933,32 @@ export function CampaignWorkspacePage({
                             <div className="portrait-thumb">{c.name.charAt(0).toUpperCase()}</div>
                           )}
                           <div style={{ minWidth: 0 }}>
-                            <button
-                              type="button"
-                              style={{
-                                background: "none",
-                                border: 0,
-                                padding: 0,
-                                fontWeight: 700,
-                                textAlign: "left",
-                                color: "var(--gold-bright)",
-                              }}
-                              onClick={() => onOpenCharacterSheet(c.id)}
-                            >
-                              {c.name}
-                            </button>
+                            <div className="row" style={{ gap: 6, flexWrap: "wrap", alignItems: "center" }}>
+                              <button
+                                type="button"
+                                style={{
+                                  background: "none",
+                                  border: 0,
+                                  padding: 0,
+                                  fontWeight: 700,
+                                  textAlign: "left",
+                                  color: "var(--gold-bright)",
+                                }}
+                                onClick={() => onOpenCharacterSheet(c.id)}
+                              >
+                                {c.name}
+                              </button>
+                              {hasPending && isLm && (
+                                <span className="badge" data-pending-badge="lm" style={{ background: "rgba(184, 134, 48, 0.25)", border: "1px solid #d5a24a", color: "#f6d58f" }}>
+                                  Pending Approval
+                                </span>
+                              )}
+                              {hasPending && !isLm && isMine && (
+                                <span className="badge" data-pending-badge="player" style={{ opacity: 0.9 }}>
+                                  Pending LM Review
+                                </span>
+                              )}
+                            </div>
                             <div className="muted">{c.heroic_culture_label} · {c.calling_label}</div>
                             <div className="muted">
                               Inspiration: {c.inspiration} · Exhaustion: {c.exhaustion_level} · Shadow: {c.total_shadow}
@@ -933,9 +967,20 @@ export function CampaignWorkspacePage({
                           </div>
                         </div>
                         <div className="stack" style={{ gap: 4 }}>
-                          <button type="button" className="primary small" onClick={() => onOpenCharacterSheet(c.id)}>
-                            Open Sheet
-                          </button>
+                          {hasPending && isLm ? (
+                            <button
+                              type="button"
+                              className="primary small"
+                              data-review-request={c.id}
+                              onClick={() => onOpenCharacterSheet(c.id)}
+                            >
+                              Review Request
+                            </button>
+                          ) : (
+                            <button type="button" className="primary small" onClick={() => onOpenCharacterSheet(c.id)}>
+                              Open Sheet
+                            </button>
+                          )}
                           {(isMine || isLm) && (
                             <>
                               <button type="button" className="small" disabled={c.inspiration < 1} onClick={() => handleSpendInspiration(c)}>
