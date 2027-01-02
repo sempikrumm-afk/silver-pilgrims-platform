@@ -543,9 +543,9 @@
   }
 
   // Limited-use abilities that can be chosen once the d20 is on the table.
-  function afterRollOptions(spec,eff){
+  function afterRollOptions(spec,eff,handlers){
     if(!canEdit||!spec.roll)return [];
-    const s=currentChar.sheet, out=[];
+    const s=currentChar.sheet, out=[], h=handlers||{};
     const offer=function(show,id,max,label,run){
       const left=max-Number(s.resourceUses[id]||0);
       if(show&&left>0)out.push({label:label+" ("+left+" left)",run:function(){
@@ -553,8 +553,13 @@
         s.resourceUses[id]=Number(s.resourceUses[id]||0)+1;run();queueSave();renderAll();
       }});
     };
-    const magic=function(name){return function(){showRollToast(spec.label,20+Number(spec.bonus||0),name+": magical success. It succeeds whatever the difficulty.","MAGICAL SUCCESS");};};
-    offer(hasFeature("foresight of their"),"foresight",Math.max(1,modOf(s.abilities.wis)),"Foresight: reroll",function(){executeRoll(Object.assign({},spec,{forced:eff}),"auto");});
+    const magic=function(name){return function(){
+      const total=20+Number(spec.bonus||0);
+      if(h.magicalSuccess)h.magicalSuccess(name,total);
+      else showRollToast(spec.label,total,name+": magical success. It succeeds whatever the difficulty.","MAGICAL SUCCESS");
+    }; };
+    const reroll=h.reroll||function(){executeRoll(Object.assign({},spec,{forced:eff}),"auto");};
+    offer(h.allowReroll!==false&&hasFeature("foresight of their"),"foresight",Math.max(1,modOf(s.abilities.wis)),"Foresight: reroll",reroll);
     offer(/elves/i.test(currentChar.culture||"")&&spec.proficient&&!getShadowState().isMiserable,"elvenSkill",profBonus(),"Elven-skill: magical success",magic("Elven-skill"));
     offer(hasFeature("ways of the wild")&&spec.proficient&&spec.ability==="wis","waysWild",profBonus(),"Ways of the Wild: magical success",magic("Ways of the Wild"));
     return out;
@@ -704,18 +709,119 @@
       (key==="hunting"&&currentChar.sheet.subclass==="hunter"&&activeSituation("favouredFoe"))));
     let bonus=modOf(a[sk[1]])+(doubled?profBonus()*2:isProficient(key)?profBonus():errandBonus());
     if((key==="insight"||key==="perception")&&hasFeature("cunning eye"))bonus+=Math.max(0,modOf(a.int));
-    if(key==="medicine"&&hasFeature("wise leechcraft"))bonus+=Math.max(1,modOf(a.wis));
+    if(key==="medicine")bonus=SPLeechCraft.withWiseLeechcraft(bonus,hasFeature("wise leechcraft"),modOf(a.wis));
     return bonus;
   }
   // Captain 6th level: Charisma modifier on melee weapon damage.
   function auraOfValour(){return callingSlug()==="captain"&&Number(currentChar.level||1)>=6?Math.max(0,modOf(currentChar.sheet.abilities.cha)):0;}
 
-  function spendCraftSlot(){
+  function craftSlotMax(){
     const s=currentChar.sheet, cal=callingSlug(), lvl=Number(currentChar.level||1);
-    const max=Number(s.craftSlots||(cal==="scholar"?(lvl>=9?5:lvl>=7?4:lvl>=5?3:lvl>=3?2:1):0));
-    const used=Number(s.resourceUses.craftSlots||0);
-    if(used>=max){showRollToast("No Craft Slots",0,"All craft slots are expended — take a Short or Long Rest to recover them.");return false;}
-    s.resourceUses.craftSlots=used+1;
+    return Number(s.craftSlots||(cal==="scholar"?(lvl>=9?5:lvl>=7?4:lvl>=5?3:lvl>=3?2:1):0));
+  }
+  function canSpendCraftSlot(){return Number(currentChar.sheet.resourceUses.craftSlots||0)<craftSlotMax();}
+  function spendCraftSlot(){
+    if(!canSpendCraftSlot()){showRollToast("No Craft Slots",0,"All craft slots are expended — take a Short or Long Rest to recover them.");return false;}
+    currentChar.sheet.resourceUses.craftSlots=Number(currentChar.sheet.resourceUses.craftSlots||0)+1;
+    return true;
+  }
+
+  function openLeechCraftModal(useKit){
+    if(!canEdit)return;
+    if(blockedBecauseDead())return;
+    const s=currentChar.sheet, kit=useKit?SPLeechCraft.findHealerKit(s.inventory):null;
+    if(!SPLeechCraft.canUseAction({allowed:canEdit,confirmed:true,craftSlotAvailable:canSpendCraftSlot(),useKit:useKit,kitAvailable:Boolean(kit)})){
+      if(useKit&&!kit)showRollToast("Leech-Craft",0,"You need a Healer’s kit. Add one in your inventory.");
+      else showRollToast("No Craft Slots",0,"All craft slots are expended — take a Short or Long Rest to recover them.");
+      return;
+    }
+    const hp=Number(s.currentHp||0), max=maxHpNow();
+    const body='<p>This action heals <strong>'+esc(currentChar.name)+'</strong> (the open sheet) only. If you tend another nearby creature, cancel and apply the recorded result manually with the Loremaster.</p>'+
+      '<p>Current HP: <strong>'+hp+' / '+max+'</strong></p>'+
+      (useKit?'<p>Spend 1 Craft slot and 1 Healer’s Kit use. The d20 is replaced by 10; Medicine modifiers still apply.</p>':'<p>Spend 1 Craft slot and make a DC 10 Intelligence (Medicine) check.</p>');
+    openModal(useKit?"Leech-Craft — Healer’s Kit":"Leech-Craft",body,[
+      {label:"Cancel"},
+      {label:useKit?"Spend Slot & Use Kit":"Spend Slot & Roll Medicine",primary:true,onClick:function(){closeModal();performLeechCraft(useKit);return false;}}
+    ]);
+  }
+
+  function performLeechCraft(useKit){
+    const s=currentChar.sheet;
+    if(!canEdit)return false;
+    if(blockedBecauseDead())return false;
+    const kit=useKit?SPLeechCraft.findHealerKit(s.inventory):null;
+    if(!SPLeechCraft.canUseAction({allowed:canEdit,confirmed:true,craftSlotAvailable:canSpendCraftSlot(),useKit:useKit,kitAvailable:Boolean(kit)})){
+      if(useKit&&!kit)showRollToast("Leech-Craft",0,"You need a Healer’s kit. Add one in your inventory.");
+      else showRollToast("No Craft Slots",0,"All craft slots are expended — take a Short or Long Rest to recover them.");
+      return false;
+    }
+    rollLeechAttempt(useKit,null);
+    return true;
+  }
+
+  function rollLeechAttempt(useKit,forcedMode){
+    const med=skillBonusOf("medicine"), miserable=getShadowState().isMiserable, proficient=isProficient("medicine");
+    const reliableTalent=SPLeechCraft.canUseReliableTalent(callingSlug(),currentChar.level,proficient);
+    if(useKit){
+      const result=SPLeechCraft.resolveCheck({useKit:true,medicineModifier:med,miserable:miserable});
+      showLeechResult(true,result,{med:med,proficient:proficient,eff:"normal",baseDetail:"Healer’s Kit: d20 replaced by 10 "+fmtMod(med)+" = "+result.total+" vs DC 10"});
+      return;
+    }
+    const spec={roll:"check",ability:"int",skill:"medicine",proficient:proficient};
+    if(forcedMode)spec.forced=forcedMode;
+    const mode=resolveRollMode(spec,"auto");
+    const r1=Math.floor(Math.random()*20)+1, r2=Math.floor(Math.random()*20)+1;
+    const rolled=mode.mode==="adv"?Math.max(r1,r2):mode.mode==="dis"?Math.min(r1,r2):r1;
+    const result=SPLeechCraft.resolveCheck({d20:rolled,medicineModifier:med,miserable:miserable,reliableTalent:reliableTalent});
+    if(window.SPDice)SPDice.rollVisual([{sides:20,value:rolled,kept:true}]);
+    let baseDetail=(mode.mode==="normal"?"d20 ("+rolled+")":"d20 ["+r1+", "+r2+"] → "+rolled)+" "+fmtMod(med)+" = "+result.total+" vs DC 10"+mode.note;
+    if(result.reliableTalent)baseDetail+=" · Reliable Talent: d20 counts as 10";
+    showLeechResult(false,result,{med:med,proficient:proficient,eff:mode.mode,baseDetail:baseDetail});
+  }
+
+  function showLeechResult(useKit,result,info){
+    let settled=false;
+    const targetNote=result.success
+      ? "Pending healing: "+result.healing+" HP for "+currentChar.name+" (open sheet). To heal another nearby creature, apply the rolled healing manually with Loremaster approval."
+      : (result.failedByMiserable?"Failed by Miserable (d20 1–2).":"Check failed.");
+    const pendingDetail=info.baseDetail+" · "+targetNote+" · Not applied yet; resources will be spent when the result is applied.";
+    const leechSpec={label:useKit?"Leech-Craft (Healer’s Kit)":"Leech-Craft (Medicine)",bonus:info.med,roll:"check",ability:"int",skill:"medicine",proficient:info.proficient};
+    const options=afterRollOptions(leechSpec,info.eff,{
+      allowReroll:!useKit,
+      reroll:function(){if(settled)return;rollLeechAttempt(false,info.eff);},
+      magicalSuccess:function(name){
+        if(settled)return;
+        settled=true;
+        const magicalResult=SPLeechCraft.resolveCheck({d20:result.rolledD20,useKit:useKit,medicineModifier:info.med,miserable:getShadowState().isMiserable,magicalSuccess:true});
+        finalizeLeechCraft(useKit,magicalResult,{med:info.med,proficient:info.proficient,eff:info.eff,baseDetail:name+" — magical success: d20 counts as 20 "+fmtMod(info.med)+" = "+magicalResult.total+" vs DC 10"},"MAGICAL SUCCESS");
+      }
+    });
+    const extraHtml='<button type="button" class="primary" id="leechApplyBtn">Apply Result</button> '+
+      options.map(function(o,i){return '<button type="button" id="leechAfter'+i+'">'+esc(o.label)+'</button> ';}).join("");
+    showRollToast(useKit?"Leech-Craft (Healer’s Kit)":"Leech-Craft (Medicine)",result.success?result.healing+" HP":"Failed",pendingDetail,result.failedByMiserable?"MISERABLE":"",extraHtml);
+    const applyBtn=document.getElementById("leechApplyBtn");
+    if(applyBtn)applyBtn.addEventListener("click",function(){if(settled)return;settled=true;finalizeLeechCraft(useKit,result,info,result.failedByMiserable?"MISERABLE":"");});
+    options.forEach(function(o,i){const b=document.getElementById("leechAfter"+i);if(b)b.addEventListener("click",o.run);});
+  }
+
+  function finalizeLeechCraft(useKit,result,info,tagText){
+    const s=currentChar.sheet;
+    if(!canEdit)return false;
+    if(blockedBecauseDead())return false;
+    const committed=SPLeechCraft.commitAction({sheet:s,allowed:canEdit,craftSlotAvailable:canSpendCraftSlot(),useKit:useKit,healing:result.healing,effectiveMax:maxHpNow()});
+    if(!committed.ok){
+      if(committed.reason==="no-healer-kit"||committed.reason==="no-healer-kit-use")showRollToast("Leech-Craft",0,"You need a Healer’s kit with a use left. Add one in your inventory.");
+      else if(committed.reason==="no-craft-slot")showRollToast("No Craft Slots",0,"All craft slots are expended — take a Short or Long Rest to recover them.");
+      else showRollToast("Leech-Craft",0,"This action could not be completed.");
+      return false;
+    }
+    const consumed=committed.kit;
+    const targetNote=result.success
+      ? "Open sheet: restored "+committed.applied+" HP (rolled healing "+result.healing+" HP). To heal another nearby creature, apply "+result.healing+" HP manually with Loremaster approval."
+      : (result.failedByMiserable?"Failed by Miserable (d20 1–2). No HP restored.":"Failed. No HP restored.");
+    const detail=info.baseDetail+(consumed?" · "+(consumed.left>0?consumed.left+" kit uses left":"kit used up"):"")+" · "+targetNote;
+    showRollToast(useKit?"Leech-Craft (Healer’s Kit)":"Leech-Craft (Medicine)",result.success?result.healing+" HP":"Failed",detail,tagText||"","");
+    queueSave();renderAll();
     return true;
   }
 
@@ -1344,7 +1450,10 @@
         .concat(s.inventory.filter(function(i){return i.category==="Weapon";}).map(function(i){return i.name;})))).sort();
       s.crafts.forEach(function(cr){
         let btns="",craftConfig="";
-        if(cr.id==="leech-craft")btns='<button type="button" class="primary" data-craft-roll="leech-craft">Spend Slot &amp; Heal</button><button type="button" data-craft-kit="1">Healer&#8217;s Kit (=10)</button>';
+        if(cr.id==="leech-craft"){
+          const hasKit=Boolean(SPLeechCraft.findHealerKit(s.inventory));
+          btns='<button type="button" class="primary" data-craft-roll="leech-craft">Spend Slot &amp; Heal</button><button type="button" data-craft-kit="1"'+(hasKit?'':' disabled title="Add a Healer’s Kit to your inventory first"')+'>Healer&#8217;s Kit (=10)</button>';
+        }
         else if(CRAFT_ROLLS[cr.id])btns='<button type="button" class="primary" data-craft-roll="'+cr.id+'">Spend Slot &amp; '+esc(CRAFT_ROLLS[cr.id].btn)+'</button>'+(cr.id==="speech-craft"?'<button type="button" class="primary" data-craft-roll="speech-persuade">Spend Slot &amp; Roll Persuasion</button>':"");
         else if(cr.id==="hand-craft")btns='<button type="button" data-craft-spend="hand-craft">Spend Slot (Fellowship Phase)</button>';
         else if(cr.id==="weapon-craft"){
@@ -1446,16 +1555,7 @@
 
     box.querySelectorAll("[data-craft-roll]").forEach(function(btn){
       btn.addEventListener("click",function(){
-        if(btn.dataset.craftRoll==="leech-craft"){
-          if(!spendCraftSlot())return;
-          const mode=resolveRollMode({roll:"check",ability:"int",skill:"medicine"},"auto");
-          const r1=Math.floor(Math.random()*20)+1, r2=Math.floor(Math.random()*20)+1;
-          const r=mode.mode==="adv"?Math.max(r1,r2):mode.mode==="dis"?Math.min(r1,r2):r1, med=skillBonusOf("medicine");
-          const tot=r+med, healed=tot>=10&&!(getShadowState().isMiserable&&r<=2)?Math.max(1,tot-10):0;
-          if(window.SPDice)SPDice.rollVisual([{sides:20,value:r,kept:true}]);
-          showRollToast("Leech-Craft (Medicine)",healed?healed+" HP":"Failed",(mode.mode==="normal"?"d20 ("+r+")":"d20 ["+r1+", "+r2+"] → "+r)+" "+fmtMod(med)+" = "+tot+" vs DC 10"+mode.note);
-          queueSave(); renderAll(); return;
-        }
+        if(btn.dataset.craftRoll==="leech-craft"){openLeechCraftModal(false);return;}
         const conf=CRAFT_ROLLS[btn.dataset.craftRoll]; if(!conf)return;
         if(!spendCraftSlot())return;
         executeRoll({kind:"d20",label:conf.btn+" (Craft)",bonus:skillBonusOf(conf.skill),roll:"check",skill:conf.skill,proficient:isProficient(conf.skill),ability:((DATA.SKILLS||[]).find(function(x){return x[0]===conf.skill;})||[])[1]},"auto");
@@ -1482,21 +1582,7 @@
       });
     });
     box.querySelectorAll("[data-craft-kit]").forEach(function(btn){
-      btn.addEventListener("click",function(){
-        const kit=s.inventory.find(function(i){return /healer.s kit/i.test(i.name||"");});
-        if(!kit){showRollToast("Leech-Craft",0,"You need a Healer\u2019s kit. Add one in your inventory.");return;}
-        if(!spendCraftSlot())return;
-        // A kit has 10 uses.
-        let left=Number(kit.uses==null?10:kit.uses)-1;
-        if(left<=0){
-          if(Number(kit.qty||1)>1){kit.qty=Number(kit.qty)-1;left=10;}
-          else s.inventory=s.inventory.filter(function(i){return i!==kit;});
-        }
-        kit.uses=left;
-        const med=skillBonusOf("medicine");
-        showRollToast("Leech-Craft (Healer\u2019s Kit)",Math.max(1,med)+" HP","10 "+fmtMod(med)+" Medicine vs DC 10 · "+(left>0?left+" kit uses left":"kit used up"));
-        queueSave(); renderAll();
-      });
+      btn.addEventListener("click",function(){openLeechCraftModal(true);});
     });
   }
 
