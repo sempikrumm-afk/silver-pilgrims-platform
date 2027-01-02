@@ -5,14 +5,19 @@ import { AuthPage } from "../features/auth/AuthPage";
 import { CampaignHubPage } from "../features/campaigns/CampaignHubPage";
 import { CampaignWorkspacePage } from "../features/campaigns/CampaignWorkspacePage";
 import { TableDisplayPage } from "../features/table-display/TableDisplayPage";
+import { AtlasPrototypePage } from "../features/atlas-prototype/AtlasPrototypePage";
 
 type Route =
   | { kind: "home"; inviteCode?: string }
   | { kind: "tv"; token: string }
   | { kind: "campaign"; slug: string }
-  | { kind: "legacy-table"; slug: string };
+  | { kind: "legacy-table"; slug: string }
+  | { kind: "atlas-prototype" };
 
 function parseRoute(pathname: string, search: string, hash: string): Route {
+  if (import.meta.env.DEV && (pathname === "/atlas-prototype" || pathname === "/atlas-prototype/")) {
+    return { kind: "atlas-prototype" };
+  }
   if (pathname === "/tv" || pathname === "/tv/") {
     return { kind: "tv", token: hash.startsWith("#") ? hash.slice(1).trim() : "" };
   }
@@ -61,6 +66,11 @@ export function App() {
       sub.subscription.unsubscribe();
     };
   }, []);
+
+  // Development-only prototype route. It is not reachable in production builds.
+  if (route.kind === "atlas-prototype") {
+    return <AtlasPrototypePage />;
+  }
 
   if (!ready) return <div className="page-container muted">Loading…</div>;
 
