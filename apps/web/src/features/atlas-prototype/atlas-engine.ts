@@ -33,7 +33,81 @@ import {
   type LandSampler,
 } from "./atlas-hex";
 
-type AtlasMapId = "world" | "dolAmroth";
+export type AtlasMapKey = "world" | "dolAmroth";
+type AtlasMapId = AtlasMapKey;
+
+export interface AtlasEnginePlace extends AtlasPlace {
+  dbId?: string;
+  builtInKey?: string | null;
+  hexQ?: number | null;
+  hexR?: number | null;
+  visibility?: "campaign" | "loremaster";
+  isOverride?: boolean;
+  isCustom?: boolean;
+  loremasterNotes?: string;
+}
+
+export interface AtlasMapClickInfo {
+  mapKey: AtlasMapKey;
+  x: number;
+  y: number;
+  hexQ: number | null;
+  hexR: number | null;
+}
+
+export interface AtlasCompanyMarker {
+  label: string;
+  x: number;
+  y: number;
+  hexQ?: number | null;
+  hexR?: number | null;
+  isVisibleToPlayers: boolean;
+}
+
+export type AtlasPlacementMode = "none" | "company" | "place";
+
+export interface AtlasMountOptions {
+  isLoremaster?: boolean;
+  onMapKeyChange?: (mapKey: AtlasMapKey) => void;
+  onSelectPlace?: (place: AtlasEnginePlace | null) => void;
+  onMapClick?: (coords: AtlasMapClickInfo) => void;
+}
+
+export interface AtlasController {
+  destroy: () => void;
+  setPlacesForMap: (mapKey: AtlasMapKey, places: AtlasEnginePlace[]) => void;
+  setCompanyPosition: (mapKey: AtlasMapKey, position: AtlasCompanyMarker | null) => void;
+  setPlacementMode: (mode: AtlasPlacementMode) => void;
+  selectPlace: (place: AtlasEnginePlace | null) => void;
+  getActiveMapKey: () => AtlasMapKey;
+}
+
+/**
+ * Inverse of getJourneyHexCenter using the exact unmodified JOURNEY_HEX_GRID
+ * constants and standard cube rounding to find the nearest axial hex.
+ */
+export function pixelToAxialHex(x: number, y: number): { hexQ: number; hexR: number } {
+  const det =
+    JOURNEY_HEX_GRID.qStepX * JOURNEY_HEX_GRID.rStepY -
+    JOURNEY_HEX_GRID.rStepX * JOURNEY_HEX_GRID.qStepY;
+  const dx = x - JOURNEY_HEX_GRID.originX;
+  const dy = y - JOURNEY_HEX_GRID.originY;
+  const qf = (dx * JOURNEY_HEX_GRID.rStepY - JOURNEY_HEX_GRID.rStepX * dy) / det;
+  const rf = (JOURNEY_HEX_GRID.qStepX * dy - dx * JOURNEY_HEX_GRID.qStepY) / det;
+  const sf = -qf - rf;
+  let q = Math.round(qf);
+  let r = Math.round(rf);
+  const s = Math.round(sf);
+  const qDiff = Math.abs(q - qf);
+  const rDiff = Math.abs(r - rf);
+  const sDiff = Math.abs(s - sf);
+  if (qDiff > rDiff && qDiff > sDiff) {
+    q = -r - s;
+  } else if (rDiff > sDiff) {
+    r = -q - s;
+  }
+  return { hexQ: q === 0 ? 0 : q, hexR: r === 0 ? 0 : r };
+}
 
 interface InfoContent {
   name: string;
@@ -113,13 +187,30 @@ function escapeHtml(value: string): string {
   });
 }
 
-function makePlaceIcon(place: AtlasPlace) {
+function makePlaceIcon(place: AtlasEnginePlace) {
   const style = getPlaceStyle(place);
+  const lmClass = place.visibility === "loremaster" ? " is-loremaster-only" : "";
   return L.divIcon({
     className: "",
-    html: '<div class="place-icon ' + style.cls + '">' + style.icon + "</div>",
+    html: '<div class="place-icon ' + style.cls + lmClass + '">' + style.icon + "</div>",
     iconSize: [30, 30],
     iconAnchor: [15, 15],
+  });
+}
+
+function makeCompanyIcon(position: AtlasCompanyMarker, showHiddenBadge: boolean) {
+  const hiddenClass = showHiddenBadge ? " is-hidden-from-players" : "";
+  const badgeHtml = showHiddenBadge ? '<span class="company-marker-badge">Hidden</span>' : "";
+  return L.divIcon({
+    className: "",
+    html:
+      '<div class="company-map-marker' + hiddenClass + '">' +
+      '<div class="company-marker-seal">✧</div>' +
+      '<span class="company-marker-label">' + escapeHtml(position.label) + "</span>" +
+      badgeHtml +
+      "</div>",
+    iconSize: [44, 44],
+    iconAnchor: [22, 22],
   });
 }
 
@@ -137,7 +228,11 @@ function getLineStyle(line: NonNullable<AtlasMapConfig["lines"]>[number]) {
   return { color: line.color || "#d6ad50", weight: line.weight || 4, dashArray: line.dashArray || null };
 }
 
-export function mountAtlasPrototype(root: HTMLElement): () => void {
+export function mountAtlasPrototype(root: HTMLElement, options?: AtlasMountOptions): () => void {
+  return createAtlasController(root, options).destroy;
+}
+
+export function createAtlasController(root: HTMLElement, options: AtlasMountOptions = {}): AtlasController {
   function field<T extends HTMLElement>(name: string): T {
     const element = root.querySelector<T>('[data-atlas="' + name + '"]');
     if (!element) throw new Error("Atlas prototype element not found: " + name);
@@ -178,9 +273,12 @@ export function mountAtlasPrototype(root: HTMLElement): () => void {
   const riverLabelPane = map.createPane("riverLabelPane");
   riverLabelPane.style.zIndex = "430";
   riverLabelPane.style.pointerEvents = "none";
+  const companyPane = map.createPane("companyPane");
+  companyPane.style.zIndex = "650";
   const riverRenderer = L.svg({ pane: "riverPane" });
 
   const markerLayer = L.layerGroup().addTo(map);
+  const companyLayer = L.layerGroup().addTo(map);
   const lineLayer = L.featureGroup().addTo(map);
   const riverLayer = L.layerGroup().addTo(map);
   const riverLabelLayer = L.layerGroup().addTo(map);
@@ -193,6 +291,10 @@ export function mountAtlasPrototype(root: HTMLElement): () => void {
   let activeLandSampler: LandSampler | null = null;
   let selectedJourneyHexLayer: HexLayer | null = null;
   let showRivers = false;
+  let placementMode: AtlasPlacementMode = "none";
+
+  const placesOverrideByMap: Partial<Record<AtlasMapId, AtlasEnginePlace[]>> = {};
+  const companyByMap: Partial<Record<AtlasMapId, AtlasCompanyMarker | null>> = {};
 
   const mapViewCache: Partial<Record<AtlasMapId, { center: [number, number]; zoom: number }>> = {};
   const journeyClassifiedHexes = new Map<string, HexRecord & { landClass?: ReturnType<typeof getLandClassesWithLab>[number] }>();
@@ -237,8 +339,19 @@ export function mountAtlasPrototype(root: HTMLElement): () => void {
     }),
   );
 
-  function getMapPlaces(mapId: AtlasMapId): AtlasPlace[] {
-    return maps[mapId].places;
+  function getMapPlaces(mapId: AtlasMapId): AtlasEnginePlace[] {
+    return placesOverrideByMap[mapId] ?? maps[mapId].places;
+  }
+
+  function emitMapClick(x: number, y: number, hexQ: number | null, hexR: number | null) {
+    if (!activeMapId) return;
+    options.onMapClick?.({
+      mapKey: activeMapId,
+      x,
+      y,
+      hexQ,
+      hexR,
+    });
   }
 
   function getJourneyRiversForHex(q: number, r: number): RiverState[] {
@@ -576,6 +689,14 @@ export function mountAtlasPrototype(root: HTMLElement): () => void {
 
       hexLayer.on("click", (event) => {
         if (event.originalEvent) L.DomEvent.stopPropagation(event.originalEvent);
+        if (placementMode !== "none" && activeImageSize) {
+          const x = Math.round(event.latlng.lng);
+          const y = Math.round(activeImageSize.height - event.latlng.lat);
+          coordinateReadout.textContent =
+            "Placement target — X: " + x + " | Y: " + y + " (Hex q:" + q + " / r:" + r + ")";
+          emitMapClick(x, y, q, r);
+          return;
+        }
         if (selectedJourneyHexLayer && selectedJourneyHexLayer !== hexLayer) {
           selectedJourneyHexLayer.setStyle(getJourneyHexBaseStyle());
         }
@@ -597,6 +718,7 @@ export function mountAtlasPrototype(root: HTMLElement): () => void {
           category: "Atlas — Geographic & Journey Details",
           description: detailDescription,
         });
+        options.onSelectPlace?.(null);
       });
 
       journeyOverlayLayer.addLayer(hexLayer);
@@ -675,7 +797,8 @@ export function mountAtlasPrototype(root: HTMLElement): () => void {
 
   function renderUnpositionedPlaceList(config: AtlasMapConfig) {
     placeList.replaceChildren();
-    const unpositioned = config.places.filter(
+    const mapId: AtlasMapId = activeMapId || (config === maps.dolAmroth ? "dolAmroth" : "world");
+    const unpositioned = getMapPlaces(mapId).filter(
       (place) => !Number.isFinite(place.x) || !Number.isFinite(place.y),
     );
     if (!unpositioned.length) {
@@ -690,15 +813,104 @@ export function mountAtlasPrototype(root: HTMLElement): () => void {
     unpositioned.forEach((place) => {
       const button = document.createElement("button");
       button.type = "button";
-      button.textContent = place.name;
-      button.addEventListener("click", () => showInfo(place));
+      const isLmOnly = place.visibility === "loremaster";
+      if (isLmOnly) button.classList.add("is-loremaster-only");
+      button.textContent = isLmOnly ? place.name + " (LM)" : place.name;
+      button.addEventListener("click", () => {
+        showInfo(place);
+        options.onSelectPlace?.(place);
+      });
       list.appendChild(button);
     });
     placeList.appendChild(list);
     placeList.hidden = false;
   }
 
+  function renderMarkers() {
+    markerLayer.clearLayers();
+    if (!activeMapId || !activeImageSize) return;
+    const height = activeImageSize.height;
+    getMapPlaces(activeMapId).forEach((place) => {
+      // Do not display a marker until its coordinates have been entered.
+      if (typeof place.x !== "number" || typeof place.y !== "number" || !Number.isFinite(place.x) || !Number.isFinite(place.y)) {
+        return;
+      }
+
+      // Image coordinates start at the top-left.
+      // Leaflet's vertical coordinate is reversed.
+      const markerPosition: [number, number] = [height - place.y, place.x];
+      const marker = L.marker(markerPosition, { icon: makePlaceIcon(place) });
+      marker.addTo(markerLayer);
+      marker.bindTooltip(place.visibility === "loremaster" ? place.name + " (LM Only)" : place.name);
+      marker.on("click", (event) => {
+        if (event.originalEvent) L.DomEvent.stopPropagation(event.originalEvent);
+        if (placementMode !== "none" && activeImageSize) {
+          const x = Math.round(place.x as number);
+          const y = Math.round(place.y as number);
+          const hex = activeMapId === "world" ? pixelToAxialHex(x, y) : { hexQ: null, hexR: null };
+          emitMapClick(x, y, hex.hexQ, hex.hexR);
+          return;
+        }
+        showInfo(place);
+        options.onSelectPlace?.(place);
+      });
+    });
+  }
+
+  function renderCompanyMarker() {
+    companyLayer.clearLayers();
+    if (!activeMapId || !activeImageSize) return;
+    const position = companyByMap[activeMapId];
+    if (!position) return;
+    if (!position.isVisibleToPlayers && !options.isLoremaster) return;
+    if (!Number.isFinite(position.x) || !Number.isFinite(position.y)) return;
+
+    const showHiddenBadge = Boolean(options.isLoremaster && !position.isVisibleToPlayers);
+    const height = activeImageSize.height;
+    const markerPosition: [number, number] = [height - position.y, position.x];
+    const marker = L.marker(markerPosition, {
+      icon: makeCompanyIcon(position, showHiddenBadge),
+      pane: "companyPane",
+      zIndexOffset: 500,
+    });
+    const hexLabel =
+      typeof position.hexQ === "number" && typeof position.hexR === "number"
+        ? " · Hex " + position.hexQ + ", " + position.hexR
+        : "";
+    const hiddenLabel = showHiddenBadge ? " (Hidden from players)" : "";
+    marker.bindTooltip(position.label + hexLabel + hiddenLabel);
+    marker.on("click", (event) => {
+      if (event.originalEvent) L.DomEvent.stopPropagation(event.originalEvent);
+      if (placementMode !== "none" && activeImageSize) {
+        const x = Math.round(position.x);
+        const y = Math.round(position.y);
+        const hex = activeMapId === "world" ? pixelToAxialHex(x, y) : { hexQ: null, hexR: null };
+        emitMapClick(x, y, hex.hexQ, hex.hexR);
+        return;
+      }
+      const lines = [
+        "Coordinates: X " + Math.round(position.x) + " | Y " + Math.round(position.y),
+      ];
+      if (typeof position.hexQ === "number" && typeof position.hexR === "number") {
+        lines.push("Hex: " + position.hexQ + ", " + position.hexR);
+      }
+      if (showHiddenBadge) {
+        lines.push("Visibility: Hidden from players & Table Display.");
+      } else {
+        lines.push("Visibility: Visible to players & Table Display.");
+      }
+      showInfo({
+        name: position.label,
+        category: "The Company",
+        description: lines.join("\n"),
+      });
+      options.onSelectPlace?.(null);
+    });
+    marker.addTo(companyLayer);
+  }
+
   function showMap(mapId: AtlasMapId) {
+    const previousMapId = activeMapId;
     const previousConfig = activeMapId ? maps[activeMapId] : null;
     // Save the current map framing before replacing its image or switching maps.
     if (activeMapId && previousConfig && activeImageSize) {
@@ -712,12 +924,16 @@ export function mountAtlasPrototype(root: HTMLElement): () => void {
     imageLoadToken += 1;
     const currentLoadToken = imageLoadToken;
     activeMapId = mapId;
+    if (previousMapId !== mapId) {
+      options.onMapKeyChange?.(mapId);
+    }
 
     titleElement.textContent = config.title;
     subtitleElement.textContent = config.subtitle;
     backButton.hidden = mapId === "world";
 
     markerLayer.clearLayers();
+    companyLayer.clearLayers();
     lineLayer.clearLayers();
     riverLayer.clearLayers();
     riverLabelLayer.clearLayers();
@@ -738,6 +954,7 @@ export function mountAtlasPrototype(root: HTMLElement): () => void {
       category: mapId === "world" ? "World Atlas" : "Settlement Map",
       description: config.intro,
     });
+    options.onSelectPlace?.(null);
 
     const image = new Image();
 
@@ -774,24 +991,8 @@ export function mountAtlasPrototype(root: HTMLElement): () => void {
         map.fitBounds(bounds, { padding: [12, 12], animate: false });
       }
 
-      markerLayer.clearLayers();
-      getMapPlaces(mapId).forEach((place) => {
-        // Do not display a marker until its coordinates have been entered.
-        if (!Number.isFinite(place.x) || !Number.isFinite(place.y)) {
-          return;
-        }
-
-        // Image coordinates start at the top-left.
-        // Leaflet's vertical coordinate is reversed.
-        const markerPosition: [number, number] = [height - (place.y as number), place.x as number];
-        const marker = L.marker(markerPosition, { icon: makePlaceIcon(place) });
-        marker.addTo(markerLayer);
-        marker.bindTooltip(place.name);
-        marker.on("click", (event) => {
-          if (event.originalEvent) L.DomEvent.stopPropagation(event.originalEvent);
-          showInfo(place);
-        });
-      });
+      renderMarkers();
+      renderCompanyMarker();
 
       // Draw rivers, roads, and paths. Each point uses image-pixel coordinates.
       (config.lines || []).forEach((line) => {
@@ -810,12 +1011,21 @@ export function mountAtlasPrototype(root: HTMLElement): () => void {
           lineJoin: "round",
         }).addTo(lineLayer);
         polyline.bindTooltip(line.name || line.category || "Map feature");
-        polyline.on("click", () => {
+        polyline.on("click", (event) => {
+          if (placementMode !== "none" && activeImageSize) {
+            if (event.originalEvent) L.DomEvent.stopPropagation(event.originalEvent);
+            const x = Math.round(event.latlng.lng);
+            const y = Math.round(activeImageSize.height - event.latlng.lat);
+            const hex = activeMapId === "world" ? pixelToAxialHex(x, y) : { hexQ: null, hexR: null };
+            emitMapClick(x, y, hex.hexQ, hex.hexR);
+            return;
+          }
           showInfo({
             name: line.name || "Unnamed map feature",
             category: line.category || "Geography",
             description: line.description || "No description has been added yet.",
           });
+          options.onSelectPlace?.(null);
         });
       });
       lineLayer.bringToFront();
@@ -834,17 +1044,23 @@ export function mountAtlasPrototype(root: HTMLElement): () => void {
         description:
           "Check that the image exists in the maps folder and that its filename and capitalization match the code.",
       });
+      options.onSelectPlace?.(null);
     };
 
     image.src = config.image;
   }
 
-  map.on("click", (event) => {
+  const handleMapClick = (event: L.LeafletMouseEvent) => {
     if (!activeImageSize) return;
     const x = Math.round(event.latlng.lng);
     const y = Math.round(activeImageSize.height - event.latlng.lat);
-    coordinateReadout.textContent = "Image coordinates — X: " + x + " | Y: " + y;
-  });
+    const hex = activeMapId === "world" ? pixelToAxialHex(x, y) : { hexQ: null, hexR: null };
+    coordinateReadout.textContent =
+      "Image coordinates — X: " + x + " | Y: " + y +
+      (hex.hexQ !== null && hex.hexR !== null ? " (Hex q:" + hex.hexQ + " / r:" + hex.hexR + ")" : "");
+    emitMapClick(x, y, hex.hexQ, hex.hexR);
+  };
+  map.on("click", handleMapClick);
 
   const handleBack = () => showMap("world");
   const handleRiverToggle = () => {
@@ -857,11 +1073,63 @@ export function mountAtlasPrototype(root: HTMLElement): () => void {
 
   showMap("world");
 
-  return () => {
-    destroyed = true;
-    imageLoadToken += 1;
-    backButton.removeEventListener("click", handleBack);
-    riverToggle.removeEventListener("change", handleRiverToggle);
-    map.remove();
+  return {
+    destroy() {
+      if (destroyed) return;
+      destroyed = true;
+      imageLoadToken += 1;
+      map.off("click", handleMapClick);
+      mapElement.classList.remove("is-placing");
+      backButton.removeEventListener("click", handleBack);
+      riverToggle.removeEventListener("change", handleRiverToggle);
+      map.remove();
+    },
+    setPlacesForMap(mapKey, places) {
+      if (destroyed) return;
+      placesOverrideByMap[mapKey] = places;
+      if (activeMapId === mapKey) {
+        renderUnpositionedPlaceList(maps[mapKey]);
+        renderMarkers();
+      }
+    },
+    setCompanyPosition(mapKey, position) {
+      if (destroyed) return;
+      companyByMap[mapKey] = position;
+      if (activeMapId === mapKey) {
+        renderCompanyMarker();
+      }
+    },
+    setPlacementMode(mode) {
+      if (destroyed) return;
+      placementMode = mode;
+      mapElement.classList.toggle("is-placing", mode !== "none");
+      if (mode === "company") {
+        coordinateReadout.textContent = "Move Company: click anywhere on the map to set position.";
+      } else if (mode === "place") {
+        coordinateReadout.textContent = "Place Pin: click anywhere on the map to capture coordinates.";
+      } else {
+        coordinateReadout.textContent = "Click the map to find a location's coordinates.";
+      }
+    },
+    selectPlace(place) {
+      if (destroyed) return;
+      if (!place) {
+        if (activeMapId) {
+          const config = maps[activeMapId];
+          showInfo({
+            name: config.title,
+            category: activeMapId === "world" ? "World Atlas" : "Settlement Map",
+            description: config.intro,
+          });
+        }
+        options.onSelectPlace?.(null);
+        return;
+      }
+      showInfo(place);
+      options.onSelectPlace?.(place);
+    },
+    getActiveMapKey() {
+      return activeMapId || "world";
+    },
   };
 }

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   JOURNEY_HEX_GRID,
   JOURNEY_IMPORTED_PERIL_AREAS,
@@ -11,6 +11,9 @@ import {
   getJourneyHexGridBounds,
 } from "./atlas-hex";
 import { getPlaceStyle } from "./atlas-places";
+
+vi.mock("leaflet", () => ({ default: {} }));
+import { pixelToAxialHex } from "./atlas-engine";
 
 describe("Atlas prototype source data", () => {
   it("keeps both original maps and all 55 place records", () => {
@@ -150,5 +153,21 @@ describe("Atlas prototype hex calibration", () => {
       minR: -35,
       maxR: 2,
     });
+  });
+
+  it("inverts getJourneyHexCenter accurately via pixelToAxialHex", () => {
+    const samples: Array<[number, number]> = [
+      [0, 0],
+      [17, 20],
+      [-12, 8],
+      [5, -14],
+      [-20, -10],
+    ];
+    for (const [q, r] of samples) {
+      const center = getJourneyHexCenter(q, r);
+      expect(pixelToAxialHex(center.x, center.y)).toEqual({ hexQ: q, hexR: r });
+      // Nearby offset inside the hex radius should still resolve to the same hex.
+      expect(pixelToAxialHex(center.x + 3, center.y - 2)).toEqual({ hexQ: q, hexR: r });
+    }
   });
 });

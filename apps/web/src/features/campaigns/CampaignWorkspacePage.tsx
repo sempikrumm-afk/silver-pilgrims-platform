@@ -761,7 +761,7 @@ export function CampaignWorkspacePage({
           </main>
         ) : activeSection === "world-atlas" ? (
           <main className="console-atlas-panel">
-            <AtlasPrototypePage embedded />
+            <AtlasPrototypePage embedded campaignId={campaignId} isLoremaster={isLm} />
           </main>
         ) : plannedSectionContent[activeSection] ? (
           <main className="console-placeholder-panel">
